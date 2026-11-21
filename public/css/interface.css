@@ -12,7 +12,6 @@
 .fl-planner .ee-select, .pnr-lookup-box input { max-width: 100%; }
 .pnr-lookup-box summary { cursor: pointer; }
 .pnr-lookup-box[open] summary { margin-block-end: 8px; }
-.map-stops-jump { display: none; }
 #stopsList { scroll-margin-top: 90px; }
 .calc-box { grid-column: 1; grid-row: 1; }
 .cine, .hero-logo.cine { opacity: 1; }
@@ -32,7 +31,6 @@ body.loaded .hero-actions.cine { animation: none; }
   .car-card:hover { border-color: rgba(238,188,69,.55); }
 }
 @media (max-width: 960px) {
-  .map-stops-jump { display: inline-flex; position: absolute; z-index: 500; inset-inline-end: 12px; inset-block-end: 86px; }
   .calc-box { grid-row: 1; }
 }
 @media (max-width: 640px) {

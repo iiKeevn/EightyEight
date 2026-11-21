@@ -66,7 +66,10 @@
   }
 
   // Initialize Leaflet Map
-  const map = L.map('cairoMap', { zoomControl: true }).setView(locData.center || [30.048, 31.26], 11);
+  const mapElement = document.getElementById('cairoMap');
+  const map = L.map(mapElement, { trackResize: false, scrollWheelZoom: false })
+    .setView(locData.center || [30.048, 31.26], 11);
+  new ResizeObserver(() => map.invalidateSize({ pan: false, debounceMoveend: true })).observe(mapElement);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; OpenStreetMap',
     maxZoom: 19
@@ -277,7 +280,15 @@
 
     let estKm = Math.max(2, Math.round(straightTotal * 1.28));
     let estMin = Math.max(12, Math.round((estKm / 30) * 60 + pts.length * 4));
-    let coords = pts.map((p) => [p.lat, p.lng]);
+    const coords = pts.map((p) => [p.lat, p.lng]);
+    routeLayer = L.polyline(coords, {
+      color: '#eebc45',
+      weight: 4,
+      opacity: 0.92,
+      className: 'ee-route-line'
+    }).addTo(map);
+    const padding = Math.min(55, Math.round(Math.min(map.getSize().x, map.getSize().y) * 0.12));
+    map.fitBounds(routeLayer.getBounds(), { padding: [padding, padding], maxZoom: 16, animate: false });
 
     lastDistText = `${estKm} ${t('كم','km')}`;
     distEl.textContent = lastDistText;
@@ -296,7 +307,7 @@
       if (data.routes && data.routes[0]) {
         noteEl.textContent = `${t('خط السير','Route')}: ${pts.map(p => tr(p.name)).join(t(' ← ',' → '))}`;
         const route = data.routes[0];
-        coords = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+        routeLayer.setLatLngs(route.geometry.coordinates.map(([lng, lat]) => [lat, lng]));
         estKm = Math.max(1, Math.round(route.distance / 1000));
         estMin = Math.max(10, Math.round(route.duration / 60));
         lastDistText = `${estKm} ${t('كم','km')}`;
@@ -306,16 +317,6 @@
     } catch (_) {
       // Fallback to straight polyline
     }
-
-    if (revision !== routeRevision) return;
-    routeLayer = L.polyline(coords, {
-      color: '#eebc45',
-      weight: 4,
-      opacity: 0.92,
-      className: 'ee-route-line'
-    }).addTo(map);
-
-    map.fitBounds(routeLayer.getBounds(), { padding: [55, 55], animate: !matchMedia('(prefers-reduced-motion: reduce)').matches });
   }
 
   function renderAll() {
