@@ -37,6 +37,14 @@
     });
   }
 
+  function fitDatePicker(picker) {
+    picker.style.removeProperty('--ee-date-shift');
+    const { left, right } = picker.getBoundingClientRect();
+    const maxRight = document.documentElement.clientWidth - 8;
+    const shift = Math.max(0, 8 - left) - Math.max(0, right - maxRight);
+    picker.style.setProperty('--ee-date-shift', shift + 'px');
+  }
+
   function closeAllDates(exceptWrap = null) {
     document.querySelectorAll('.ee-date-wrap.open').forEach((wrap) => {
       if (wrap !== exceptWrap) {
@@ -440,6 +448,7 @@
         renderCal();
       }
       wrap.classList.toggle('open', !isOpen);
+      if (!isOpen) fitDatePicker(pop);
     });
 
     pop.querySelector('.dp-prev').addEventListener('click', (e) => {
@@ -653,6 +662,7 @@
     if (!navbarBound) {
       navbarBound = true;
       window.addEventListener('resize', () => {
+        document.querySelectorAll('.ee-date-wrap.open .ee-datepicker').forEach(fitDatePicker);
         const menu = document.getElementById('eeMenuBtn');
         if (drawer.classList.contains('open') && menu?.getClientRects().length === 0) {
           closeMobileDrawer();
