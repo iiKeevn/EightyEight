@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>خدمة كمفورت مطار القاهرة — EIGHTY EIGHT</title>
+<meta name="theme-color" content="#08090b">
+<link rel="icon" type="image/png" href="/assets/logo.png">
+<link href="/assets/fonts.css" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/sections.css">
+<link rel="stylesheet" href="/css/interface.css">
+</head>
+<body>
+
+<header id="topbar" class="ee-topbar"></header>
+
+<main class="subpage-main">
+  <div class="wrap">
+    <div class="page-hero-band ticks"><span class="tk" aria-hidden="true"></span>
+      <div class="sec-kicker en" style="margin-bottom:8px;"><span class="no">02</span><i></i>AIRPORT VIP FAST TRACK · COMFORT</div>
+      <h1>خدمة المسار السريع — كمفورت (جميع صالات مطار القاهرة)</h1>
+      <p>عبورٌ ملكي بدون طوابير: يستقبلك مندوبنا الخاص بلوحة اسمك عند البوابة ويُنهي إجراءات الفيزا والجوازات خلال دقائق.</p>
+    </div>
+
+    <div class="comfort-layout">
+      <div class="comfort-cards">
+        <div class="comfort-card reveal visible ticks"><span class="tk" aria-hidden="true"></span>
+          <h3>خدمة الاستقبال كمفورت</h3>
+          <p>يقوم المندوب باستخراج وتجهيز الفيزا قبل وصولك وينتظرك بلوحة مكتوب عليها اسمك عند الصالة، ومن ثم إنهاء الإجراءات وختم الجواز دون الوقوف بالطابور ويصطحبك حتى باب الخروج.</p>
+          <div class="welcome-board-box">
+            <div class="field">
+              <label for="welcomeBoardInput">جرّب اسمك على لوحة الاستقبال بالمطار</label>
+              <div class="ee-input-wrap">
+                <svg class="ee-input-icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                <input type="text" id="welcomeBoardInput" class="ee-input" placeholder="اكتب اسمك ليظهر على لوحة المندوب...">
+              </div>
+            </div>
+            <div class="welcome-board-preview" aria-live="polite">
+              <span class="wb-brand">EIGHTY EIGHT · AIRPORT VIP</span>
+              <span class="wb-welcome">أهلاً وسهلاً بك في القاهرة</span>
+              <span class="wb-name" id="welcomeBoardName">اسمك الكريم هنا</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="comfort-card reveal visible ticks"><span class="tk" aria-hidden="true"></span>
+          <h3>خدمة التوديع كمفورت</h3>
+          <p>يقوم المندوب بانتظارك عند بوابة المغادرة بعد التنسيق المسبق هاتفياً بالموعد المناسب، ويصطحبك بالمسار السريع لتسجيل الأمتعة وإصدار البوردينق وختم الجواز وصولاً لبوابة صعود الطائرة.</p>
+          <div class="comfort-rule">
+            <svg class="ico ico-gold" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+            <span>شرط الحجز: إرسال تيكت الطيران وصور الجوازات واتساب قبل الرحلة بـ 24 ساعة على الأقل.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="calc-box reveal visible ticks"><span class="tk" aria-hidden="true"></span>
+        <h3>حاسبة خدمة كمفورت الفورية</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label for="comfortType">نوع الخدمة</label>
+            <select id="comfortType">
+              <option value="arrival">استقبال كمفورت</option>
+              <option value="departure">توديع كمفورت</option>
+              <option value="both">استقبال + توديع</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="comfortPersons">عدد الأفراد</label>
+            <div class="ee-stepper">
+              <button type="button" id="comfortMinus" aria-label="تقليل عدد الأفراد">-</button>
+              <input type="number" id="comfortPersons" min="1" max="20" value="1">
+              <button type="button" id="comfortPlus" aria-label="زيادة عدد الأفراد">+</button>
+            </div>
+          </div>
+        </div>
+
+        <label class="ee-toggle-card" id="comfortVisaRow" for="comfortVisa">
+          <div class="ee-toggle-info">
+            <strong>إضافة استخراج وتجهيز الفيزا (<span data-usd="30">$30</span> للفرد)</strong>
+            <small>تُجهز مسبقاً قبل وصول الطائرة لتوفير وقت الانتظار بالكامل</small>
+          </div>
+          <input type="checkbox" id="comfortVisa" class="ee-toggle-input">
+          <span class="ee-switch" aria-hidden="true"></span>
+        </label>
+
+        <div class="calc-total">
+          <small>التكلفة التقديرية (فرد <span data-usd="20">$20</span> · فردين <span data-usd="35">$35</span> · مجموعات <span data-usd="15">$15</span>/فرد)</small>
+          <strong id="comfortTotal">$20</strong>
+        </div>
+
+        <button type="button" class="btn btn-primary" id="comfortBookBtn" style="width:100%;">
+          <span class="dm" aria-hidden="true"></span>احجز خدمة كمفورت الآن
+        </button>
+
+        <div class="comfort-breakdown" aria-label="تفاصيل التكلفة ومشمولات الخدمة">
+          <div class="cb-row"><span>تكلفة خدمة المسار السريع</span><strong id="comfortBaseCost">$20</strong></div>
+          <div class="cb-row"><span>رسوم الفيزا الاختيارية</span><strong id="comfortVisaCost">غير مضافة</strong></div>
+          <div class="comfort-perks">
+            <div class="comfort-perk"><svg class="ico ico-gold" style="margin:0" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>استقبال بلوحة اسمك الخاصة</div>
+            <div class="comfort-perk"><svg class="ico ico-gold" style="margin:0" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>إنهاء الجوازات دون طابور</div>
+            <div class="comfort-perk"><svg class="ico ico-gold" style="margin:0" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>مرافقة حتى الأمتعة والسيارة</div>
+            <div class="comfort-perk"><svg class="ico ico-gold" style="margin:0" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>دعم جميع صالات المطار 1 و 2 و 3</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="/js/comfort-page-translations.js" defer></script>
+<script src="/js/i18n-currency.js" defer></script>
+<script src="/js/trip.js" defer></script>
+<script src="/js/ui-components.js" defer></script>
+<script src="/js/comfort.js" defer></script>
+</body></html>

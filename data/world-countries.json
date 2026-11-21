@@ -1,0 +1,2968 @@
+{
+  "generatedBy": "EIGHTY EIGHT Global Directory",
+  "popularCodes": [
+    "SA",
+    "AE",
+    "KW",
+    "QA",
+    "BH",
+    "OM",
+    "JO",
+    "GB",
+    "FR",
+    "DE",
+    "TR",
+    "US"
+  ],
+  "countries": [
+    {
+      "code": "SA",
+      "name": "المملكة العربية السعودية",
+      "nameEn": "Saudi Arabia",
+      "region": "الخليج",
+      "popular": true,
+      "city": "الرياض",
+      "iata": "RUH",
+      "lat": 24.7136,
+      "lng": 46.6753,
+      "extraCities": [
+        {
+          "name": "جدة",
+          "iata": "JED",
+          "lat": 21.6796,
+          "lng": 39.1565
+        },
+        {
+          "name": "الدمام",
+          "iata": "DMM",
+          "lat": 26.4712,
+          "lng": 49.7979
+        },
+        {
+          "name": "المدينة المنورة",
+          "iata": "MED",
+          "lat": 24.5534,
+          "lng": 39.7051
+        },
+        {
+          "name": "أبها",
+          "iata": "AHB",
+          "lat": 18.2404,
+          "lng": 42.6566
+        },
+        {
+          "name": "تبوك",
+          "iata": "TUU",
+          "lat": 28.3654,
+          "lng": 36.6189
+        },
+        {
+          "name": "القصيم (بريدة)",
+          "iata": "ELQ",
+          "lat": 26.3028,
+          "lng": 43.7744
+        },
+        {
+          "name": "الطائف",
+          "iata": "TIF",
+          "lat": 21.4834,
+          "lng": 40.5443
+        },
+        {
+          "name": "حائل",
+          "iata": "HAS",
+          "lat": 27.4379,
+          "lng": 41.6863
+        },
+        {
+          "name": "جازان",
+          "iata": "GIZ",
+          "lat": 16.9011,
+          "lng": 42.5858
+        },
+        {
+          "name": "ينبع",
+          "iata": "YNB",
+          "lat": 24.1442,
+          "lng": 38.0634
+        },
+        {
+          "name": "الأحساء",
+          "iata": "HOF",
+          "lat": 25.2853,
+          "lng": 49.4852
+        },
+        {
+          "name": "العلا",
+          "iata": "ULH",
+          "lat": 26.4829,
+          "lng": 38.1169
+        }
+      ]
+    },
+    {
+      "code": "AE",
+      "name": "الإمارات العربية المتحدة",
+      "nameEn": "United Arab Emirates",
+      "region": "الخليج",
+      "popular": true,
+      "city": "دبي",
+      "iata": "DXB",
+      "lat": 25.2532,
+      "lng": 55.3657,
+      "extraCities": [
+        {
+          "name": "أبوظبي",
+          "iata": "AUH",
+          "lat": 24.433,
+          "lng": 54.6511
+        },
+        {
+          "name": "الشارقة",
+          "iata": "SHJ",
+          "lat": 25.3286,
+          "lng": 55.5172
+        },
+        {
+          "name": "العين",
+          "iata": "AAN",
+          "lat": 24.2617,
+          "lng": 55.6092
+        },
+        {
+          "name": "رأس الخيمة",
+          "iata": "RKT",
+          "lat": 25.6135,
+          "lng": 55.9388
+        }
+      ]
+    },
+    {
+      "code": "KW",
+      "name": "دولة الكويت",
+      "nameEn": "Kuwait",
+      "region": "الخليج",
+      "popular": true,
+      "city": "مدينة الكويت",
+      "iata": "KWI",
+      "lat": 29.2266,
+      "lng": 47.9689,
+      "extraCities": []
+    },
+    {
+      "code": "QA",
+      "name": "دولة قطر",
+      "nameEn": "Qatar",
+      "region": "الخليج",
+      "popular": true,
+      "city": "الدوحة",
+      "iata": "DOH",
+      "lat": 25.2731,
+      "lng": 51.6081,
+      "extraCities": []
+    },
+    {
+      "code": "BH",
+      "name": "مملكة البحرين",
+      "nameEn": "Bahrain",
+      "region": "الخليج",
+      "popular": true,
+      "city": "المنامة",
+      "iata": "BAH",
+      "lat": 26.2708,
+      "lng": 50.6336,
+      "extraCities": []
+    },
+    {
+      "code": "OM",
+      "name": "سلطنة عُمان",
+      "nameEn": "Oman",
+      "region": "الخليج",
+      "popular": true,
+      "city": "مسقط",
+      "iata": "MCT",
+      "lat": 23.5933,
+      "lng": 58.2844,
+      "extraCities": [
+        {
+          "name": "صلالة",
+          "iata": "SLL",
+          "lat": 17.0387,
+          "lng": 54.0913
+        },
+        {
+          "name": "صحار",
+          "iata": "OHS",
+          "lat": 24.386,
+          "lng": 56.625
+        }
+      ]
+    },
+    {
+      "code": "JO",
+      "name": "الأردن",
+      "nameEn": "Jordan",
+      "region": "الشرق الأوسط",
+      "popular": true,
+      "city": "عمّان",
+      "iata": "AMM",
+      "lat": 31.7226,
+      "lng": 35.9932,
+      "extraCities": [
+        {
+          "name": "العقبة",
+          "iata": "AQJ",
+          "lat": 29.6116,
+          "lng": 35.0181
+        }
+      ]
+    },
+    {
+      "code": "IQ",
+      "name": "العراق",
+      "nameEn": "Iraq",
+      "region": "الشرق الأوسط",
+      "popular": false,
+      "city": "بغداد",
+      "iata": "BGW",
+      "lat": 33.2625,
+      "lng": 44.2346,
+      "extraCities": [
+        {
+          "name": "أربيل",
+          "iata": "EBL",
+          "lat": 36.2376,
+          "lng": 43.9632
+        },
+        {
+          "name": "البصرة",
+          "iata": "BSR",
+          "lat": 30.5491,
+          "lng": 47.6621
+        },
+        {
+          "name": "النجف الأشرف",
+          "iata": "NJF",
+          "lat": 31.9899,
+          "lng": 44.4043
+        },
+        {
+          "name": "السليمانية",
+          "iata": "ISU",
+          "lat": 35.5608,
+          "lng": 45.3147
+        }
+      ]
+    },
+    {
+      "code": "LB",
+      "name": "لبنان",
+      "nameEn": "Lebanon",
+      "region": "الشرق الأوسط",
+      "popular": false,
+      "city": "بيروت",
+      "iata": "BEY",
+      "lat": 33.8209,
+      "lng": 35.4884,
+      "extraCities": []
+    },
+    {
+      "code": "SY",
+      "name": "سوريا",
+      "nameEn": "Syria",
+      "region": "الشرق الأوسط",
+      "popular": false,
+      "city": "دمشق",
+      "iata": "DAM",
+      "lat": 33.4115,
+      "lng": 36.5156,
+      "extraCities": [
+        {
+          "name": "حلب",
+          "iata": "ALP",
+          "lat": 36.1807,
+          "lng": 37.2244
+        },
+        {
+          "name": "اللاذقية",
+          "iata": "LTK",
+          "lat": 35.4011,
+          "lng": 35.9487
+        }
+      ]
+    },
+    {
+      "code": "PS",
+      "name": "فلسطين",
+      "nameEn": "Palestine",
+      "region": "الشرق الأوسط",
+      "popular": false,
+      "city": "غزة / الضفة",
+      "iata": "GZA",
+      "lat": 31.5017,
+      "lng": 34.4668,
+      "extraCities": []
+    },
+    {
+      "code": "YE",
+      "name": "اليمن",
+      "nameEn": "Yemen",
+      "region": "الشرق الأوسط",
+      "popular": false,
+      "city": "عدن / صنعاء",
+      "iata": "ADE",
+      "lat": 12.8295,
+      "lng": 45.0288,
+      "extraCities": [
+        {
+          "name": "صنعاء",
+          "iata": "SAH",
+          "lat": 15.4763,
+          "lng": 44.2197
+        },
+        {
+          "name": "سيئون",
+          "iata": "GXF",
+          "lat": 15.9661,
+          "lng": 48.7883
+        }
+      ]
+    },
+    {
+      "code": "TR",
+      "name": "تركيا",
+      "nameEn": "Turkey",
+      "region": "الشرق الأوسط",
+      "popular": true,
+      "city": "إسطنبول",
+      "iata": "IST",
+      "lat": 41.2753,
+      "lng": 28.7519,
+      "extraCities": [
+        {
+          "name": "أنقرة",
+          "iata": "ESB",
+          "lat": 40.1281,
+          "lng": 32.9951
+        },
+        {
+          "name": "أنطاليا",
+          "iata": "AYT",
+          "lat": 36.8987,
+          "lng": 30.8005
+        },
+        {
+          "name": "إزمير",
+          "iata": "ADB",
+          "lat": 38.2924,
+          "lng": 27.157
+        },
+        {
+          "name": "طرابزون",
+          "iata": "TZX",
+          "lat": 40.9951,
+          "lng": 39.7897
+        },
+        {
+          "name": "صبيحة (إسطنبول الآسيوية)",
+          "iata": "SAW",
+          "lat": 40.8986,
+          "lng": 29.3092
+        }
+      ]
+    },
+    {
+      "code": "IR",
+      "name": "إيران",
+      "nameEn": "Iran",
+      "region": "الشرق الأوسط",
+      "popular": false,
+      "city": "طهران",
+      "iata": "IKA",
+      "lat": 35.4161,
+      "lng": 51.1522,
+      "extraCities": []
+    },
+    {
+      "code": "CY",
+      "name": "قبرص",
+      "nameEn": "Cyprus",
+      "region": "الشرق الأوسط",
+      "popular": false,
+      "city": "لارنكا",
+      "iata": "LCA",
+      "lat": 34.8751,
+      "lng": 33.6249,
+      "extraCities": []
+    },
+    {
+      "code": "EG",
+      "name": "مصر (محلي)",
+      "nameEn": "Egypt",
+      "region": "الشرق الأوسط",
+      "popular": false,
+      "city": "القاهرة",
+      "iata": "CAI",
+      "lat": 30.1125,
+      "lng": 31.3996,
+      "extraCities": []
+    },
+    {
+      "code": "MA",
+      "name": "المغرب",
+      "nameEn": "Morocco",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "الدار البيضاء",
+      "iata": "CMN",
+      "lat": 33.3675,
+      "lng": -7.5898,
+      "extraCities": [
+        {
+          "name": "مراكش",
+          "iata": "RAK",
+          "lat": 31.6069,
+          "lng": -8.0363
+        },
+        {
+          "name": "الرباط",
+          "iata": "RBA",
+          "lat": 34.0515,
+          "lng": -6.7515
+        },
+        {
+          "name": "طنجة",
+          "iata": "TNG",
+          "lat": 35.7269,
+          "lng": -5.9169
+        },
+        {
+          "name": "أكادير",
+          "iata": "AGA",
+          "lat": 30.325,
+          "lng": -9.4131
+        }
+      ]
+    },
+    {
+      "code": "TN",
+      "name": "تونس",
+      "nameEn": "Tunisia",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "تونس العاصمة",
+      "iata": "TUN",
+      "lat": 36.851,
+      "lng": 10.2272,
+      "extraCities": [
+        {
+          "name": "صفاقس",
+          "iata": "SFA",
+          "lat": 34.7179,
+          "lng": 10.691
+        },
+        {
+          "name": "جربة",
+          "iata": "DJE",
+          "lat": 33.875,
+          "lng": 10.7755
+        }
+      ]
+    },
+    {
+      "code": "DZ",
+      "name": "الجزائر",
+      "nameEn": "Algeria",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "الجزائر العاصمة",
+      "iata": "ALG",
+      "lat": 36.691,
+      "lng": 3.2154,
+      "extraCities": [
+        {
+          "name": "وهران",
+          "iata": "ORN",
+          "lat": 35.6239,
+          "lng": -0.6212
+        },
+        {
+          "name": "قسنطينة",
+          "iata": "CZL",
+          "lat": 36.276,
+          "lng": 6.6203
+        }
+      ]
+    },
+    {
+      "code": "LY",
+      "name": "ليبيا",
+      "nameEn": "Libya",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "طرابلس",
+      "iata": "MJI",
+      "lat": 32.8941,
+      "lng": 13.276,
+      "extraCities": [
+        {
+          "name": "بنغازي",
+          "iata": "BEN",
+          "lat": 32.0968,
+          "lng": 20.2695
+        },
+        {
+          "name": "مصراتة",
+          "iata": "MRA",
+          "lat": 32.325,
+          "lng": 15.061
+        }
+      ]
+    },
+    {
+      "code": "SD",
+      "name": "السودان",
+      "nameEn": "Sudan",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "بورتسودان / الخرطوم",
+      "iata": "PZU",
+      "lat": 19.4336,
+      "lng": 37.2341,
+      "extraCities": []
+    },
+    {
+      "code": "MR",
+      "name": "موريتانيا",
+      "nameEn": "Mauritania",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "نواكشوط",
+      "iata": "NKC",
+      "lat": 18.3095,
+      "lng": -15.9697,
+      "extraCities": []
+    },
+    {
+      "code": "SO",
+      "name": "الصومال",
+      "nameEn": "Somalia",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "مقديشو",
+      "iata": "MGQ",
+      "lat": 2.0144,
+      "lng": 45.3047,
+      "extraCities": []
+    },
+    {
+      "code": "DJ",
+      "name": "جيبوتي",
+      "nameEn": "Djibouti",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "جيبوتي",
+      "iata": "JIB",
+      "lat": 11.5473,
+      "lng": 43.1595,
+      "extraCities": []
+    },
+    {
+      "code": "KM",
+      "name": "جزر القمر",
+      "nameEn": "Comoros",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "موروني",
+      "iata": "HAH",
+      "lat": -11.5337,
+      "lng": 43.2719,
+      "extraCities": []
+    },
+    {
+      "code": "ET",
+      "name": "إثيوبيا",
+      "nameEn": "Ethiopia",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "أديس أبابا",
+      "iata": "ADD",
+      "lat": 8.9779,
+      "lng": 38.7993,
+      "extraCities": []
+    },
+    {
+      "code": "KE",
+      "name": "كينيا",
+      "nameEn": "Kenya",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "نيروبي",
+      "iata": "NBO",
+      "lat": -1.3192,
+      "lng": 36.9278,
+      "extraCities": []
+    },
+    {
+      "code": "NG",
+      "name": "نيجيريا",
+      "nameEn": "Nigeria",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "لاغوس",
+      "iata": "LOS",
+      "lat": 6.5774,
+      "lng": 3.3212,
+      "extraCities": [
+        {
+          "name": "أبوجا",
+          "iata": "ABV",
+          "lat": 9.0068,
+          "lng": 7.2632
+        }
+      ]
+    },
+    {
+      "code": "ZA",
+      "name": "جنوب أفريقيا",
+      "nameEn": "South Africa",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "جوهانسبرغ",
+      "iata": "JNB",
+      "lat": -26.1367,
+      "lng": 28.2411,
+      "extraCities": [
+        {
+          "name": "كيب تاون",
+          "iata": "CPT",
+          "lat": -33.9715,
+          "lng": 18.6021
+        }
+      ]
+    },
+    {
+      "code": "GH",
+      "name": "غانا",
+      "nameEn": "Ghana",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "أكرا",
+      "iata": "ACC",
+      "lat": 5.6052,
+      "lng": -0.1668,
+      "extraCities": []
+    },
+    {
+      "code": "SN",
+      "name": "السنغال",
+      "nameEn": "Senegal",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "داكار",
+      "iata": "DSS",
+      "lat": 14.67,
+      "lng": -17.0733,
+      "extraCities": []
+    },
+    {
+      "code": "CI",
+      "name": "ساحل العاج",
+      "nameEn": "Ivory Coast",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "أبيدجان",
+      "iata": "ABJ",
+      "lat": 5.2614,
+      "lng": -3.9263,
+      "extraCities": []
+    },
+    {
+      "code": "CM",
+      "name": "الكاميرون",
+      "nameEn": "Cameroon",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "دوالا",
+      "iata": "DLA",
+      "lat": 4.0061,
+      "lng": 9.7195,
+      "extraCities": []
+    },
+    {
+      "code": "TZ",
+      "name": "تنزانيا",
+      "nameEn": "Tanzania",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "دار السلام",
+      "iata": "DAR",
+      "lat": -6.8781,
+      "lng": 39.2026,
+      "extraCities": []
+    },
+    {
+      "code": "UG",
+      "name": "أوغندا",
+      "nameEn": "Uganda",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "عنتيبي",
+      "iata": "EBB",
+      "lat": 0.0424,
+      "lng": 32.4435,
+      "extraCities": []
+    },
+    {
+      "code": "RW",
+      "name": "رواندا",
+      "nameEn": "Rwanda",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "كيغالي",
+      "iata": "KGL",
+      "lat": -1.9686,
+      "lng": 30.1395,
+      "extraCities": []
+    },
+    {
+      "code": "AO",
+      "name": "أنغولا",
+      "nameEn": "Angola",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "لواندا",
+      "iata": "LAD",
+      "lat": -8.8584,
+      "lng": 13.2312,
+      "extraCities": []
+    },
+    {
+      "code": "TD",
+      "name": "تشاد",
+      "nameEn": "Chad",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "انجمينا",
+      "iata": "NDJ",
+      "lat": 12.1337,
+      "lng": 15.034,
+      "extraCities": []
+    },
+    {
+      "code": "NE",
+      "name": "النيجر",
+      "nameEn": "Niger",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "نيامي",
+      "iata": "NIM",
+      "lat": 13.4815,
+      "lng": 2.1836,
+      "extraCities": []
+    },
+    {
+      "code": "ML",
+      "name": "مالي",
+      "nameEn": "Mali",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "باماكو",
+      "iata": "BKO",
+      "lat": 12.5335,
+      "lng": -7.9499,
+      "extraCities": []
+    },
+    {
+      "code": "BF",
+      "name": "بوركينا فاسو",
+      "nameEn": "Burkina Faso",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "واغادوغو",
+      "iata": "OUA",
+      "lat": 12.3532,
+      "lng": -1.5124,
+      "extraCities": []
+    },
+    {
+      "code": "BJ",
+      "name": "بنين",
+      "nameEn": "Benin",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "كوتونو",
+      "iata": "COO",
+      "lat": 6.3572,
+      "lng": 2.3844,
+      "extraCities": []
+    },
+    {
+      "code": "TG",
+      "name": "توغو",
+      "nameEn": "Togo",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "لومي",
+      "iata": "LFW",
+      "lat": 6.1656,
+      "lng": 1.2545,
+      "extraCities": []
+    },
+    {
+      "code": "GN",
+      "name": "غينيا",
+      "nameEn": "Guinea",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "كوناكري",
+      "iata": "CKY",
+      "lat": 9.5769,
+      "lng": -13.612,
+      "extraCities": []
+    },
+    {
+      "code": "SL",
+      "name": "سيراليون",
+      "nameEn": "Sierra Leone",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "فريتاون",
+      "iata": "FNA",
+      "lat": 8.6164,
+      "lng": -13.1955,
+      "extraCities": []
+    },
+    {
+      "code": "LR",
+      "name": "ليبيريا",
+      "nameEn": "Liberia",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "مونروفيا",
+      "iata": "ROB",
+      "lat": 6.2338,
+      "lng": -10.3623,
+      "extraCities": []
+    },
+    {
+      "code": "GM",
+      "name": "غامبيا",
+      "nameEn": "Gambia",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "بانجول",
+      "iata": "BJL",
+      "lat": 13.338,
+      "lng": -16.6522,
+      "extraCities": []
+    },
+    {
+      "code": "GW",
+      "name": "غينيا بيساو",
+      "nameEn": "Guinea-Bissau",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "بيساو",
+      "iata": "OXB",
+      "lat": 11.8948,
+      "lng": -15.6537,
+      "extraCities": []
+    },
+    {
+      "code": "CV",
+      "name": "الرأس الأخضر",
+      "nameEn": "Cape Verde",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "برايا",
+      "iata": "RAI",
+      "lat": 14.941,
+      "lng": -23.4847,
+      "extraCities": []
+    },
+    {
+      "code": "GA",
+      "name": "الغابون",
+      "nameEn": "Gabon",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "ليبرفيل",
+      "iata": "LBV",
+      "lat": 0.4586,
+      "lng": 9.4123,
+      "extraCities": []
+    },
+    {
+      "code": "CG",
+      "name": "جمهورية الكونغو",
+      "nameEn": "Republic of the Congo",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "برازافيل",
+      "iata": "BZV",
+      "lat": -4.2517,
+      "lng": 15.253,
+      "extraCities": []
+    },
+    {
+      "code": "CD",
+      "name": "الكونغو الديمقراطية",
+      "nameEn": "DR Congo",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "كينشاسا",
+      "iata": "FIH",
+      "lat": -4.3858,
+      "lng": 15.4446,
+      "extraCities": []
+    },
+    {
+      "code": "CF",
+      "name": "أفريقيا الوسطى",
+      "nameEn": "Central African Republic",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "بانغي",
+      "iata": "BGF",
+      "lat": 4.3985,
+      "lng": 18.5188,
+      "extraCities": []
+    },
+    {
+      "code": "GQ",
+      "name": "غينيا الاستوائية",
+      "nameEn": "Equatorial Guinea",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "مالابو",
+      "iata": "SSG",
+      "lat": 3.7553,
+      "lng": 8.7087,
+      "extraCities": []
+    },
+    {
+      "code": "ER",
+      "name": "إريتريا",
+      "nameEn": "Eritrea",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "أسمرة",
+      "iata": "ASM",
+      "lat": 15.2919,
+      "lng": 38.9107,
+      "extraCities": []
+    },
+    {
+      "code": "SS",
+      "name": "جنوب السودان",
+      "nameEn": "South Sudan",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "جوبا",
+      "iata": "JUB",
+      "lat": 4.872,
+      "lng": 31.6011,
+      "extraCities": []
+    },
+    {
+      "code": "BI",
+      "name": "بوروندي",
+      "nameEn": "Burundi",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "بوجومبورا",
+      "iata": "BJM",
+      "lat": -3.324,
+      "lng": 29.3185,
+      "extraCities": []
+    },
+    {
+      "code": "ZM",
+      "name": "زامبيا",
+      "nameEn": "Zambia",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "لوساكا",
+      "iata": "LUN",
+      "lat": -15.3308,
+      "lng": 28.4526,
+      "extraCities": []
+    },
+    {
+      "code": "ZW",
+      "name": "زيمبابوي",
+      "nameEn": "Zimbabwe",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "هراري",
+      "iata": "HRE",
+      "lat": -17.9318,
+      "lng": 31.0928,
+      "extraCities": []
+    },
+    {
+      "code": "MW",
+      "name": "مالاوي",
+      "nameEn": "Malawi",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "ليلونغوي",
+      "iata": "LLW",
+      "lat": -13.7894,
+      "lng": 33.781,
+      "extraCities": []
+    },
+    {
+      "code": "MZ",
+      "name": "موزمبيق",
+      "nameEn": "Mozambique",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "مابوتو",
+      "iata": "MPM",
+      "lat": -25.9208,
+      "lng": 32.5726,
+      "extraCities": []
+    },
+    {
+      "code": "MG",
+      "name": "مدغشقر",
+      "nameEn": "Madagascar",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "أنتاناناريفو",
+      "iata": "TNR",
+      "lat": -18.7969,
+      "lng": 47.4788,
+      "extraCities": []
+    },
+    {
+      "code": "MU",
+      "name": "موريشيوس",
+      "nameEn": "Mauritius",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "بورت لويس",
+      "iata": "MRU",
+      "lat": -20.4302,
+      "lng": 57.6836,
+      "extraCities": []
+    },
+    {
+      "code": "SC",
+      "name": "سيشل",
+      "nameEn": "Seychelles",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "ماهيه",
+      "iata": "SEZ",
+      "lat": -4.6743,
+      "lng": 55.5218,
+      "extraCities": []
+    },
+    {
+      "code": "BW",
+      "name": "بوتسوانا",
+      "nameEn": "Botswana",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "غابورون",
+      "iata": "GBE",
+      "lat": -24.5552,
+      "lng": 25.9182,
+      "extraCities": []
+    },
+    {
+      "code": "NA",
+      "name": "ناميبيا",
+      "nameEn": "Namibia",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "ويندهوك",
+      "iata": "WDH",
+      "lat": -22.4799,
+      "lng": 17.4709,
+      "extraCities": []
+    },
+    {
+      "code": "LS",
+      "name": "ليسوتو",
+      "nameEn": "Lesotho",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "ماسيرو",
+      "iata": "MSU",
+      "lat": -29.4623,
+      "lng": 27.5525,
+      "extraCities": []
+    },
+    {
+      "code": "SZ",
+      "name": "إسواتيني",
+      "nameEn": "Eswatini",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "مباباني",
+      "iata": "SHO",
+      "lat": -26.3586,
+      "lng": 31.7169,
+      "extraCities": []
+    },
+    {
+      "code": "ST",
+      "name": "ساو تومي وبرينسيبي",
+      "nameEn": "Sao Tome and Principe",
+      "region": "أفريقيا",
+      "popular": false,
+      "city": "ساو تومي",
+      "iata": "TMS",
+      "lat": 0.3782,
+      "lng": 6.7122,
+      "extraCities": []
+    },
+    {
+      "code": "GB",
+      "name": "المملكة المتحدة",
+      "nameEn": "United Kingdom",
+      "region": "أوروبا",
+      "popular": true,
+      "city": "لندن",
+      "iata": "LHR",
+      "lat": 51.47,
+      "lng": -0.4543,
+      "extraCities": [
+        {
+          "name": "مانشستر",
+          "iata": "MAN",
+          "lat": 53.3537,
+          "lng": -2.275
+        },
+        {
+          "name": "برمنغهام",
+          "iata": "BHX",
+          "lat": 52.4539,
+          "lng": -1.748
+        },
+        {
+          "name": "إدنبرة",
+          "iata": "EDI",
+          "lat": 55.95,
+          "lng": -3.3725
+        },
+        {
+          "name": "غلاسكو",
+          "iata": "GLA",
+          "lat": 55.8719,
+          "lng": -4.4331
+        }
+      ]
+    },
+    {
+      "code": "FR",
+      "name": "فرنسا",
+      "nameEn": "France",
+      "region": "أوروبا",
+      "popular": true,
+      "city": "باريس",
+      "iata": "CDG",
+      "lat": 49.0097,
+      "lng": 2.5479,
+      "extraCities": [
+        {
+          "name": "ليون",
+          "iata": "LYS",
+          "lat": 45.7256,
+          "lng": 5.0811
+        },
+        {
+          "name": "مارسيليا",
+          "iata": "MRS",
+          "lat": 43.4393,
+          "lng": 5.2214
+        },
+        {
+          "name": "نيس",
+          "iata": "NCE",
+          "lat": 43.6584,
+          "lng": 7.2159
+        },
+        {
+          "name": "تولوز",
+          "iata": "TLS",
+          "lat": 43.6291,
+          "lng": 1.3638
+        }
+      ]
+    },
+    {
+      "code": "DE",
+      "name": "ألمانيا",
+      "nameEn": "Germany",
+      "region": "أوروبا",
+      "popular": true,
+      "city": "فرانكفورت",
+      "iata": "FRA",
+      "lat": 50.0379,
+      "lng": 8.5622,
+      "extraCities": [
+        {
+          "name": "ميونخ",
+          "iata": "MUC",
+          "lat": 48.3538,
+          "lng": 11.7861
+        },
+        {
+          "name": "برلين",
+          "iata": "BER",
+          "lat": 52.3667,
+          "lng": 13.5033
+        },
+        {
+          "name": "دوسلدورف",
+          "iata": "DUS",
+          "lat": 51.2895,
+          "lng": 6.7668
+        },
+        {
+          "name": "هامبورغ",
+          "iata": "HAM",
+          "lat": 53.6304,
+          "lng": 9.9882
+        }
+      ]
+    },
+    {
+      "code": "IT",
+      "name": "إيطاليا",
+      "nameEn": "Italy",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "روما",
+      "iata": "FCO",
+      "lat": 41.8003,
+      "lng": 12.2389,
+      "extraCities": [
+        {
+          "name": "ميلانو",
+          "iata": "MXP",
+          "lat": 45.6306,
+          "lng": 8.7281
+        },
+        {
+          "name": "البندقية",
+          "iata": "VCE",
+          "lat": 45.5053,
+          "lng": 12.3519
+        },
+        {
+          "name": "نابولي",
+          "iata": "NAP",
+          "lat": 40.886,
+          "lng": 14.2908
+        }
+      ]
+    },
+    {
+      "code": "ES",
+      "name": "إسبانيا",
+      "nameEn": "Spain",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "مدريد",
+      "iata": "MAD",
+      "lat": 40.4983,
+      "lng": -3.5676,
+      "extraCities": [
+        {
+          "name": "برشلونة",
+          "iata": "BCN",
+          "lat": 41.2974,
+          "lng": 2.0833
+        },
+        {
+          "name": "ملقة",
+          "iata": "AGP",
+          "lat": 36.6749,
+          "lng": -4.4991
+        },
+        {
+          "name": "فالنسيا",
+          "iata": "VLC",
+          "lat": 39.4893,
+          "lng": -0.4816
+        }
+      ]
+    },
+    {
+      "code": "CH",
+      "name": "سويسرا",
+      "nameEn": "Switzerland",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "زيورخ",
+      "iata": "ZRH",
+      "lat": 47.4647,
+      "lng": 8.5492,
+      "extraCities": [
+        {
+          "name": "جنيف",
+          "iata": "GVA",
+          "lat": 46.2381,
+          "lng": 6.1089
+        },
+        {
+          "name": "بازل",
+          "iata": "BSL",
+          "lat": 47.59,
+          "lng": 7.5299
+        }
+      ]
+    },
+    {
+      "code": "NL",
+      "name": "هولندا",
+      "nameEn": "Netherlands",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "أمستردام",
+      "iata": "AMS",
+      "lat": 52.3105,
+      "lng": 4.7683,
+      "extraCities": []
+    },
+    {
+      "code": "GR",
+      "name": "اليونان",
+      "nameEn": "Greece",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "أثينا",
+      "iata": "ATH",
+      "lat": 37.9364,
+      "lng": 23.9445,
+      "extraCities": [
+        {
+          "name": "سالونيك",
+          "iata": "SKG",
+          "lat": 40.5197,
+          "lng": 22.9709
+        }
+      ]
+    },
+    {
+      "code": "AT",
+      "name": "النمسا",
+      "nameEn": "Austria",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "فيينا",
+      "iata": "VIE",
+      "lat": 48.1103,
+      "lng": 16.5697,
+      "extraCities": []
+    },
+    {
+      "code": "BE",
+      "name": "بلجيكا",
+      "nameEn": "Belgium",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "بروكسل",
+      "iata": "BRU",
+      "lat": 50.9008,
+      "lng": 4.484,
+      "extraCities": []
+    },
+    {
+      "code": "PT",
+      "name": "البرتغال",
+      "nameEn": "Portugal",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "لشبونة",
+      "iata": "LIS",
+      "lat": 38.7756,
+      "lng": -9.1354,
+      "extraCities": []
+    },
+    {
+      "code": "IE",
+      "name": "أيرلندا",
+      "nameEn": "Ireland",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "دبلن",
+      "iata": "DUB",
+      "lat": 53.4264,
+      "lng": -6.2499,
+      "extraCities": []
+    },
+    {
+      "code": "SE",
+      "name": "السويد",
+      "nameEn": "Sweden",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "ستوكهولم",
+      "iata": "ARN",
+      "lat": 59.6498,
+      "lng": 17.9238,
+      "extraCities": []
+    },
+    {
+      "code": "NO",
+      "name": "النرويج",
+      "nameEn": "Norway",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "أوسلو",
+      "iata": "OSL",
+      "lat": 60.1976,
+      "lng": 11.1004,
+      "extraCities": []
+    },
+    {
+      "code": "DK",
+      "name": "الدنمارك",
+      "nameEn": "Denmark",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "كوبنهاغن",
+      "iata": "CPH",
+      "lat": 55.618,
+      "lng": 12.6508,
+      "extraCities": []
+    },
+    {
+      "code": "FI",
+      "name": "فنلندا",
+      "nameEn": "Finland",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "هلسنكي",
+      "iata": "HEL",
+      "lat": 60.3172,
+      "lng": 24.9633,
+      "extraCities": []
+    },
+    {
+      "code": "IS",
+      "name": "آيسلندا",
+      "nameEn": "Iceland",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "ريكيافيك",
+      "iata": "KEF",
+      "lat": 63.985,
+      "lng": -22.6056,
+      "extraCities": []
+    },
+    {
+      "code": "PL",
+      "name": "بولندا",
+      "nameEn": "Poland",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "وارسو",
+      "iata": "WAW",
+      "lat": 52.1657,
+      "lng": 20.9671,
+      "extraCities": []
+    },
+    {
+      "code": "CZ",
+      "name": "التشيك",
+      "nameEn": "Czech Republic",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "براغ",
+      "iata": "PRG",
+      "lat": 50.1008,
+      "lng": 14.26,
+      "extraCities": []
+    },
+    {
+      "code": "HU",
+      "name": "المجر",
+      "nameEn": "Hungary",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "بودابست",
+      "iata": "BUD",
+      "lat": 47.4369,
+      "lng": 19.2556,
+      "extraCities": []
+    },
+    {
+      "code": "RO",
+      "name": "رومانيا",
+      "nameEn": "Romania",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "بوخارست",
+      "iata": "OTP",
+      "lat": 44.5711,
+      "lng": 26.085,
+      "extraCities": []
+    },
+    {
+      "code": "BG",
+      "name": "بلغاريا",
+      "nameEn": "Bulgaria",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "صوفيا",
+      "iata": "SOF",
+      "lat": 42.6952,
+      "lng": 23.4062,
+      "extraCities": []
+    },
+    {
+      "code": "HR",
+      "name": "كرواتيا",
+      "nameEn": "Croatia",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "زغرب",
+      "iata": "ZAG",
+      "lat": 45.7429,
+      "lng": 16.0688,
+      "extraCities": []
+    },
+    {
+      "code": "RS",
+      "name": "صربيا",
+      "nameEn": "Serbia",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "بلغراد",
+      "iata": "BEG",
+      "lat": 44.8184,
+      "lng": 20.3091,
+      "extraCities": []
+    },
+    {
+      "code": "BA",
+      "name": "البوسنة والهرسك",
+      "nameEn": "Bosnia and Herzegovina",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "سراييفو",
+      "iata": "SJJ",
+      "lat": 43.8246,
+      "lng": 18.3315,
+      "extraCities": []
+    },
+    {
+      "code": "AL",
+      "name": "ألبانيا",
+      "nameEn": "Albania",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "تيرانا",
+      "iata": "TIA",
+      "lat": 41.4147,
+      "lng": 19.7206,
+      "extraCities": []
+    },
+    {
+      "code": "MK",
+      "name": "مقدونيا الشمالية",
+      "nameEn": "North Macedonia",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "سكوبيه",
+      "iata": "SKP",
+      "lat": 41.9616,
+      "lng": 21.6214,
+      "extraCities": []
+    },
+    {
+      "code": "ME",
+      "name": "الجبل الأسود",
+      "nameEn": "Montenegro",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "بودغوريتسا",
+      "iata": "TGD",
+      "lat": 42.3594,
+      "lng": 19.2519,
+      "extraCities": []
+    },
+    {
+      "code": "SI",
+      "name": "سلوفينيا",
+      "nameEn": "Slovenia",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "ليوبليانا",
+      "iata": "LJU",
+      "lat": 46.2237,
+      "lng": 14.4576,
+      "extraCities": []
+    },
+    {
+      "code": "SK",
+      "name": "سلوفاكيا",
+      "nameEn": "Slovakia",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "براتيسلافا",
+      "iata": "BTS",
+      "lat": 48.1702,
+      "lng": 17.2127,
+      "extraCities": []
+    },
+    {
+      "code": "LU",
+      "name": "لوكسمبورغ",
+      "nameEn": "Luxembourg",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "لوكسمبورغ",
+      "iata": "LUX",
+      "lat": 49.6233,
+      "lng": 6.2044,
+      "extraCities": []
+    },
+    {
+      "code": "MT",
+      "name": "مالطا",
+      "nameEn": "Malta",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "فاليتا",
+      "iata": "MLA",
+      "lat": 35.8575,
+      "lng": 14.4775,
+      "extraCities": []
+    },
+    {
+      "code": "RU",
+      "name": "روسيا",
+      "nameEn": "Russia",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "موسكو",
+      "iata": "SVO",
+      "lat": 55.9726,
+      "lng": 37.4146,
+      "extraCities": [
+        {
+          "name": "سانت بطرسبرغ",
+          "iata": "LED",
+          "lat": 59.8003,
+          "lng": 30.2625
+        },
+        {
+          "name": "سوتشي",
+          "iata": "AER",
+          "lat": 43.4499,
+          "lng": 39.9566
+        }
+      ]
+    },
+    {
+      "code": "UA",
+      "name": "أوكرانيا",
+      "nameEn": "Ukraine",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "كييف",
+      "iata": "KBP",
+      "lat": 50.345,
+      "lng": 30.8947,
+      "extraCities": []
+    },
+    {
+      "code": "BY",
+      "name": "بيلاروسيا",
+      "nameEn": "Belarus",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "مينسك",
+      "iata": "MSQ",
+      "lat": 53.8825,
+      "lng": 28.0307,
+      "extraCities": []
+    },
+    {
+      "code": "MD",
+      "name": "مولدوفا",
+      "nameEn": "Moldova",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "كيشيناو",
+      "iata": "RMO",
+      "lat": 46.9277,
+      "lng": 28.931,
+      "extraCities": []
+    },
+    {
+      "code": "LT",
+      "name": "ليتوانيا",
+      "nameEn": "Lithuania",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "فيلنيوس",
+      "iata": "VNO",
+      "lat": 54.6341,
+      "lng": 25.2858,
+      "extraCities": []
+    },
+    {
+      "code": "LV",
+      "name": "لاتفيا",
+      "nameEn": "Latvia",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "ريغا",
+      "iata": "RIX",
+      "lat": 56.9236,
+      "lng": 23.9711,
+      "extraCities": []
+    },
+    {
+      "code": "EE",
+      "name": "إستونيا",
+      "nameEn": "Estonia",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "تالين",
+      "iata": "TLL",
+      "lat": 59.4133,
+      "lng": 24.8328,
+      "extraCities": []
+    },
+    {
+      "code": "AD",
+      "name": "أندورا",
+      "nameEn": "Andorra",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "أندورا لا فيلا",
+      "iata": "LEU",
+      "lat": 42.5063,
+      "lng": 1.5218,
+      "extraCities": []
+    },
+    {
+      "code": "MC",
+      "name": "موناكو",
+      "nameEn": "Monaco",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "موناكو / نيس",
+      "iata": "MCM",
+      "lat": 43.7248,
+      "lng": 7.4184,
+      "extraCities": []
+    },
+    {
+      "code": "SM",
+      "name": "سان مارينو",
+      "nameEn": "San Marino",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "سان مارينو",
+      "iata": "RMI",
+      "lat": 43.9424,
+      "lng": 12.4578,
+      "extraCities": []
+    },
+    {
+      "code": "LI",
+      "name": "ليختنشتاين",
+      "nameEn": "Liechtenstein",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "فادوتس",
+      "iata": "ACH",
+      "lat": 47.141,
+      "lng": 9.5209,
+      "extraCities": []
+    },
+    {
+      "code": "VA",
+      "name": "الفاتيكان",
+      "nameEn": "Vatican City",
+      "region": "أوروبا",
+      "popular": false,
+      "city": "روما / الفاتيكان",
+      "iata": "FCO",
+      "lat": 41.9029,
+      "lng": 12.4534,
+      "extraCities": []
+    },
+    {
+      "code": "CN",
+      "name": "الصين",
+      "nameEn": "China",
+      "region": "آسيا",
+      "popular": false,
+      "city": "بكين",
+      "iata": "PEK",
+      "lat": 40.0799,
+      "lng": 116.6031,
+      "extraCities": [
+        {
+          "name": "شنغهاي",
+          "iata": "PVG",
+          "lat": 31.1443,
+          "lng": 121.8083
+        },
+        {
+          "name": "قوانغتشو",
+          "iata": "CAN",
+          "lat": 23.3924,
+          "lng": 113.2988
+        },
+        {
+          "name": "شنتشن",
+          "iata": "SZX",
+          "lat": 22.6393,
+          "lng": 113.8107
+        },
+        {
+          "name": "تشنغدو",
+          "iata": "TFU",
+          "lat": 30.3125,
+          "lng": 104.4413
+        }
+      ]
+    },
+    {
+      "code": "JP",
+      "name": "اليابان",
+      "nameEn": "Japan",
+      "region": "آسيا",
+      "popular": false,
+      "city": "طوكيو",
+      "iata": "HND",
+      "lat": 35.5494,
+      "lng": 139.7798,
+      "extraCities": [
+        {
+          "name": "أوساكا",
+          "iata": "KIX",
+          "lat": 34.4342,
+          "lng": 135.244
+        },
+        {
+          "name": "ناريتا (طوكيو)",
+          "iata": "NRT",
+          "lat": 35.772,
+          "lng": 140.3929
+        }
+      ]
+    },
+    {
+      "code": "KR",
+      "name": "كوريا الجنوبية",
+      "nameEn": "South Korea",
+      "region": "آسيا",
+      "popular": false,
+      "city": "سيول",
+      "iata": "ICN",
+      "lat": 37.4602,
+      "lng": 126.4407,
+      "extraCities": []
+    },
+    {
+      "code": "IN",
+      "name": "الهند",
+      "nameEn": "India",
+      "region": "آسيا",
+      "popular": false,
+      "city": "مومباي",
+      "iata": "BOM",
+      "lat": 19.0896,
+      "lng": 72.8656,
+      "extraCities": [
+        {
+          "name": "نيودلهي",
+          "iata": "DEL",
+          "lat": 28.5562,
+          "lng": 77.1
+        },
+        {
+          "name": "بنغالور",
+          "iata": "BLR",
+          "lat": 13.1986,
+          "lng": 77.7066
+        },
+        {
+          "name": "حيدر أباد",
+          "iata": "HYD",
+          "lat": 17.2403,
+          "lng": 78.4294
+        }
+      ]
+    },
+    {
+      "code": "MY",
+      "name": "ماليزيا",
+      "nameEn": "Malaysia",
+      "region": "آسيا",
+      "popular": false,
+      "city": "كوالالمبور",
+      "iata": "KUL",
+      "lat": 2.7456,
+      "lng": 101.7099,
+      "extraCities": [
+        {
+          "name": "بينانغ",
+          "iata": "PEN",
+          "lat": 5.2971,
+          "lng": 100.2768
+        }
+      ]
+    },
+    {
+      "code": "TH",
+      "name": "تايلاند",
+      "nameEn": "Thailand",
+      "region": "آسيا",
+      "popular": false,
+      "city": "بانكوك",
+      "iata": "BKK",
+      "lat": 13.69,
+      "lng": 100.7501,
+      "extraCities": [
+        {
+          "name": "بوكيت",
+          "iata": "HKT",
+          "lat": 8.1132,
+          "lng": 98.3169
+        }
+      ]
+    },
+    {
+      "code": "ID",
+      "name": "إندونيسيا",
+      "nameEn": "Indonesia",
+      "region": "آسيا",
+      "popular": false,
+      "city": "جاكرتا",
+      "iata": "CGK",
+      "lat": -6.1256,
+      "lng": 106.6559,
+      "extraCities": [
+        {
+          "name": "بالي (دينباسار)",
+          "iata": "DPS",
+          "lat": -8.7482,
+          "lng": 115.1672
+        },
+        {
+          "name": "سورابايا",
+          "iata": "SUB",
+          "lat": -7.3798,
+          "lng": 112.7868
+        }
+      ]
+    },
+    {
+      "code": "SG",
+      "name": "سنغافورة",
+      "nameEn": "Singapore",
+      "region": "آسيا",
+      "popular": false,
+      "city": "سنغافورة",
+      "iata": "SIN",
+      "lat": 1.3644,
+      "lng": 103.9915,
+      "extraCities": []
+    },
+    {
+      "code": "PK",
+      "name": "باكستان",
+      "nameEn": "Pakistan",
+      "region": "آسيا",
+      "popular": false,
+      "city": "إسلام آباد",
+      "iata": "ISB",
+      "lat": 33.549,
+      "lng": 72.8258,
+      "extraCities": [
+        {
+          "name": "كراتشي",
+          "iata": "KHI",
+          "lat": 24.9065,
+          "lng": 67.1608
+        },
+        {
+          "name": "لاهور",
+          "iata": "LHE",
+          "lat": 31.5216,
+          "lng": 74.4036
+        }
+      ]
+    },
+    {
+      "code": "BD",
+      "name": "بنغلاديش",
+      "nameEn": "Bangladesh",
+      "region": "آسيا",
+      "popular": false,
+      "city": "دكا",
+      "iata": "DAC",
+      "lat": 23.8433,
+      "lng": 90.3978,
+      "extraCities": []
+    },
+    {
+      "code": "PH",
+      "name": "الفلبين",
+      "nameEn": "Philippines",
+      "region": "آسيا",
+      "popular": false,
+      "city": "مانيلا",
+      "iata": "MNL",
+      "lat": 14.5086,
+      "lng": 121.0194,
+      "extraCities": []
+    },
+    {
+      "code": "VN",
+      "name": "فيتنام",
+      "nameEn": "Vietnam",
+      "region": "آسيا",
+      "popular": false,
+      "city": "هانوي",
+      "iata": "HAN",
+      "lat": 21.2212,
+      "lng": 105.8072,
+      "extraCities": []
+    },
+    {
+      "code": "LK",
+      "name": "سريلانكا",
+      "nameEn": "Sri Lanka",
+      "region": "آسيا",
+      "popular": false,
+      "city": "كولومبو",
+      "iata": "CMB",
+      "lat": 7.1808,
+      "lng": 79.8841,
+      "extraCities": []
+    },
+    {
+      "code": "NP",
+      "name": "نيبال",
+      "nameEn": "Nepal",
+      "region": "آسيا",
+      "popular": false,
+      "city": "كاتماندو",
+      "iata": "KTM",
+      "lat": 27.6966,
+      "lng": 85.3591,
+      "extraCities": []
+    },
+    {
+      "code": "MV",
+      "name": "جزر المالديف",
+      "nameEn": "Maldives",
+      "region": "آسيا",
+      "popular": false,
+      "city": "ماليه",
+      "iata": "MLE",
+      "lat": 4.1918,
+      "lng": 73.5291,
+      "extraCities": []
+    },
+    {
+      "code": "KZ",
+      "name": "كازاخستان",
+      "nameEn": "Kazakhstan",
+      "region": "آسيا",
+      "popular": false,
+      "city": "ألماتي",
+      "iata": "ALA",
+      "lat": 43.3521,
+      "lng": 77.0405,
+      "extraCities": []
+    },
+    {
+      "code": "UZ",
+      "name": "أوزبكستان",
+      "nameEn": "Uzbekistan",
+      "region": "آسيا",
+      "popular": false,
+      "city": "طشقند",
+      "iata": "TAS",
+      "lat": 41.2579,
+      "lng": 69.2812,
+      "extraCities": []
+    },
+    {
+      "code": "AZ",
+      "name": "أذربيجان",
+      "nameEn": "Azerbaijan",
+      "region": "آسيا",
+      "popular": false,
+      "city": "باكو",
+      "iata": "GYD",
+      "lat": 40.4675,
+      "lng": 50.0467,
+      "extraCities": []
+    },
+    {
+      "code": "GE",
+      "name": "جورجيا",
+      "nameEn": "Georgia",
+      "region": "آسيا",
+      "popular": false,
+      "city": "تبليسي",
+      "iata": "TBS",
+      "lat": 41.6692,
+      "lng": 44.9547,
+      "extraCities": []
+    },
+    {
+      "code": "AM",
+      "name": "أرمينيا",
+      "nameEn": "Armenia",
+      "region": "آسيا",
+      "popular": false,
+      "city": "يريفان",
+      "iata": "EVN",
+      "lat": 40.1473,
+      "lng": 44.3959,
+      "extraCities": []
+    },
+    {
+      "code": "AF",
+      "name": "أفغانستان",
+      "nameEn": "Afghanistan",
+      "region": "آسيا",
+      "popular": false,
+      "city": "كابول",
+      "iata": "KBL",
+      "lat": 34.5658,
+      "lng": 69.2123,
+      "extraCities": []
+    },
+    {
+      "code": "TM",
+      "name": "تركمانستان",
+      "nameEn": "Turkmenistan",
+      "region": "آسيا",
+      "popular": false,
+      "city": "عشق آباد",
+      "iata": "ASB",
+      "lat": 37.9868,
+      "lng": 58.361,
+      "extraCities": []
+    },
+    {
+      "code": "KG",
+      "name": "قيرغيزستان",
+      "nameEn": "Kyrgyzstan",
+      "region": "آسيا",
+      "popular": false,
+      "city": "بشكيك",
+      "iata": "FRU",
+      "lat": 43.0613,
+      "lng": 74.4776,
+      "extraCities": []
+    },
+    {
+      "code": "TJ",
+      "name": "طاجيكستان",
+      "nameEn": "Tajikistan",
+      "region": "آسيا",
+      "popular": false,
+      "city": "دوشنبه",
+      "iata": "DYU",
+      "lat": 38.5433,
+      "lng": 68.825,
+      "extraCities": []
+    },
+    {
+      "code": "MN",
+      "name": "منغوليا",
+      "nameEn": "Mongolia",
+      "region": "آسيا",
+      "popular": false,
+      "city": "أولان باتور",
+      "iata": "UBN",
+      "lat": 47.6469,
+      "lng": 106.8206,
+      "extraCities": []
+    },
+    {
+      "code": "KH",
+      "name": "كمبوديا",
+      "nameEn": "Cambodia",
+      "region": "آسيا",
+      "popular": false,
+      "city": "بنوم بنه",
+      "iata": "PNH",
+      "lat": 11.5466,
+      "lng": 104.8441,
+      "extraCities": []
+    },
+    {
+      "code": "LA",
+      "name": "لاوس",
+      "nameEn": "Laos",
+      "region": "آسيا",
+      "popular": false,
+      "city": "فيينتيان",
+      "iata": "VTE",
+      "lat": 17.9883,
+      "lng": 102.5633,
+      "extraCities": []
+    },
+    {
+      "code": "MM",
+      "name": "ميانمار",
+      "nameEn": "Myanmar",
+      "region": "آسيا",
+      "popular": false,
+      "city": "يانغون",
+      "iata": "RGN",
+      "lat": 16.9073,
+      "lng": 96.1332,
+      "extraCities": []
+    },
+    {
+      "code": "BN",
+      "name": "بروناي",
+      "nameEn": "Brunei",
+      "region": "آسيا",
+      "popular": false,
+      "city": "بندر سري بكاوان",
+      "iata": "BWN",
+      "lat": 4.9442,
+      "lng": 114.9284,
+      "extraCities": []
+    },
+    {
+      "code": "BT",
+      "name": "بوتان",
+      "nameEn": "Bhutan",
+      "region": "آسيا",
+      "popular": false,
+      "city": "بارو / تيمفو",
+      "iata": "PBH",
+      "lat": 27.4032,
+      "lng": 89.4246,
+      "extraCities": []
+    },
+    {
+      "code": "TL",
+      "name": "تيمور الشرقية",
+      "nameEn": "Timor-Leste",
+      "region": "آسيا",
+      "popular": false,
+      "city": "ديلي",
+      "iata": "DIL",
+      "lat": -8.5466,
+      "lng": 125.5247,
+      "extraCities": []
+    },
+    {
+      "code": "KP",
+      "name": "كوريا الشمالية",
+      "nameEn": "North Korea",
+      "region": "آسيا",
+      "popular": false,
+      "city": "بيونغ يانغ",
+      "iata": "FNJ",
+      "lat": 39.2241,
+      "lng": 125.67,
+      "extraCities": []
+    },
+    {
+      "code": "TW",
+      "name": "تايوان",
+      "nameEn": "Taiwan",
+      "region": "آسيا",
+      "popular": false,
+      "city": "تايبيه",
+      "iata": "TPE",
+      "lat": 25.0777,
+      "lng": 121.2328,
+      "extraCities": []
+    },
+    {
+      "code": "US",
+      "name": "الولايات المتحدة",
+      "nameEn": "United States",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": true,
+      "city": "نيويورك / واشنطن",
+      "iata": "JFK",
+      "lat": 40.6413,
+      "lng": -73.7781,
+      "extraCities": [
+        {
+          "name": "واشنطن دالاس",
+          "iata": "IAD",
+          "lat": 38.9531,
+          "lng": -77.4565
+        },
+        {
+          "name": "لوس أنجلوس",
+          "iata": "LAX",
+          "lat": 33.9416,
+          "lng": -118.4085
+        },
+        {
+          "name": "شيكاغو",
+          "iata": "ORD",
+          "lat": 41.9742,
+          "lng": -87.9073
+        },
+        {
+          "name": "ميامي",
+          "iata": "MIA",
+          "lat": 25.7959,
+          "lng": -80.287
+        },
+        {
+          "name": "دالاس فورت وورث",
+          "iata": "DFW",
+          "lat": 32.8998,
+          "lng": -97.0403
+        },
+        {
+          "name": "سان فرانسيسكو",
+          "iata": "SFO",
+          "lat": 37.6213,
+          "lng": -122.379
+        }
+      ]
+    },
+    {
+      "code": "CA",
+      "name": "كندا",
+      "nameEn": "Canada",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "تورونتو",
+      "iata": "YYZ",
+      "lat": 43.6777,
+      "lng": -79.6248,
+      "extraCities": [
+        {
+          "name": "مونتريال",
+          "iata": "YUL",
+          "lat": 45.4706,
+          "lng": -73.7408
+        },
+        {
+          "name": "فانكوفر",
+          "iata": "YVR",
+          "lat": 49.1967,
+          "lng": -123.1815
+        },
+        {
+          "name": "كالغاري",
+          "iata": "YYC",
+          "lat": 51.1215,
+          "lng": -114.0076
+        }
+      ]
+    },
+    {
+      "code": "MX",
+      "name": "المكسيك",
+      "nameEn": "Mexico",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "مكسيكو سيتي",
+      "iata": "MEX",
+      "lat": 19.4363,
+      "lng": -99.0721,
+      "extraCities": []
+    },
+    {
+      "code": "CU",
+      "name": "كوبا",
+      "nameEn": "Cuba",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "هافانا",
+      "iata": "HAV",
+      "lat": 22.9892,
+      "lng": -82.4091,
+      "extraCities": []
+    },
+    {
+      "code": "DO",
+      "name": "جمهورية الدومينيكان",
+      "nameEn": "Dominican Republic",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "سانتو دومينغو",
+      "iata": "SDQ",
+      "lat": 18.4297,
+      "lng": -69.6689,
+      "extraCities": []
+    },
+    {
+      "code": "JM",
+      "name": "جامايكا",
+      "nameEn": "Jamaica",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "كينغستون",
+      "iata": "KIN",
+      "lat": 17.9357,
+      "lng": -76.7875,
+      "extraCities": []
+    },
+    {
+      "code": "CR",
+      "name": "كوستاريكا",
+      "nameEn": "Costa Rica",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "سان خوسيه",
+      "iata": "SJO",
+      "lat": 9.9939,
+      "lng": -84.2088,
+      "extraCities": []
+    },
+    {
+      "code": "PA",
+      "name": "بنما",
+      "nameEn": "Panama",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "بنما سيتي",
+      "iata": "PTY",
+      "lat": 9.0714,
+      "lng": -79.3835,
+      "extraCities": []
+    },
+    {
+      "code": "GT",
+      "name": "غواتيمالا",
+      "nameEn": "Guatemala",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "غواتيمالا سيتي",
+      "iata": "GUA",
+      "lat": 14.5833,
+      "lng": -90.5275,
+      "extraCities": []
+    },
+    {
+      "code": "HN",
+      "name": "هندوراس",
+      "nameEn": "Honduras",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "تيغوسيغالبا",
+      "iata": "XPL",
+      "lat": 14.3824,
+      "lng": -87.6212,
+      "extraCities": []
+    },
+    {
+      "code": "SV",
+      "name": "السلفادور",
+      "nameEn": "El Salvador",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "سان سلفادور",
+      "iata": "SAL",
+      "lat": 13.4409,
+      "lng": -89.0557,
+      "extraCities": []
+    },
+    {
+      "code": "NI",
+      "name": "نيكاراغوا",
+      "nameEn": "Nicaragua",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "ماناغوا",
+      "iata": "MGA",
+      "lat": 12.1415,
+      "lng": -86.1682,
+      "extraCities": []
+    },
+    {
+      "code": "BZ",
+      "name": "بليز",
+      "nameEn": "Belize",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "بليز سيتي",
+      "iata": "BZE",
+      "lat": 17.5391,
+      "lng": -88.3082,
+      "extraCities": []
+    },
+    {
+      "code": "BS",
+      "name": "البهاما",
+      "nameEn": "Bahamas",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "ناساو",
+      "iata": "NAS",
+      "lat": 25.039,
+      "lng": -77.4662,
+      "extraCities": []
+    },
+    {
+      "code": "HT",
+      "name": "هايتي",
+      "nameEn": "Haiti",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "بورت أو برانس",
+      "iata": "PAP",
+      "lat": 18.58,
+      "lng": -72.2925,
+      "extraCities": []
+    },
+    {
+      "code": "TT",
+      "name": "ترينيداد وتوباغو",
+      "nameEn": "Trinidad and Tobago",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "بورت أوف سبين",
+      "iata": "POS",
+      "lat": 10.5954,
+      "lng": -61.3372,
+      "extraCities": []
+    },
+    {
+      "code": "BB",
+      "name": "باربادوس",
+      "nameEn": "Barbados",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "بريدجتاون",
+      "iata": "BGI",
+      "lat": 13.0746,
+      "lng": -59.4925,
+      "extraCities": []
+    },
+    {
+      "code": "AG",
+      "name": "أنتيغوا وبربودا",
+      "nameEn": "Antigua and Barbuda",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "سانت جونز",
+      "iata": "ANU",
+      "lat": 17.1367,
+      "lng": -61.7927,
+      "extraCities": []
+    },
+    {
+      "code": "LC",
+      "name": "سانت لوسيا",
+      "nameEn": "Saint Lucia",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "كاستريس",
+      "iata": "UVF",
+      "lat": 13.7332,
+      "lng": -60.9526,
+      "extraCities": []
+    },
+    {
+      "code": "GD",
+      "name": "غرينادا",
+      "nameEn": "Grenada",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "سانت جورجز",
+      "iata": "GND",
+      "lat": 12.0042,
+      "lng": -61.7862,
+      "extraCities": []
+    },
+    {
+      "code": "VC",
+      "name": "سانت فينسنت والغرينادين",
+      "nameEn": "Saint Vincent and the Grenadines",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "كينغستاون",
+      "iata": "SVD",
+      "lat": 13.1567,
+      "lng": -61.1499,
+      "extraCities": []
+    },
+    {
+      "code": "DM",
+      "name": "دومينيكا",
+      "nameEn": "Dominica",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "روسو",
+      "iata": "DOM",
+      "lat": 15.547,
+      "lng": -61.3,
+      "extraCities": []
+    },
+    {
+      "code": "KN",
+      "name": "سانت كيتس ونيفيس",
+      "nameEn": "Saint Kitts and Nevis",
+      "region": "أمريكا الشمالية والوسطى",
+      "popular": false,
+      "city": "باستير",
+      "iata": "SKB",
+      "lat": 17.3112,
+      "lng": -62.7187,
+      "extraCities": []
+    },
+    {
+      "code": "BR",
+      "name": "البرازيل",
+      "nameEn": "Brazil",
+      "region": "أمريكا الجنوبية",
+      "popular": false,
+      "city": "ساو باولو",
+      "iata": "GRU",
+      "lat": -23.4356,
+      "lng": -46.4731,
+      "extraCities": [
+        {
+          "name": "ريو دي جانيرو",
+          "iata": "GIG",
+          "lat": -22.8099,
+          "lng": -43.2506
+        },
+        {
+          "name": "برازيليا",
+          "iata": "BSB",
+          "lat": -15.8697,
+          "lng": -47.9172
+        }
+      ]
+    },
+    {
+      "code": "AR",
+      "name": "الأرجنتين",
+      "nameEn": "Argentina",
+      "region": "أمريكا الجنوبية",
+      "popular": false,
+      "city": "بوينس آيرس",
+      "iata": "EZE",
+      "lat": -34.8222,
+      "lng": -58.5358,
+      "extraCities": []
+    },
+    {
+      "code": "CO",
+      "name": "كولومبيا",
+      "nameEn": "Colombia",
+      "region": "أمريكا الجنوبية",
+      "popular": false,
+      "city": "بوغوتا",
+      "iata": "BOG",
+      "lat": 4.7016,
+      "lng": -74.1469,
+      "extraCities": []
+    },
+    {
+      "code": "CL",
+      "name": "تشيلي",
+      "nameEn": "Chile",
+      "region": "أمريكا الجنوبية",
+      "popular": false,
+      "city": "سانتياغو",
+      "iata": "SCL",
+      "lat": -33.393,
+      "lng": -70.7858,
+      "extraCities": []
+    },
+    {
+      "code": "PE",
+      "name": "بيرو",
+      "nameEn": "Peru",
+      "region": "أمريكا الجنوبية",
+      "popular": false,
+      "city": "ليما",
+      "iata": "LIM",
+      "lat": -12.0219,
+      "lng": -77.1143,
+      "extraCities": []
+    },
+    {
+      "code": "EC",
+      "name": "الإكوادور",
+      "nameEn": "Ecuador",
+      "region": "أمريكا الجنوبية",
+      "popular": false,
+      "city": "كيتو",
+      "iata": "UIO",
+      "lat": -0.1292,
+      "lng": -78.3575,
+      "extraCities": []
+    },
+    {
+      "code": "VE",
+      "name": "فنزويلا",
+      "nameEn": "Venezuela",
+      "region": "أمريكا الجنوبية",
+      "popular": false,
+      "city": "كاراكاس",
+      "iata": "CCS",
+      "lat": 10.6012,
+      "lng": -66.9912,
+      "extraCities": []
+    },
+    {
+      "code": "BO",
+      "name": "بوليفيا",
+      "nameEn": "Bolivia",
+      "region": "أمريكا الجنوبية",
+      "popular": false,
+      "city": "سانتا كروز",
+      "iata": "VVI",
+      "lat": -17.6448,
+      "lng": -63.1354,
+      "extraCities": []
+    },
+    {
+      "code": "PY",
+      "name": "باراغواي",
+      "nameEn": "Paraguay",
+      "region": "أمريكا الجنوبية",
+      "popular": false,
+      "city": "أسونسيون",
+      "iata": "ASU",
+      "lat": -25.24,
+      "lng": -57.5191,
+      "extraCities": []
+    },
+    {
+      "code": "UY",
+      "name": "أوروغواي",
+      "nameEn": "Uruguay",
+      "region": "أمريكا الجنوبية",
+      "popular": false,
+      "city": "مونتيفيديو",
+      "iata": "MVD",
+      "lat": -34.8384,
+      "lng": -56.0308,
+      "extraCities": []
+    },
+    {
+      "code": "GY",
+      "name": "غيانا",
+      "nameEn": "Guyana",
+      "region": "أمريكا الجنوبية",
+      "popular": false,
+      "city": "جورج تاون",
+      "iata": "GEO",
+      "lat": 6.4985,
+      "lng": -58.2541,
+      "extraCities": []
+    },
+    {
+      "code": "SR",
+      "name": "سورينام",
+      "nameEn": "Suriname",
+      "region": "أمريكا الجنوبية",
+      "popular": false,
+      "city": "باراماريبو",
+      "iata": "PBM",
+      "lat": 5.4528,
+      "lng": -55.1878,
+      "extraCities": []
+    },
+    {
+      "code": "AU",
+      "name": "أستراليا",
+      "nameEn": "Australia",
+      "region": "أوقيانوسيا",
+      "popular": false,
+      "city": "سيدني",
+      "iata": "SYD",
+      "lat": -33.9399,
+      "lng": 151.1753,
+      "extraCities": [
+        {
+          "name": "ملبورن",
+          "iata": "MEL",
+          "lat": -37.669,
+          "lng": 144.841
+        },
+        {
+          "name": "بريزبن",
+          "iata": "BNE",
+          "lat": -27.3942,
+          "lng": 153.1218
+        },
+        {
+          "name": "بيرث",
+          "iata": "PER",
+          "lat": -31.9385,
+          "lng": 115.9672
+        }
+      ]
+    },
+    {
+      "code": "NZ",
+      "name": "نيوزيلندا",
+      "nameEn": "New Zealand",
+      "region": "أوقيانوسيا",
+      "popular": false,
+      "city": "أوكلاند",
+      "iata": "AKL",
+      "lat": -37.0082,
+      "lng": 174.785,
+      "extraCities": []
+    },
+    {
+      "code": "FJ",
+      "name": "فيجي",
+      "nameEn": "Fiji",
+      "region": "أوقيانوسيا",
+      "popular": false,
+      "city": "نادي",
+      "iata": "NAN",
+      "lat": -17.7554,
+      "lng": 177.4439,
+      "extraCities": []
+    },
+    {
+      "code": "PG",
+      "name": "بابوا غينيا الجديدة",
+      "nameEn": "Papua New Guinea",
+      "region": "أوقيانوسيا",
+      "popular": false,
+      "city": "بورت مورسبي",
+      "iata": "POM",
+      "lat": -9.4434,
+      "lng": 147.22,
+      "extraCities": []
+    },
+    {
+      "code": "WS",
+      "name": "ساموا",
+      "nameEn": "Samoa",
+      "region": "أوقيانوسيا",
+      "popular": false,
+      "city": "أبيا",
+      "iata": "APW",
+      "lat": -13.8299,
+      "lng": -171.9985,
+      "extraCities": []
+    },
+    {
+      "code": "TO",
+      "name": "تونغا",
+      "nameEn": "Tonga",
+      "region": "أوقيانوسيا",
+      "popular": false,
+      "city": "نوكوالوفا",
+      "iata": "TBU",
+      "lat": -21.2412,
+      "lng": -175.1496,
+      "extraCities": []
+    },
+    {
+      "code": "VU",
+      "name": "فانواتو",
+      "nameEn": "Vanuatu",
+      "region": "أوقيانوسيا",
+      "popular": false,
+      "city": "بورت فيلا",
+      "iata": "VLI",
+      "lat": -17.6993,
+      "lng": 168.3198,
+      "extraCities": []
+    },
+    {
+      "code": "SB",
+      "name": "جزر سليمان",
+      "nameEn": "Solomon Islands",
+      "region": "أوقيانوسيا",
+      "popular": false,
+      "city": "هونيارا",
+      "iata": "HIR",
+      "lat": -9.428,
+      "lng": 160.0548,
+      "extraCities": []
+    },
+    {
+      "code": "FM",
+      "name": "ميكرونيسيا",
+      "nameEn": "Micronesia",
+      "region": "أوقيانوسيا",
+      "popular": false,
+      "city": "باليكير",
+      "iata": "PNI",
+      "lat": 6.9851,
+      "lng": 158.209,
+      "extraCities": []
+    },
+    {
+      "code": "PW",
+      "name": "بالاو",
+      "nameEn": "Palau",
+      "region": "أوقيانوسيا",
+      "popular": false,
+      "city": "كورور",
+      "iata": "ROR",
+      "lat": 7.3673,
+      "lng": 134.5442,
+      "extraCities": []
+    },
+    {
+      "code": "MH",
+      "name": "جزر مارشال",
+      "nameEn": "Marshall Islands",
+      "region": "أوقيانوسيا",
+      "popular": false,
+      "city": "ماجورو",
+      "iata": "MAJ",
+      "lat": 7.0648,
+      "lng": 171.272,
+      "extraCities": []
+    },
+    {
+      "code": "KI",
+      "name": "كيريباتي",
+      "nameEn": "Kiribati",
+      "region": "أوقيانوسيا",
+      "popular": false,
+      "city": "تاراوا",
+      "iata": "TRW",
+      "lat": 1.3816,
+      "lng": 173.147,
+      "extraCities": []
+    },
+    {
+      "code": "NR",
+      "name": "ناورو",
+      "nameEn": "Nauru",
+      "region": "أوقيانوسيا",
+      "popular": false,
+      "city": "يارين",
+      "iata": "INU",
+      "lat": -0.5475,
+      "lng": 166.919,
+      "extraCities": []
+    },
+    {
+      "code": "TV",
+      "name": "توفالو",
+      "nameEn": "Tuvalu",
+      "region": "أوقيانوسيا",
+      "popular": false,
+      "city": "فونافوتي",
+      "iata": "FUN",
+      "lat": -8.525,
+      "lng": 179.196,
+      "extraCities": []
+    }
+  ]
+}

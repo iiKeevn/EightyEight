@@ -1,0 +1,35 @@
+<mxfile host="Electron" modified="2026-11-21T20:22:00.000Z" agent="Antigravity" version="24.7.0" type="device">
+  <diagram id="web-reqs" name="المتطلبات والمستهدفات (عربي بالكامل)">
+    <mxGraphModel dx="1422" dy="850" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="960" background="#0B0D11" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Header -->
+        <mxCell id="q_head" value="&lt;b style=&quot;font-size:22px;color:#EEBC45;&quot;&gt;المتطلبات والمستهدفات — خاص بالموقع الإلكتروني فقط (عربي 100%)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px;color:#C9CFD8;&quot;&gt;المحتوى المطلوب، متطلبات الـ 3D والخريطة التفاعلية، ومستهدفات الأداء والجودة&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#14171F;strokeColor=#EEBC45;strokeWidth=2;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="30" width="1480" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Box 1: Content Needed -->
+        <mxCell id="q_b1" value="&lt;b style=&quot;font-size:16px;color:#EEBC45;&quot;&gt;1. المحتوى المطلوب للموقع&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;قائمة الـ 18 سيارة:&lt;/b&gt; متوفرة ومقسمة على 4 فئات&lt;br&gt;✅ &lt;b&gt;أسعار وتفاصيل خدمة كمفورت (استقبال / توديع):&lt;/b&gt; متوفرة بالكامل&lt;br&gt;☐ &lt;b&gt;صور السيارات الحقيقية:&lt;/b&gt; (1 إلى 3 صور لكل سيارة من الـ 18)&lt;br&gt;☐ &lt;b&gt;تأكيد سياسة أسعار السيارات:&lt;/b&gt; عرض السعر اليومي أم &quot;اطلب السعر&quot;؟&lt;br&gt;☐ &lt;b&gt;الأسئلة الشائعة (FAQ):&lt;/b&gt; شروط الحجز، السائق، الوقود، الإلغاء، السفر خارج القاهرة&lt;br&gt;☐ &lt;b&gt;تأكيد أرقام الواتساب:&lt;/b&gt; ترتيب ظهور (+201142009426 / +201507731633 / +201272501246)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#EEBC45;strokeWidth=1.5;align=right;verticalAlign=top;spacing=16;fontColor=#E6E9EF;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="145" width="710" height="315" as="geometry" />
+        </mxCell>
+
+        <!-- Box 2: 3D & Map Requirements -->
+        <mxCell id="q_b2" value="&lt;b style=&quot;font-size:16px;color:#A78BFA;&quot;&gt;2. متطلبات الـ 3D والخريطة التفاعلية&lt;/b&gt;&lt;br&gt;&lt;br&gt;• &lt;b&gt;محرك الـ 3D:&lt;/b&gt; استخدام Three.js أو &lt;model-viewer&gt; مع ملفات GLB مضغوطة (Draco)&lt;br&gt;• &lt;b&gt;الأداء الذكي للـ 3D:&lt;/b&gt; تحميل كسول (Lazy Load) + صورة بديلة للأجهزة الضعيفة&lt;br&gt;• &lt;b&gt;الخريطة التفاعلية:&lt;/b&gt; Leaflet أو MapLibre GL بنمط ليلي داكن (Dark Gold Style)&lt;br&gt;• &lt;b&gt;نقاط القاهرة المعرّفة:&lt;/b&gt; المطار (صالات 1-2-3)، العجوزة، الزمالك، التجمع، زايد، الأهرامات&lt;br&gt;• &lt;b&gt;محاكي لوحة الاستقبال:&lt;/b&gt; عنصر تفاعلي خفيف يكتب فيه الزائر اسمه ليراه على لوحة المندوب&lt;br&gt;• &lt;b&gt;التجاوب التام:&lt;/b&gt; تحكم باللمس (Touch) سلس للـ 3D والخريطة على الجوال" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#A78BFA;strokeWidth=1.5;align=right;verticalAlign=top;spacing=16;fontColor=#E6E9EF;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="830" y="145" width="710" height="315" as="geometry" />
+        </mxCell>
+
+        <!-- Box 3: Technical Requirements -->
+        <mxCell id="q_b3" value="&lt;b style=&quot;font-size:16px;color:#38BDF8;&quot;&gt;3. المتطلبات التقنية للموقع&lt;/b&gt;&lt;br&gt;&lt;br&gt;• &lt;b&gt;اللغة والاتجاه:&lt;/b&gt; لغة عربية كاملة 100% (dir=&quot;rtl&quot;، خط Tajawal)&lt;br&gt;• &lt;b&gt;الخادم:&lt;/b&gt; Node.js + Express 5 لتقديم الملفات الثابتة وواجهات الـ API&lt;br&gt;• &lt;b&gt;البيانات:&lt;/b&gt; ملفات JSON مهيكلة (أو SQLite) للأسطول وأسعار كمفورت والطلبات&lt;br&gt;• &lt;b&gt;الأمان:&lt;/b&gt; Helmet + Rate Limiting + حماية لوحة التحكم (/admin)&lt;br&gt;• &lt;b&gt;صورة المشاركة:&lt;/b&gt; تصميم og-card.png محلياً (1200×630) بالهوية العربية&lt;br&gt;• &lt;b&gt;النشر:&lt;/b&gt; دومين رسمي + HTTPS + استضافة Node.js مستقرة" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#38BDF8;strokeWidth=1.5;align=right;verticalAlign=top;spacing=16;fontColor=#E6E9EF;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="495" width="710" height="300" as="geometry" />
+        </mxCell>
+
+        <!-- Box 4: Performance & Quality Targets -->
+        <mxCell id="q_b4" value="&lt;b style=&quot;font-size:16px;color:#4ADE80;&quot;&gt;4. مستهدفات الأداء والجودة (Website KPIs)&lt;/b&gt;&lt;br&gt;&lt;br&gt;✓ &lt;b&gt;أداء Lighthouse:&lt;/b&gt; 90+ حتى مع وجود الـ 3D والخريطة (عبر Lazy Loading)&lt;br&gt;✓ &lt;b&gt;سرعة التحميل الأولي (LCP):&lt;/b&gt; أقل من 1.5 ثانية بفضل صور WebP&lt;br&gt;✓ &lt;b&gt;استقرار التصميم (CLS):&lt;/b&gt; أقل من 0.05 بدون اهتزاز أثناء التحميل&lt;br&gt;✓ &lt;b&gt;تجربة الجوال:&lt;/b&gt; وصول مباشر للحجز أو حاسبة كمفورت خلال أقل من 3 ثوانٍ&lt;br&gt;✓ &lt;b&gt;أخطاء المتصفح:&lt;/b&gt; صفر أخطاء Console وصفر روابط صور مكسورة&lt;br&gt;✓ &lt;b&gt;الـ SEO التقني:&lt;/b&gt; JSON-LD عربي مكتمل + sitemap.xml + robots.txt" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#4ADE80;strokeWidth=1.5;align=right;verticalAlign=top;spacing=16;fontColor=#E6E9EF;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="830" y="495" width="710" height="300" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

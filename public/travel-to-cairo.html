@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>الوصول إلى القاهرة جواً وبراً — EIGHTY EIGHT</title>
+  <meta name="description" content="استعرض رحلات الطيران المباشرة والترانزيت من جميع دول العالم إلى مطار القاهرة، ومسارات الوصول البري والدول العابرة حتى القاهرة.">
+  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <link href="/assets/fonts.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/sections.css?v=flight-identity">
+  <style>
+    body{min-height:100dvh;display:flex;flex-direction:column}
+    .fl-main{flex:1;max-width:1224px;width:100%;margin-inline:auto;padding:96px clamp(16px,2.5vw,32px) 64px}
+    .fl-main > section:not(.flights-board,.overland-panel){padding:0}
+
+    .fl-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:18px}
+    .fl-kpi{padding:12px 15px;border-radius:var(--radius-btn);background:rgba(8,9,11,.68);border:1px solid var(--line)}
+    .fl-kpi small{display:block;font-size:12px;color:var(--titanium-dim)}
+    .fl-kpi strong{font-size:22px;color:var(--ice);font-family:'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+
+    /* Hub: Planner + Map */
+    .fl-hub{display:grid;grid-template-columns:410px minmax(0,1fr);gap:20px;align-items:stretch;margin-bottom:28px}
+    @media (max-width:920px){.fl-hub{grid-template-columns:minmax(0,1fr)}}
+    .fl-planner{
+      padding:22px;border-radius:var(--radius);background:#101216;
+      border:1px solid rgba(238,188,69,.32);display:flex;flex-direction:column;gap:14px;
+      overflow:visible;z-index:20;
+    }
+    .fl-planner h2{font-size:18.5px;color:var(--ice);display:flex;align-items:center;gap:8px}
+    .fl-dates-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media (max-width:520px){.fl-dates-grid{grid-template-columns:1fr}}
+
+    /* Map */
+    .fl-map-wrap{
+      border-radius:var(--radius);overflow:hidden;border:1px solid rgba(238,188,69,.28);
+      position:relative;min-height:500px;background:#08090b;
+    }
+    #flightMap{width:100%;height:100%;min-height:500px;background:#08090b}
+    .leaflet-tile-pane{filter:invert(100%) hue-rotate(180deg) brightness(.88) contrast(1.06) saturate(.45)}
+    .leaflet-container{background:#08090b;font-family:'Tajawal',sans-serif}
+    .leaflet-bar{border:1px solid rgba(238,188,69,.35) !important;box-shadow:0 8px 24px rgba(0,0,0,.6) !important}
+    .leaflet-bar a{background:#101216 !important;color:var(--ice) !important;border-bottom:1px solid var(--line) !important}
+    .leaflet-bar a:hover{background:#181c24 !important;color:#fff !important}
+    .leaflet-control-attribution{background:rgba(8,9,11,.75) !important;color:var(--titanium-dim) !important;font-size:10px !important}
+    .leaflet-control-attribution a{color:var(--ice) !important}
+    .fl-map-badge{
+      position:absolute;top:12px;inset-inline:12px;z-index:500;pointer-events:none;
+      display:flex;justify-content:center;
+    }
+    .fl-map-badge span{
+      padding:7px 14px;border-radius:var(--radius-btn);background:rgba(10,11,14,.92);
+      border:1px solid rgba(238,188,69,.42);color:var(--ice);font-size:12.5px;font-weight:700;
+      text-align:center;line-height:1.4;
+    }
+    .fl-pin{
+      display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:var(--radius-btn);
+      background:#101216;border:1px solid rgba(238,188,69,.55);color:var(--white);
+      font-family:'Tajawal',sans-serif;font-size:11px;font-weight:700;white-space:nowrap;
+      box-shadow:0 6px 16px rgba(0,0,0,.6);
+    }
+    .fl-pin.active,.fl-pin-cai{background:var(--ice);color:#141004;border:1.5px solid #fff}
+    .fl-pin-hub{background:#0f172a;color:#38bdf8;border:1.5px solid #38bdf8}
+    .fl-pin-border{background:#241409;color:#fbbf24;border:1.5px solid #f59e0b}
+    .fl-arc{stroke-dasharray:8 6}
+
+    /* SVG Flag & Badge Fallback */
+    .flag-svg{
+      width:24px;height:16px;border-radius:2px;flex-shrink:0;display:inline-block;
+      box-shadow:0 0 0 1px rgba(255,255,255,.18);overflow:hidden;
+    }
+    .flag-code{
+      display:inline-flex;align-items:center;justify-content:center;
+      min-width:26px;height:18px;padding:0 5px;border-radius:2px;
+      background:rgba(238,188,69,.14);border:1px solid rgba(238,188,69,.4);
+      color:var(--ice);font-family:'Space Grotesk',sans-serif;font-size:10.5px;font-weight:700;
+    }
+
+    /* Smart Lookup */
+    .pnr-lookup-box{
+      padding:14px;border-radius:var(--radius-btn);
+      background:rgba(238,188,69,.06);border:1px solid rgba(238,188,69,.28);
+      display:grid;gap:10px;
+    }
+    .pnr-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media (max-width:520px){.pnr-grid{grid-template-columns:1fr}}
+    .pnr-status{font-size:12px;color:var(--titanium-dim);line-height:1.5}
+
+    /* Flights Board */
+    .flights-board{
+      padding:24px;border-radius:var(--radius);background:#101216;
+      border:1px solid var(--line);margin-bottom:36px;
+    }
+    .board-head{
+      display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;
+      padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:18px;
+    }
+    .board-head h2{font-size:20px;color:var(--white);display:flex;align-items:center;gap:10px}
+    .board-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .flights-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(350px,1fr));gap:16px}
+    @media (max-width:480px){.flights-list{grid-template-columns:1fr}}
+    .flight-card{
+      padding:18px;border-radius:var(--radius);
+      background:linear-gradient(165deg,rgba(255,255,255,.035),rgba(255,255,255,.012));
+      border:1px solid var(--glass-border);display:flex;flex-direction:column;gap:12px;
+      transition:border-color .2s ease,transform .2s ease;
+    }
+    .flight-card:hover,.flight-card.selected{border-color:rgba(238,188,69,.58)}
+    .fc-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .fc-code{
+      font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:15px;
+      color:var(--ice);background:rgba(238,188,69,.12);border:1px solid rgba(238,188,69,.32);
+      padding:4px 10px;border-radius:var(--radius-btn);direction:ltr;
+    }
+    .fc-type{font-size:12px;font-weight:700;padding:4px 9px;border-radius:var(--radius-btn)}
+    .fc-type.direct{background:rgba(74,222,128,.12);color:#4ade80;border:1px solid rgba(74,222,128,.3)}
+    .fc-type.transit{background:rgba(56,189,248,.12);color:#38bdf8;border:1px solid rgba(56,189,248,.3)}
+    .airline-badge-wrap{display:flex;align-items:center;gap:12px}
+    .fc-airline{font-size:16px;font-weight:700;color:var(--white)}
+    .fc-aircraft{font-size:12px;color:var(--titanium-dim)}
+    .fc-timeline{
+      display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;
+      padding:12px;border-radius:var(--radius-btn);background:rgba(8,9,11,.65);border:1px solid var(--line);
+      font-variant-numeric:tabular-nums;
+    }
+    .fc-time strong{display:block;font-size:15px;color:var(--white)}
+    .fc-time small{font-size:11.5px;color:var(--titanium-dim)}
+    .fc-line{text-align:center;font-size:12px;color:var(--ice)}
+    .fc-line span{display:block;border-bottom:1px dashed rgba(238,188,69,.45);margin-bottom:4px;padding-bottom:3px}
+    .fc-transit-note{
+      padding:8px 12px;border-radius:var(--radius-btn);background:rgba(56,189,248,.08);
+      border:1px solid rgba(56,189,248,.25);color:#bae6fd;font-size:12.5px;font-weight:600;
+    }
+    .fc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+
+    /* Overland Card */
+    .overland-panel{
+      padding:24px;border-radius:var(--radius);background:#101216;
+      border:1px solid rgba(238,188,69,.32);margin-bottom:36px;display:none;
+    }
+    .overland-panel.active{display:block}
+    .ov-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:14px 0}
+    .ov-stat{padding:12px;border-radius:var(--radius-btn);background:rgba(8,9,11,.7);border:1px solid var(--line)}
+    .ov-stat small{display:block;font-size:12px;color:var(--titanium-dim)}
+    .ov-stat strong{font-size:16px;color:var(--ice)}
+
+    /* Countries Directory Controls & Cards */
+    .fl-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:20px}
+    .country-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+    .country-title-wrap{display:flex;align-items:center;gap:10px}
+    .country-head h3{font-size:17px;color:var(--white);line-height:1.35}
+    .country-badge{
+      padding:4px 9px;border-radius:var(--radius-btn);background:rgba(238,188,69,.14);
+      border:1px solid rgba(238,188,69,.36);color:var(--ice);font-size:11.5px;font-weight:700;white-space:nowrap;
+    }
+    .city-row{
+      display:flex;align-items:center;justify-content:space-between;gap:8px;
+      padding:7px 10px;border-radius:var(--radius-btn);background:rgba(8,9,11,.55);font-size:13px;
+    }
+
+    /* Access Corridors */
+    .routes-title{font-size:clamp(21px,3vw,28px);color:var(--white);margin-bottom:8px}
+    .routes-sub{color:var(--titanium-dim);font-size:14.5px;margin-bottom:14px}
+    .access-card{
+      padding:22px;border-radius:var(--radius);background:var(--glass);border:1px solid var(--glass-border);
+      display:flex;flex-direction:column;gap:10px;
+    }
+    .access-card h3{font-size:17px;color:var(--ice);line-height:1.5}
+    .access-card p{font-size:13.5px;color:var(--titanium-dim);line-height:1.7;flex:1}
+    .access-meta{
+      display:flex;flex-wrap:wrap;gap:10px;padding-top:10px;border-top:1px solid var(--line);
+      font-size:12.5px;color:var(--titanium);font-variant-numeric:tabular-nums;
+    }
+  </style>
+<link rel="stylesheet" href="/css/interface.css?v=flight-identity">
+</head>
+<body>
+  <header id="topbar" class="ee-topbar"></header>
+
+  <main class="fl-main">
+    <div class="wrap">
+      <div class="page-hero-band ticks"><span class="tk" aria-hidden="true"></span>
+        <div class="sec-kicker en" style="margin-bottom:8px;"><span class="no">03</span><i></i>AIR &amp; OVERLAND ARRIVAL TO CAIRO</div>
+        <h1>الوصول إلى القاهرة جواً وبراً</h1>
+        <p>استعرض رحلات الطيران المباشرة والترانزيت والمسارات البرية إلى القاهرة.</p>
+      </div>
+    </div>
+    <div class="fl-kpis" id="flightsKpis"></div>
+
+    <!-- Smart Country Recommendations & Available Routes -->
+    <div class="smart-advice-card" id="smartTravelAdvice" aria-live="polite"></div>
+
+    <!-- Planner + Interactive Map -->
+    <section class="fl-hub" aria-label="البحث الذكي عن الوصول وخريطة المسارات">
+      <div class="fl-planner">
+        <h2 id="plannerHeading">
+          <svg class="ico ico-gold" style="margin:0;width:20px;height:20px" viewBox="0 0 24 24"><path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"></path></svg>
+          حدد دولتك وتواريخ السفر
+        </h2>
+
+        <div class="field">
+          <label for="smartCountry">الدولة</label>
+          <select id="smartCountry"></select>
+        </div>
+
+        <div class="field" id="cityFieldWrap">
+          <label for="smartCity">مدينة المغادرة (IATA)</label>
+          <select id="smartCity"></select>
+        </div>
+
+        <details class="pnr-lookup-box" id="airLookupBox">
+          <summary>
+            <svg class="ico ico-gold" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M8 9h8m-8 4h5"></path></svg>
+            <span>عندي رحلة بالفعل</span>
+          </summary>
+          <div class="pnr-grid">
+            <div class="field">
+              <label for="flightCodeLookup">ابحث برمز الرحلة</label>
+              <input type="text" id="flightCodeLookup" class="ee-input" placeholder="مثال: SV 305 أو EK 927" dir="ltr" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="pnrInput">رقم الحجز (PNR)</label>
+              <input type="text" id="pnrInput" maxlength="10" autocapitalize="characters" autocomplete="off" class="ee-input" placeholder="مثال: X8K92P (اختياري)" dir="ltr" style="text-transform:uppercase;">
+            </div>
+          </div>
+          <div class="pnr-status" id="pnrStatus" role="status">أدخل رمز الرحلة لتحديدها تلقائياً على الخريطة، أو أرفق رقم الحجز PNR لتسريع تجهيز استقبال كمفورت.</div>
+        </details>
+
+        <div class="fl-dates-grid">
+          <div class="field">
+            <label for="smartArrival">تاريخ الوصول</label>
+            <input type="text" id="smartArrival" class="ee-input" placeholder="اختر الوصول" readonly>
+          </div>
+          <div class="field">
+            <label for="smartDeparture">تاريخ المغادرة</label>
+            <input type="text" id="smartDeparture" class="ee-input" placeholder="اختر المغادرة" readonly>
+          </div>
+        </div>
+
+        <div style="padding:12px;border-radius:var(--radius-btn);background:rgba(8,9,11,.65);border:1px solid var(--line);font-size:13px;color:var(--titanium);display:grid;gap:6px;">
+          <div style="display:flex;justify-content:space-between;"><span>مدة الإقامة بالقاهرة:</span><strong id="stayDaysVal" style="color:var(--ice);">—</strong></div>
+          <div style="display:flex;justify-content:space-between;"><span id="routeCountLabel">الرحلات المتوفرة بالمسار:</span><strong id="routeFlightsCount" style="color:var(--white);">—</strong></div>
+        </div>
+
+        <div style="display:grid;gap:8px;margin-top:auto;">
+          <button type="button" class="btn btn-primary" id="smartWaBtn" style="width:100%;">
+            <span class="dm" aria-hidden="true"></span>احجز الاستقبال + السيارة عبر واتساب
+          </button>
+          <button type="button" class="btn-copy" id="smartToBookingBtn">
+            نقل البيانات إلى صفحة الحجز الذكي
+          </button>
+        </div>
+      </div>
+
+      <div class="fl-map-wrap" tabindex="-1">
+        <div class="fl-map-badge"><span id="flightMapBadge">خريطة الوصول إلى القاهرة (جواً وبراً)</span></div>
+        <div id="flightMap"></div>
+      </div>
+    </section>
+
+    <!-- Overland Route Details Board -->
+    <section class="overland-panel" id="overlandBoard" aria-label="تفاصيل المسار البري إلى القاهرة"></section>
+
+    <!-- Flights Board (Direct + Transit + Balancing) -->
+    <section class="flights-board ticks" id="flightsBoardSection" aria-label="جدول وموازنة الرحلات">
+      <span class="tk" aria-hidden="true"></span>
+      <div class="board-head">
+        <h2 id="boardTitle">الرحلات المتوفرة</h2>
+        <div class="board-controls">
+          <button type="button" class="filter-btn active" data-ftype="all">الكل</button>
+          <button type="button" class="filter-btn" data-ftype="direct">مباشر فقط</button>
+          <button type="button" class="filter-btn" data-ftype="transit">ترانزيت فقط</button>
+          <div style="width:185px;">
+            <select id="flightSort">
+              <option value="fastest">الترتيب: الأسرع</option>
+              <option value="direct">الترتيب: المباشر أولاً</option>
+              <option value="airline">الترتيب: الناقل</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <p class="flight-source">النتائج مرجعية. تحقق من المواعيد والتوفر لدى شركة الطيران.</p>
+      <div class="flights-list" id="flightsList"></div>
+    </section>
+
+    <!-- Popular Default + Search All  World Countries -->
+    <section aria-label="دليل دول العالم">
+      <div style="margin-bottom:14px;">
+        <h2 class="routes-title" style="margin-bottom:4px;">دليل دول العالم للوصول إلى القاهرة</h2>
+        <p class="routes-sub" id="directoryHint">تعرض القائمة الافتراضية أشهر الدول والمحطات طلباً — استخدم خانة البحث لاستعراض أي دولة من دول العالم.</p>
+      </div>
+      <div class="fl-controls">
+        <div class="filter-tabs" id="regionFilters"></div>
+        <div class="ee-input-wrap" style="width:min(310px,100%);">
+          <svg class="ee-input-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="search" id="flightSearch" class="ee-input" placeholder="ابحث عن أي دولة أو مدينة عالمية...">
+        </div>
+      </div>
+
+      <div class="countries-grid" id="countriesGrid" style="margin-bottom:44px;"></div>
+    </section>
+
+    <!-- Cairo Airport Access Roads (Balanced 2x2 Grid) -->
+    <section id="airport-routes">
+      <h2 class="routes-title">الطرق والمحاور المؤدية إلى مطار القاهرة الدولي</h2>
+      <p class="routes-sub">مساراتنا المعتمدة بالسائق للوصول من وإلى جميع صالات المطار في أسرع وقت ممكن.</p>
+      <div class="access-grid" id="accessRoutesGrid"></div>
+    </section>
+  </main>
+
+  <!-- Flight Compare Bar & Modal -->
+  <div class="compare-bar" id="flightCompareBar">
+    <span id="flightCompareText" style="font-size:13.5px;font-weight:700;color:var(--white);"></span>
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="car-book-btn" id="flightCompareOpen" style="min-height:36px;padding:6px 14px;">موازنة الرحلتين</button>
+      <button type="button" class="car-cmp-btn" id="flightCompareClear" style="min-height:36px;padding:6px 10px;">مسح</button>
+    </div>
+  </div>
+
+  <div class="ee-modal-backdrop" id="flightCompareModal" role="dialog" aria-modal="true" aria-hidden="true" aria-label="موازنة الرحلات">
+    <div class="ee-modal-card">
+      <div class="ee-modal-head">
+        <h3>موازنة ومقارنة الرحلات</h3>
+        <button type="button" class="ee-modal-close" data-modal-close aria-label="إغلاق">
+          <svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="ee-modal-body" id="flightCompareBody"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/js/travel-page-translations.js"></script>
+  <script src="/js/route-data-en.js"></script>
+  <script src="/js/i18n-currency.js"></script>
+  <script src="/js/trip.js"></script>
+<script src="/js/ui-components.js"></script>
+  <script src="/js/travel-to-cairo.js?v=flight-identity"></script>
+</body>
+</html>

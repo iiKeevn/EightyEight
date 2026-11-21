@@ -1,0 +1,57 @@
+<mxfile host="Electron" modified="2026-11-21T20:22:00.000Z" agent="Antigravity" version="24.7.0" type="device">
+  <diagram id="web-roadmap" name="خارطة تطوير الموقع (عربي بالكامل)">
+    <mxGraphModel dx="1422" dy="850" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="980" background="#0B0D11" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Header -->
+        <mxCell id="r_head" value="&lt;b style=&quot;font-size:22px;color:#EEBC45;&quot;&gt;EIGHTY EIGHT — خارطة تطوير الموقع الإلكتروني (عربي 100%)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px;color:#C9CFD8;&quot;&gt;تأجير 18 سيارة فاخرة وعائلية + خدمة الاستقبال والتوديع كمفورت + تجربة 3D وخريطة القاهرة التفاعلية&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#14171F;strokeColor=#EEBC45;strokeWidth=2;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="30" width="1480" height="85" as="geometry" />
+        </mxCell>
+
+        <!-- Phase 1 -->
+        <mxCell id="r_p1_h" value="&lt;b style=&quot;font-size:15px;color:#0B0D11;&quot;&gt;المرحلة 1: تنظيف وهيكلة الموقع&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#1F1604;&quot;&gt;التأسيس وإصلاح الأخطاء&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEBC45;strokeColor=#D69A10;strokeWidth=1.5;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="150" width="340" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="r_p1_b" value="• إصلاح خطأ &lt;b&gt;onerror&lt;/b&gt; في صورة الهيرو داخل index.html&lt;br&gt;&lt;br&gt;• إزالة الكلاسات المثبتة لإعادة تفعيل حركات الظهور (Scroll Reveal)&lt;br&gt;&lt;br&gt;• فصل الكود إلى ملفات منظمة:&lt;br&gt;  - public/css/style.css&lt;br&gt;  - public/js/main.js&lt;br&gt;&lt;br&gt;• إنشاء صورة &lt;b&gt;og-card.png&lt;/b&gt; محلياً وتنظيف روابط Netlify&lt;br&gt;&lt;br&gt;• توحيد اللغة &lt;b&gt;بالعربية الكاملة (RTL)&lt;/b&gt; فقط&lt;br&gt;&lt;br&gt;• تحديث أرقام التواصل (+201142009426 / +201507731633 / +201272501246)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#EEBC45;strokeWidth=1;align=right;verticalAlign=top;spacing=14;fontColor=#E6E9EF;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="225" width="340" height="480" as="geometry" />
+        </mxCell>
+
+        <!-- Phase 2 -->
+        <mxCell id="r_p2_h" value="&lt;b style=&quot;font-size:15px;color:#0B0D11;&quot;&gt;المرحلة 2: الأسطول + خدمة كمفورت&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#072638;&quot;&gt;المحتوى الأساسي والحاسبة الذكية&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#38BDF8;strokeColor=#0284C7;strokeWidth=1.5;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="440" y="150" width="340" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="r_p2_b" value="• تفعيل &lt;b&gt;معرض الأسطول (18 سيارة)&lt;/b&gt; مقسمة إلى 4 فئات:&lt;br&gt;  - فخامة VIP (S500, G-Class, Range Rover, Land Cruiser, E200)&lt;br&gt;  - فان عائلي VIP (Viano, Staria, Carnival, MG G50)&lt;br&gt;  - دفع رباعي SUV (Fortuner 2025, Jetour T2/T1, Tiggo 8, Eagle 580)&lt;br&gt;  - سيدان عملية (Elantra CN7 / HD)&lt;br&gt;&lt;br&gt;• بناء &lt;b&gt;قسم وحاسبة خدمة كمفورت (استقبال / توديع المطار)&lt;/b&gt;:&lt;br&gt;  - حساب فوري ($20 فرد / $35 فردين / $15 للمجموعات + خيار الفيزا $30)&lt;br&gt;  - تنبيه قاعدة إرسال التذكرة والجوازات قبل 24 ساعة&lt;br&gt;&lt;br&gt;• &lt;b&gt;مستشار اختيار السيارة الذكي&lt;/b&gt; + نموذج الحجز المباشر للواتساب" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#38BDF8;strokeWidth=1;align=right;verticalAlign=top;spacing=14;fontColor=#E6E9EF;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="440" y="225" width="340" height="480" as="geometry" />
+        </mxCell>
+
+        <!-- Phase 3 -->
+        <mxCell id="r_p3_h" value="&lt;b style=&quot;font-size:15px;color:#0B0D11;&quot;&gt;المرحلة 3: تجربة 3D والخريطة التفاعلية&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#1E1138;&quot;&gt;الإبهار البصري والتفاعل&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#A78BFA;strokeColor=#7C3AED;strokeWidth=1.5;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="820" y="150" width="340" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="r_p3_b" value="• &lt;b&gt;صالة العرض ثلاثية الأبعاد (3D Showroom):&lt;/b&gt;&lt;br&gt;  - عرض سيارة فاخرة 360° (Three.js) بإضاءة ليلية ذهبية&lt;br&gt;  - تغيير اللون + نقاط تفاعلية (Hotspots) للمواصفات&lt;br&gt;  - بطاقات سيارات بتأثير عمق 3D Tilt&lt;br&gt;&lt;br&gt;• &lt;b&gt;محاكي لوحة الاستقبال بالمطار:&lt;/b&gt;&lt;br&gt;  - الزائر يكتب اسمه فيظهر فوراً على لوحة الاستقبال بتصميم فاخر!&lt;br&gt;&lt;br&gt;• &lt;b&gt;خريطة القاهرة الليلية التفاعلية:&lt;/b&gt;&lt;br&gt;  - خريطة داكنة ذهبية (مطار القاهرة، العجوزة، الزمالك، التجمع، زايد، الأهرامات)&lt;br&gt;  - رسم مسار مضيء بين نقطتين + حساب المسافة والوقت وزر حجز المشوار" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#A78BFA;strokeWidth=1;align=right;verticalAlign=top;spacing=14;fontColor=#E6E9EF;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="820" y="225" width="340" height="480" as="geometry" />
+        </mxCell>
+
+        <!-- Phase 4 -->
+        <mxCell id="r_p4_h" value="&lt;b style=&quot;font-size:15px;color:#0B0D11;&quot;&gt;المرحلة 4: لوحة التحكم والأداء والإطلاق&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#062E14;&quot;&gt;الإدارة، الأمان، والنشر&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#4ADE80;strokeColor=#16A34A;strokeWidth=1.5;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="150" width="340" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="r_p4_b" value="• &lt;b&gt;لوحة تحكم عربية (/admin):&lt;/b&gt;&lt;br&gt;  - إدارة الـ 18 سيارة (إضافة / تعديل / إخفاء / رفع صور)&lt;br&gt;  - تعديل أسعار خدمة كمفورت والأسئلة الشائعة&lt;br&gt;  - سجل طلبات الحجز قبل تحويلها للواتساب&lt;br&gt;&lt;br&gt;• &lt;b&gt;الأمان والأداء:&lt;/b&gt;&lt;br&gt;  - Helmet + Rate Limiting + ضغط ملفات 3D (Draco) وصور WebP&lt;br&gt;  - وضع خفيف تلقائي للموبايلات الضعيفة&lt;br&gt;&lt;br&gt;• &lt;b&gt;الـ SEO التقني والإطلاق:&lt;/b&gt;&lt;br&gt;  - JSON-LD عربي + sitemap.xml + robots.txt&lt;br&gt;  - اختبار Lighthouse ≥ 90 والنشر بدومين رسمي و HTTPS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#4ADE80;strokeWidth=1;align=right;verticalAlign=top;spacing=14;fontColor=#E6E9EF;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="225" width="340" height="480" as="geometry" />
+        </mxCell>
+
+        <!-- Arrows -->
+        <mxCell id="r_a1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#EEBC45;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="r_p1_h" target="r_p2_h"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="r_a2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#38BDF8;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="r_p2_h" target="r_p3_h"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="r_a3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#A78BFA;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="r_p3_h" target="r_p4_h"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- Bottom Bar -->
+        <mxCell id="r_foot" value="&lt;b style=&quot;font-size:15px;color:#EEBC45;&quot;&gt;نقاط التسليم للموقع (عربي بالكامل)&lt;/b&gt;&lt;br&gt;V1.0: موقع نظيف ومنظم  ➜  V1.5: الأسطول (18 سيارة) + حاسبة كمفورت  ➜  V2.0: صالة 3D + خريطة القاهرة التفاعلية  ➜  V2.5: لوحة تحكم وإطلاق رسمي" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#14171F;strokeColor=#2F3646;align=center;verticalAlign=middle;spacing=10;fontColor=#C9CFD8;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="745" width="1480" height="80" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

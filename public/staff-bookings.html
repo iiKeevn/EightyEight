@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>طلبات الحجز — EIGHTY EIGHT</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/sections.css">
+  <link rel="stylesheet" href="/css/interface.css">
+  <script defer src="/js/i18n-currency.js"></script>
+  <script defer src="/js/staff-bookings.js"></script>
+</head>
+<body>
+  <main class="staff-bookings">
+    <h1>طلبات الحجز</h1>
+    <div class="booking-plan-actions" data-no-i18n>
+      <button type="button" class="btn-copy" lang="ar" data-staff-lang="ar">العربية</button>
+      <button type="button" class="btn-copy" lang="en" data-staff-lang="en">English</button>
+    </div>
+    <form id="staffAccess" class="booking-plan-actions">
+      <label for="staffToken">رمز دخول الفريق</label>
+      <input type="password" class="ee-input" id="staffToken" required>
+      <button class="btn btn-primary">عرض الطلبات</button>
+    </form>
+    <p id="staffStatus" role="status"></p>
+    <div id="staffOrders"></div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>المستشار الذكي — EIGHTY EIGHT</title>
+<meta name="theme-color" content="#070708">
+<link rel="icon" type="image/png" href="/assets/logo.png">
+<link href="/assets/fonts.css" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/sections.css">
+<link rel="stylesheet" href="/css/interface.css">
+</head>
+<body data-page="advisor">
+
+<header id="topbar" class="ee-topbar"></header>
+
+<main class="subpage-main">
+  <div class="wrap">
+    <div class="page-hero-band ticks"><span class="tk" aria-hidden="true"></span>
+      <div class="advisor-hero-meta">
+        <div class="sec-kicker en" style="margin-bottom:0;"><span class="no">AI</span><i></i>EIGHTY EIGHT · SMART CONCIERGE</div>
+        <span class="ee-opt-badge" id="advisorModeBadge">مستشار EIGHTY EIGHT الذكي — متاح 24/7</span>
+      </div>
+      <h1>المستشار الذكي لاختيار سيارتك ومسار رحلتك</h1>
+      <p>اكتب عدد الركاب والحقائب وموعد وصولك لنقترح سيارة وخدمة مطار تناسب رحلتك.</p>
+    </div>
+
+    <div class="advisor-shell">
+      <section class="advisor-chat-card ticks" aria-label="محادثة المستشار الذكي">
+        <span class="tk" aria-hidden="true"></span>
+        <div class="advisor-chat-head">
+          <div class="advisor-chat-title">
+            <span class="advisor-status-dot" aria-hidden="true"></span>
+            <div>
+              <strong style="color:var(--ice);font-size:16px;display:block;">استشارة وحوار تفاعلي مباشر</strong>
+              <span style="font-size:12px;color:var(--titanium-dim);">محادثة متصلة لتخطيط السيارة، المطار، والبرنامج اليومي</span>
+            </div>
+          </div>
+          <button type="button" class="car-cmp-btn" id="advisorResetBtn" style="min-height:36px;padding:6px 14px;">محادثة جديدة</button>
+        </div>
+
+        <div class="advisor-messages" id="advisorMessages" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+        <div class="advisor-chips" id="advisorQuickChips">
+          <button type="button" class="chip-btn" data-prompt="نحن عائلة من 6 أفراد ومعنا 6 حقائب سفر، نحتاج سيارة مريحة ومناسبة مع استقبال مطار القاهرة.">عائلة 6 أفراد مع شنط</button>
+          <button type="button" class="chip-btn" data-prompt="أبحث عن سيارة VIP فاخرة لاستقبال رجل أعمال في المطار مع مرسيدس S500 وخدمة كمفورت شاملة الفيزا.">استقبال VIP + مرسيدس S500</button>
+          <button type="button" class="chip-btn" data-prompt="لدينا برنامج سياحي 3 أيام في القاهرة: المتحف المصري الكبير، الأهرامات، والزمالك. رتب لنا الخطة والسيارة.">برنامج سياحي 3 أيام</button>
+          <button type="button" class="chip-btn" data-prompt="أخطط للسفر من السعودية إلى القاهرة، ما أفضل طريقة للوصول جواً أو براً وما السيارة المناسبة؟">السفر من السعودية جواً أو براً</button>
+        </div>
+
+        <form id="advisorForm" class="advisor-input-row">
+          <textarea id="advisorInput" aria-label="رسالتك للمستشار" class="ee-textarea advisor-textarea" rows="1" maxlength="500" placeholder="اكتب سؤالك عن رحلتك إلى القاهرة…" required></textarea>
+          <button type="submit" class="btn btn-primary" id="advisorSendBtn" style="min-height:48px;padding:0 24px;">
+            <span class="dm" aria-hidden="true"></span>إرسال
+          </button>
+        </form>
+      </section>
+
+      <aside class="advisor-side-card ticks" aria-label="ملخص الرحلة وخدمات المستشار">
+        <span class="tk" aria-hidden="true"></span>
+        <div>
+          <div class="trip-summary-box" id="advisorTripSummary">
+            <div class="ts-head">
+              <strong style="color:var(--ice);font-size:15.5px;">ملخص رحلتك المباشر</strong>
+              <span class="ts-live-tag">يتحدّث تلقائياً</span>
+            </div>
+            <p style="font-size:12.5px;color:var(--titanium-dim);line-height:1.65;margin-top:6px;">
+              تُجمع تفاصيل رحلتك هنا تلقائياً أثناء المحادثة (الركاب، الوجهة، السيارة المقترحة، وتقدير كمفورت المطار) لتنفيذ الحجز بضغطة واحدة.
+            </p>
+            <div class="ts-rows" id="tripSummaryRows">
+              <div class="ts-row"><span>الحالة:</span><strong>بانتظار تفاصيل رحلتك</strong></div>
+            </div>
+            <a href="/booking" class="btn btn-primary ts-cta" id="advisorSummaryCta">
+              <span class="dm" aria-hidden="true"></span>الانتقال للحجز المباشر
+            </a>
+          </div>
+
+          <h3 style="color:var(--white);font-size:15.5px;margin:18px 0 8px;">كيف نساعدك في التخطيط؟</h3>
+          <div class="comfort-perks" style="margin-top:10px;grid-template-columns:1fr;">
+            <div class="comfort-perk">
+              <svg class="ico ico-gold" style="margin:0" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              ترشيح السيارة بالسائق حسب الركاب والحقائب
+            </div>
+            <div class="comfort-perk">
+              <svg class="ico ico-gold" style="margin:0" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              حساب وتنسيق خدمة كمفورت واستخراج الفيزا بالمطار
+            </div>
+            <div class="comfort-perk">
+              <svg class="ico ico-gold" style="margin:0" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              بناء برنامج سياحي يومي ومقارنة مسارات الوصول
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:16px;display:grid;gap:8px;">
+          <a href="/fleet" class="btn-copy" style="text-decoration:none;">استعراض جميع السيارات (18 سيارة)</a>
+          <a href="/comfort" class="btn-copy" style="text-decoration:none;">حاسبة خدمة كمفورت بالمطار</a>
+          <a href="/travel-to-cairo" class="btn-copy" style="text-decoration:none;">دليل الوصول إلى القاهرة جواً وبراً</a>
+          <a href="/cairo-map" class="btn-copy" style="text-decoration:none;">مخطط خريطة القاهرة التفاعلي</a>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<script src="/js/advisor-page-translations.js" defer></script>
+<script src="/js/i18n-currency.js" defer></script>
+<script src="/js/trip.js" defer></script>
+<script src="/js/ui-components.js" defer></script>
+<script src="/js/advisor.js" defer></script>
+</body></html>

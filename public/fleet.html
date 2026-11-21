@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>أسطولنا الفاخر (18 سيارة) — EIGHTY EIGHT</title>
+<meta name="theme-color" content="#08090b">
+<link rel="icon" type="image/png" href="/assets/logo.png">
+<link href="/assets/fonts.css" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/sections.css">
+<link rel="stylesheet" href="/css/interface.css">
+</head>
+<body>
+
+<header id="topbar" class="ee-topbar"></header>
+
+<main class="subpage-main">
+  <div class="wrap">
+    <div class="page-hero-band ticks"><span class="tk" aria-hidden="true"></span>
+      <div class="sec-kicker en" style="margin-bottom:8px;"><span class="no">01</span><i></i>LUXURY CHAUFFEUR FLEET</div>
+      <h1>أسطولنا الفاخر في القاهرة — 18 سيارة مختارة بالسائق</h1>
+      <p>فخامة الحضور ودقة المواعيد: اختر الفئة المناسبة لرحلتك، قارن بين المواصفات، وانتقل للحجز الفوري بضغطة واحدة.</p>
+    </div>
+
+    <div class="fleet-toolbar reveal visible">
+      <div class="fleet-top-row">
+        <div class="filter-tabs" id="fleetTabs"></div>
+        <div class="fleet-tools-right">
+          <div class="ee-input-wrap fleet-search-box">
+            <svg class="ee-input-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="search" id="fleetSearch" class="ee-input" placeholder="ابحث عن سيارة..." aria-label="ابحث عن سيارة">
+          </div>
+          <button type="button" class="advisor-toggle" id="advisorToggle">
+            <svg class="ico ico-gold" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+            فلتر الاختيار السريع
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="advisor-panel" id="advisorPanel">
+      <strong style="color:var(--ice);font-size:16px;">تصفية سريعة للسيارة المناسبة</strong>
+      <div class="advisor-groups">
+        <div>
+          <label style="font-size:13px;color:var(--titanium);font-weight:700;">عدد الركاب</label>
+          <div class="pill-row" id="advSeatsPills">
+            <button type="button" class="pill-choice active" data-seats="1">1 إلى 4 ركاب</button>
+            <button type="button" class="pill-choice" data-seats="5">5 ركاب</button>
+            <button type="button" class="pill-choice" data-seats="7">6 إلى 7 ركاب (عائلي)</button>
+          </div>
+        </div>
+        <div>
+          <label style="font-size:13px;color:var(--titanium);font-weight:700;">نوع المشوار</label>
+          <div class="pill-row" id="advStylePills">
+            <button type="button" class="pill-choice active" data-style="any">الكل</button>
+            <button type="button" class="pill-choice" data-style="vip">فخامة VIP</button>
+            <button type="button" class="pill-choice" data-style="van">فان عائلي</button>
+            <button type="button" class="pill-choice" data-style="suv">دفع رباعي</button>
+            <button type="button" class="pill-choice" data-style="sedan">سيدان</button>
+          </div>
+        </div>
+      </div>
+      <div class="advisor-results" id="advisorResults"></div>
+    </div>
+
+    <div class="fleet-grid" id="fleetGrid"></div>
+  </div>
+</main>
+
+<div class="compare-bar" id="compareBar">
+  <span id="compareText" style="font-size:13.5px;font-weight:700;color:var(--white);"></span>
+  <div style="display:flex;gap:8px;">
+    <button type="button" class="car-book-btn" id="compareOpenBtn" style="min-height:36px;padding:6px 14px;">عرض المقارنة</button>
+    <button type="button" class="car-cmp-btn" id="compareClearBtn" style="min-height:36px;padding:6px 10px;">مسح</button>
+  </div>
+</div>
+
+<div class="ee-modal-backdrop" id="compareModal" role="dialog" aria-modal="true" aria-hidden="true" aria-label="مقارنة السيارات">
+  <div class="ee-modal-card">
+    <div class="ee-modal-head">
+      <h3>مقارنة السيارات السريعة</h3>
+      <button type="button" class="ee-modal-close" data-modal-close aria-label="إغلاق">
+        <svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div class="ee-modal-body" id="compareModalBody"></div>
+  </div>
+</div>
+
+<script src="/js/fleet-page-translations.js" defer></script>
+<script src="/js/i18n-currency.js" defer></script>
+<script src="/js/trip.js" defer></script>
+<script src="/js/ui-components.js" defer></script>
+<script src="/js/fleet.js" defer></script>
+</body></html>

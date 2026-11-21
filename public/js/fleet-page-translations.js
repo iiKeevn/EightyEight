@@ -1,0 +1,30 @@
+window.EEPageTranslations = {
+  "en": {
+    "أسطولنا الفاخر (18 سيارة) — EIGHTY EIGHT": "Our luxurious fleet (18 cars) — EIGHTY EIGHT",
+    "أسطولنا الفاخر في القاهرة — 18 سيارة مختارة بالسائق": "Our luxury fleet in Cairo — 18 handpicked cars with a driver",
+    "فخامة الحضور ودقة المواعيد: اختر الفئة المناسبة لرحلتك، قارن بين المواصفات، وانتقل للحجز الفوري بضغطة واحدة.": "Luxurious presence and punctuality: Choose the right category for your journey, compare specifications, and proceed to instant booking with a single click.",
+    "فلتر الاختيار السريع": "Quick selection filter",
+    "تصفية سريعة للسيارة المناسبة": "Quick filter for the right car",
+    "عدد الركاب": "Number of passengers",
+    "1 إلى 4 ركاب": "1 to 4 passengers",
+    "5 ركاب": "5 passengers",
+    "6 إلى 7 ركاب (عائلي)": "6 to 7 passengers (family)",
+    "نوع المشوار": "Trip type",
+    "الكل": "All",
+    "فخامة VIP": "VIP luxury",
+    "فان عائلي": "Family van",
+    "دفع رباعي": "Four-wheel drive",
+    "سيدان": "Sedan",
+    "عرض المقارنة": "Comparison view",
+    "مسح": "Clear",
+    "مقارنة السيارات السريعة": "Quick car comparison",
+    "تم نسخ رابط الخطة": "Plan link copied",
+    "انسخ رابط الخطة": "Copy plan link",
+    "احجز الآن": "Book now",
+    "فتح القائمة": "Open menu",
+    "إغلاق": "Close",
+    "ابحث عن سيارة...": "Search for a car...",
+    "ابحث عن سيارة": "Search for a car",
+    "مقارنة السيارات": "Car comparison"
+  }
+};

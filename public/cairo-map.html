@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>EIGHTY EIGHT — مخطط رحلات القاهرة الذكي (متعدد المحطات)</title>
+  <meta name="description" content="خطّط مسارك في القاهرة بأكثر من نقطة توقف مع الترتيب الذكي لأقصر طريق وحجز مباشر عبر EIGHTY EIGHT.">
+  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <link href="/assets/fonts.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/sections.css">
+  <link rel="stylesheet" href="/css/cairo-map.css">
+<link rel="stylesheet" href="/css/interface.css">
+</head>
+<body>
+  <header id="topbar" class="ee-topbar"></header>
+
+  <main class="map-workspace">
+    <aside class="map-sidebar">
+      <div>
+        <h1>مخطط القاهرة الذكي</h1>
+        <p class="sub">خطّط مشوارك خطوة بخطوة وأضف أكثر من محطة بسهولة.</p>
+      </div>
+
+      <!-- Step 1: Stops -->
+      <div class="ux-step-card">
+        <div class="ux-step-title">
+          <span>1. محطات المسار (<strong id="stopsCount">2</strong>)</span>
+          <button type="button" class="opt-btn" id="optimizeRouteBtn">
+            <svg class="ico ico-gold" style="margin:0;width:14px;height:14px" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+            رتّب الأقصر
+          </button>
+        </div>
+
+        <div class="stops-list" id="stopsList" tabindex="-1"></div>
+
+        <div class="add-stop-row">
+          <div class="field">
+            <label for="addStopSelect">إضافة محطة أو معلم</label>
+            <select id="addStopSelect"></select>
+          </div>
+          <button type="button" class="car-book-btn" id="addStopBtn" style="min-height:48px;padding:0 16px;">+ إضافة</button>
+        </div>
+
+        <div>
+          <span class="quick-routes-label">جولات سريعة جاهزة</span>
+          <div class="quick-routes" id="quickRoutesWrap"></div>
+        </div>
+      </div>
+
+      <!-- Step 2: Summary & Car -->
+      <div class="ux-step-card">
+        <div class="ux-step-title"><span>2. ملخص المسار والسيارة</span></div>
+        <div class="route-stats">
+          <div class="stats-pair">
+            <div class="stat-box"><small>المحطات</small><strong id="routeStopsStat">2</strong></div>
+            <div class="stat-box"><small>المسافة</small><strong id="routeDist">— كم</strong></div>
+            <div class="stat-box"><small>الوقت</small><strong id="routeTime">— د</strong></div>
+          </div>
+          <div class="route-note" id="routeNote">اضغط على أي معلم في الخريطة لإضافته لمسارك.</div>
+        </div>
+
+        <div class="field">
+          <label for="mapCarSelect">اختر السيارة للمشوار</label>
+          <select id="mapCarSelect">
+            <option value="">اختر السيارة (اختياري)...</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Step 3: Book -->
+      <div class="ux-step-card">
+        <div class="ux-step-title"><span>3. تأكيد وحجز المشوار</span></div>
+        <div class="map-actions">
+          <button type="button" class="btn btn-primary" id="mapWaBtn" style="width:100%;">
+            <span class="dm" aria-hidden="true"></span>احجز هذا المسار عبر واتساب
+          </button>
+          <button type="button" class="btn-copy" id="mapToBookingBtn">
+            نقل المسار إلى نموذج الحجز الذكي
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <section class="map-stage" aria-label="خريطة مناطق القاهرة">
+      <div class="map-filter-bar" id="mapFilterBar">
+        <button type="button" class="map-filter-chip active" data-type="all">الكل (24)</button>
+        <button type="button" class="map-filter-chip" data-type="landmark">المعالم السياحية</button>
+        <button type="button" class="map-filter-chip" data-type="airport">صالات المطار</button>
+        <button type="button" class="map-filter-chip" data-type="district">أحياء القاهرة</button>
+      </div>
+      <div id="cairoMap"></div>
+      <a class="car-book-btn map-stops-jump" href="#stopsList">عرض المحطات</a>
+      <div class="map-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#eebc45;box-shadow:0 0 8px #eebc45;"></span>مقر EIGHTY EIGHT</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#38bdf8;box-shadow:0 0 8px #38bdf8;"></span>صالات المطار</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#4ade80;box-shadow:0 0 8px #4ade80;"></span>معالم سياحية</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#f8f9fb;"></span>أحياء القاهرة</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/js/cairo-map-page-translations.js"></script>
+  <script src="/js/route-data-en.js"></script>
+  <script src="/js/i18n-currency.js"></script>
+  <script src="/js/trip.js"></script>
+<script src="/js/ui-components.js"></script>
+  <script src="/js/cairo-map.js"></script>
+</body>
+</html>

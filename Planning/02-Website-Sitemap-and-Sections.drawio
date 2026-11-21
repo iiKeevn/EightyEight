@@ -1,0 +1,59 @@
+<mxfile host="Electron" modified="2026-11-21T20:22:00.000Z" agent="Antigravity" version="24.7.0" type="device">
+  <diagram id="web-sitemap" name="هيكل الموقع وأقسامه (عربي بالكامل)">
+    <mxGraphModel dx="1422" dy="850" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1040" background="#0B0D11" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Header -->
+        <mxCell id="s_head" value="&lt;b style=&quot;font-size:22px;color:#EEBC45;&quot;&gt;هيكل موقع EIGHTY EIGHT وأقسامه التفاعلية (عربي 100%)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px;color:#C9CFD8;&quot;&gt;توزيع الأقسام في الصفحة الرئيسية + صالة 3D + خدمة كمفورت + خريطة القاهرة التفاعلية&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#14171F;strokeColor=#EEBC45;strokeWidth=2;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="30" width="1480" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Root Node -->
+        <mxCell id="s_root" value="&lt;b style=&quot;font-size:16px;color:#0B0D11;&quot;&gt;موقع EIGHTY EIGHT — عربي بالكامل (RTL)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#1F1604;&quot;&gt;شريط علوي ثابت: الشعار • الأسطول • خدمة كمفورت • الخريطة التفاعلية • احجز الآن&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEBC45;strokeColor=#D69A10;strokeWidth=2;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="480" y="135" width="640" height="65" as="geometry" />
+        </mxCell>
+
+        <!-- Row 1: 4 Sections -->
+        <mxCell id="s_sec1" value="&lt;b style=&quot;color:#EEBC45;&quot;&gt;01. الواجهة الرئيسية (Hero + 3D)&lt;/b&gt;&lt;br&gt;• مشهد ليلي فاخر للقاهرة مع لمسة 3D&lt;br&gt;• شعار EIGHTY EIGHT&lt;br&gt;• أزرار: استعرض الأسطول / خدمة المطار / واتساب" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#EEBC45;align=right;verticalAlign=top;spacing=10;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1185" y="240" width="355" height="145" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s_sec2" value="&lt;b style=&quot;color:#A78BFA;&quot;&gt;02. صالة العرض ثلاثية الأبعاد (3D)&lt;/b&gt;&lt;br&gt;• مجسم 3D لسيارة VIP يدور 360°&lt;br&gt;• تغيير اللون (أسود / أبيض / رمادي)&lt;br&gt;• نقاط تفاعلية (Hotspots) للمقصورة والمزايا&lt;br&gt;• زر حجز مباشر للسيارة المعروضة" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#A78BFA;align=right;verticalAlign=top;spacing=10;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="810" y="240" width="355" height="145" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s_sec3" value="&lt;b style=&quot;color:#38BDF8;&quot;&gt;03. معرض الأسطول (18 سيارة)&lt;/b&gt;&lt;br&gt;• 4 فئات: VIP / فان عائلي / SUV / سيدان&lt;br&gt;• مستشار ذكي: &quot;ساعدني أختار سيارتي&quot;&lt;br&gt;• مقارنة سريعة بين سيارتين&lt;br&gt;• بطاقات 3D Tilt + زر حجز لكل سيارة" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#38BDF8;align=right;verticalAlign=top;spacing=10;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="435" y="240" width="355" height="145" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s_sec4" value="&lt;b style=&quot;color:#EEBC45;&quot;&gt;04. خدمة كمفورت للمطار (المسار السريع)&lt;/b&gt;&lt;br&gt;• استقبال كمفورت + توديع كمفورت (كل الصالات)&lt;br&gt;• حاسبة فورية: فرد $20 | فردين $35 | عائلات $15 + فيزا $30&lt;br&gt;• محاكي لوحة الاستقبال (اكتب اسمك وشاهده!)&lt;br&gt;• تنبيه: إرسال التذكرة والجوازات قبل 24 ساعة" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#EEBC45;align=right;verticalAlign=top;spacing=10;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="240" width="355" height="145" as="geometry" />
+        </mxCell>
+
+        <!-- Row 2: 4 Sections -->
+        <mxCell id="s_sec5" value="&lt;b style=&quot;color:#4ADE80;&quot;&gt;05. خريطة القاهرة التفاعلية&lt;/b&gt;&lt;br&gt;• خريطة داكنة ذهبية تفاعلية&lt;br&gt;• نقاط بارزة: مطار القاهرة (صالات 1-2-3)، العجوزة، الزمالك، التجمع، زايد، الأهرامات&lt;br&gt;• رسم مسار مضيء + حساب المسافة والوقت&lt;br&gt;• زر &quot;احجز هذا المشوار&quot; مباشرة للواتساب" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#4ADE80;align=right;verticalAlign=top;spacing=10;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1185" y="420" width="355" height="165" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s_sec6" value="&lt;b style=&quot;color:#38BDF8;&quot;&gt;06. نموذج الحجز الذكي (#booking)&lt;/b&gt;&lt;br&gt;• اختيار الخدمة (سيارة / استقبال / توديع / باقة كاملة)&lt;br&gt;• تعبئة تلقائية للسيارة أو المسار المختار&lt;br&gt;• التاريخ + عدد الأفراد + ملاحظات&lt;br&gt;• توليد رسالة واتساب عربية منظمة فوراً" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#38BDF8;align=right;verticalAlign=top;spacing=10;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="810" y="420" width="355" height="165" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s_sec7" value="&lt;b style=&quot;color:#EEBC45;&quot;&gt;07. الفريق والتواصل والتقييمات&lt;/b&gt;&lt;br&gt;• بطاقات الفريق وأرقام التواصل المباشرة&lt;br&gt;• شريط تقييم Google (⭐ 4.8 · 78 تقييم)&lt;br&gt;• قسم لماذا EIGHTY EIGHT&lt;br&gt;• الأسئلة الشائعة (FAQ) بتصميم منسدل" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#EEBC45;align=right;verticalAlign=top;spacing=10;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="435" y="420" width="355" height="165" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s_sec8" value="&lt;b style=&quot;color:#A78BFA;&quot;&gt;08. لوحة التحكم العربية (/admin)&lt;/b&gt;&lt;br&gt;• إدارة الـ 18 سيارة والصور والتوفر&lt;br&gt;• تعديل أسعار خدمة كمفورت&lt;br&gt;• عرض سجل طلبات الحجز الواردة&lt;br&gt;• تعديل أرقام التواصل والأسئلة الشائعة" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#A78BFA;align=right;verticalAlign=top;spacing=10;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="420" width="355" height="165" as="geometry" />
+        </mxCell>
+
+        <!-- Fleet Breakdown Box -->
+        <mxCell id="s_fleet" value="&lt;b style=&quot;font-size:15px;color:#EEBC45;&quot;&gt;توزيع الأسطول الكامل داخل الموقع (18 سيارة مقسمة على 4 فئات)&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b style=&quot;color:#EEBC45;&quot;&gt;① فئة الفخامة الملكية VIP:&lt;/b&gt; مرسيدس S500 • مرسيدس G-Class • رينج روفر • لاندكروزر • مرسيدس E200 (2023 / 2020)&lt;br&gt;&lt;b style=&quot;color:#38BDF8;&quot;&gt;② فئة الفان العائلي VIP:&lt;/b&gt; مرسيدس فيانو • هيونداي ستاريا • كيا كرنفال • MG G50&lt;br&gt;&lt;b style=&quot;color:#4ADE80;&quot;&gt;③ فئة الدفع الرباعي SUV:&lt;/b&gt; تويوتا فورتشنر 2025 • جيتور T2 • جيتور T1 • شيري تيجو 8 برو ماكس • تيجو 8 برو • تيجو 8 • إيجل 580&lt;br&gt;&lt;b style=&quot;color:#A78BFA;&quot;&gt;④ فئة السيدان العملية:&lt;/b&gt; هيونداي إلنترا CN7 • هيونداي إلنترا HD" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#14171F;strokeColor=#EEBC45;strokeWidth=1.5;align=right;verticalAlign=middle;spacing=16;fontColor=#E6E9EF;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="630" width="1480" height="185" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

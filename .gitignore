@@ -1,0 +1,5 @@
+node_modules/
+config.json
+booking-requests.sqlite*
+.env
+.env.*

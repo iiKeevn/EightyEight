@@ -1,0 +1,34 @@
+<mxfile host="65bd71144e">
+    <diagram id="web-arch" name="البنية التقنية وهيكلة الملفات (عربي بالكامل)">
+        <mxGraphModel dx="410" dy="317" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="980" background="#0B0D11" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="a_head" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#14171F;strokeColor=#EEBC45;strokeWidth=2;align=center;verticalAlign=middle;" value="&lt;b style=&quot;font-size:22px;color:#EEBC45;&quot;&gt;البنية التقنية وهيكلة ملفات الموقع (عربي 100%)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px;color:#C9CFD8;&quot;&gt;التصميم البرمجي للواجهة الأمامية (3D + خريطة تفاعلية + حاسبة كمفورت) وخادم Express 5&lt;/span&gt;" vertex="1">
+                    <mxGeometry height="80" width="1480" x="60" y="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="a_fe" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#EEBC45;strokeWidth=1.5;align=right;verticalAlign=top;spacing=14;fontColor=#E6E9EF;fontSize=13;" value="&lt;b style=&quot;font-size:15px;color:#EEBC45;&quot;&gt;طبقة الواجهة الأمامية (Frontend — RTL)&lt;/b&gt;&lt;br&gt;&lt;br&gt;• index.html (عربي بالكامل)&lt;br&gt;• css/style.css (الهوية الداكنة والذهبية)&lt;br&gt;• js/fleet.js (الـ 18 سيارة + المستشار الذكي + المقارنة)&lt;br&gt;• js/comfort.js (حاسبة كمفورت + محاكي لوحة الاسم)&lt;br&gt;• js/showroom3d.js (عرض 3D عبر Three.js / model-viewer)&lt;br&gt;• js/map.js (خريطة القاهرة التفاعلية + رسم المسار)&lt;br&gt;• js/booking.js (الحجز الذكي وتوليد رسالة واتساب)" vertex="1">
+                    <mxGeometry height="285" width="450" x="1090" y="145" as="geometry"/>
+                </mxCell>
+                <mxCell id="a_be" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#38BDF8;strokeWidth=1.5;align=right;verticalAlign=top;spacing=14;fontColor=#E6E9EF;fontSize=13;" value="&lt;b style=&quot;font-size:15px;color:#38BDF8;&quot;&gt;طبقة الخادم (Express 5 Backend)&lt;/b&gt;&lt;br&gt;&lt;br&gt;• app.js (تقديم الملفات + مسارات API)&lt;br&gt;• Security (Helmet + Rate Limiting)&lt;br&gt;• GET /api/fleet (قائمة الـ 18 سيارة)&lt;br&gt;• GET /api/comfort (باقات وأسعار المطار)&lt;br&gt;• POST /api/bookings (حفظ طلب الحجز)&lt;br&gt;• /api/admin/* (إدارة الأسطول والصور والطلبات)&lt;br&gt;• معالجة الأخطاء (404 / 500)" vertex="1">
+                    <mxGeometry height="285" width="445" x="575" y="145" as="geometry"/>
+                </mxCell>
+                <mxCell id="a_db" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#A78BFA;strokeWidth=1.5;align=right;verticalAlign=top;spacing=14;fontColor=#E6E9EF;fontSize=13;" value="&lt;b style=&quot;font-size:15px;color:#A78BFA;&quot;&gt;طبقة البيانات والأصول (Data &amp; 3D Assets)&lt;/b&gt;&lt;br&gt;&lt;br&gt;• data/fleet.json (بيانات الـ 18 سيارة وفئاتها)&lt;br&gt;• data/comfort.json (أسعار وشروط خدمة المطار)&lt;br&gt;• data/locations.json (إحداثيات مناطق القاهرة)&lt;br&gt;• data/bookings.json (سجل طلبات الحجز)&lt;br&gt;• public/assets/fleet/ (صور WebP للسيارات)&lt;br&gt;• public/assets/models/ (مجسمات 3D بصيغة .glb)" vertex="1">
+                    <mxGeometry height="285" width="445" x="60" y="145" as="geometry"/>
+                </mxCell>
+                <mxCell id="a_arr1" edge="1" parent="1" source="a_fe" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#38BDF8;strokeWidth=2;startArrow=block;startFill=1;endArrow=block;endFill=1;" target="a_be">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="a_arr2" edge="1" parent="1" source="a_be" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#A78BFA;strokeWidth=2;startArrow=block;startFill=1;endArrow=block;endFill=1;" target="a_db">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="a_tree" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#4ADE80;strokeWidth=1.5;align=right;verticalAlign=top;spacing=16;fontColor=#E6E9EF;fontSize=13;" value="&lt;b style=&quot;font-size:15px;color:#4ADE80;&quot;&gt;هيكلة مجلدات المشروع المقترحة&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;div style=&quot;font-family:monospace;direction:ltr;text-align:left;line-height:1.55;&quot;&gt;EightyEight/&lt;br&gt;├── app.js                  (خادم Express 5)&lt;br&gt;├── config.json             (الإعدادات)&lt;br&gt;├── routes/                 (fleet.js, bookings.js, admin.js)&lt;br&gt;├── data/                   (fleet.json, comfort.json, locations.json)&lt;br&gt;├── Planning/               (خطط ومخططات الموقع)&lt;br&gt;└── public/&lt;br&gt;    ├── index.html          (الصفحة الرئيسية العربية)&lt;br&gt;    ├── css/style.css       (التصميم)&lt;br&gt;    ├── js/                 (main, fleet, comfort, showroom3d, map, booking)&lt;br&gt;    └── assets/             (logo, og-card, fleet/, models/*.glb)&lt;/div&gt;" vertex="1">
+                    <mxGeometry height="340" width="740" x="60" y="470" as="geometry"/>
+                </mxCell>
+                <mxCell id="a_flow" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#EEBC45;strokeWidth=1.5;align=right;verticalAlign=top;spacing=16;fontColor=#E6E9EF;fontSize=13;" value="&lt;b style=&quot;font-size:15px;color:#EEBC45;&quot;&gt;كيف ترتبط المزايا التفاعلية بنموذج الحجز؟&lt;/b&gt;&lt;br&gt;&lt;br&gt;1. &lt;b&gt;من معرض السيارات أو الـ 3D:&lt;/b&gt; الضغط على &quot;احجز هذه السيارة&quot; يختارها تلقائياً في النموذج&lt;br&gt;&lt;br&gt;2. &lt;b&gt;من حاسبة كمفورت:&lt;/b&gt; اختيار (استقبال/توديع + عدد الأفراد + الفيزا) يحسب الإجمالي ويجهز الطلب&lt;br&gt;&lt;br&gt;3. &lt;b&gt;من خريطة القاهرة التفاعلية:&lt;/b&gt; تحديد نقطة الانطلاق والوجهة ينقل المسار والمسافة مباشرة للنموذج&lt;br&gt;&lt;br&gt;4. &lt;b&gt;النتيجة:&lt;/b&gt; رسالة واتساب عربية متكاملة تحتوي (السيارة + المسار + خدمة المطار + الإجمالي + التاريخ) بضغطة واحدة!" vertex="1">
+                    <mxGeometry height="340" width="700" x="840" y="470" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

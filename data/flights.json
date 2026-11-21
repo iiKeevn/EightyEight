@@ -1,0 +1,473 @@
+{
+  "airport": {
+    "name": "مطار القاهرة الدولي (CAI)",
+    "iata": "CAI",
+    "lat": 30.1125,
+    "lng": 31.3996
+  },
+  "note": "نظام ذكي لاستعراض وموازنة الرحلات الدولية (المباشرة والترانزيت) القادمة إلى مطار القاهرة الدولي من مختلف دول ومدن العالم.",
+  "countries": [
+    {
+      "id": "sa", "code": "SA", "name": "المملكة العربية السعودية", "region": "الخليج", "lat": 24.7136, "lng": 46.6753,
+      "cities": [
+        {
+          "name": "الرياض", "iata": "RUH", "lat": 24.9576, "lng": 46.6988,
+          "flights": [
+            { "flightCode": "SV 305", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Boeing 777-300ER", "type": "direct", "transitHub": null, "departTime": "09:15 ص", "arriveTime": "11:00 ص", "duration": "2س 45د", "durationMinutes": 165, "terminal": "صالة 2" },
+            { "flightCode": "MS 650", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Airbus A321neo", "type": "direct", "transitHub": null, "departTime": "03:40 م", "arriveTime": "05:25 م", "duration": "2س 45د", "durationMinutes": 165, "terminal": "صالة 3" },
+            { "flightCode": "XY 581", "airline": "طيران ناس", "airlineCode": "XY", "aircraft": "Airbus A320neo", "type": "direct", "transitHub": null, "departTime": "09:20 م", "arriveTime": "11:10 م", "duration": "2س 50د", "durationMinutes": 170, "terminal": "صالة 2" }
+          ]
+        },
+        {
+          "name": "جدة", "iata": "JED", "lat": 21.6796, "lng": 39.1565,
+          "flights": [
+            { "flightCode": "SV 301", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Boeing 787-9", "type": "direct", "transitHub": null, "departTime": "10:30 ص", "arriveTime": "11:45 ص", "duration": "2س 15د", "durationMinutes": 135, "terminal": "صالة 2" },
+            { "flightCode": "MS 664", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "04:50 م", "arriveTime": "06:05 م", "duration": "2س 15د", "durationMinutes": 135, "terminal": "صالة 3" },
+            { "flightCode": "F3 312", "airline": "طيران أديل", "airlineCode": "F3", "aircraft": "Airbus A320", "type": "direct", "transitHub": null, "departTime": "10:15 م", "arriveTime": "11:35 م", "duration": "2س 20د", "durationMinutes": 140, "terminal": "صالة 2" }
+          ]
+        },
+        {
+          "name": "الدمام", "iata": "DMM", "lat": 26.4712, "lng": 49.7979,
+          "flights": [
+            { "flightCode": "MS 684", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "08:00 ص", "arriveTime": "10:05 ص", "duration": "3س 05د", "durationMinutes": 185, "terminal": "صالة 3" },
+            { "flightCode": "SV 315", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Airbus A330", "type": "direct", "transitHub": null, "departTime": "05:30 م", "arriveTime": "07:35 م", "duration": "3س 05د", "durationMinutes": 185, "terminal": "صالة 2" }
+          ]
+        },
+        {
+          "name": "المدينة المنورة", "iata": "MED", "lat": 24.5534, "lng": 39.7051,
+          "flights": [
+            { "flightCode": "MS 678", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "11:20 ص", "arriveTime": "12:20 م", "duration": "2س 00د", "durationMinutes": 120, "terminal": "صالة 3" },
+            { "flightCode": "SV 321", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Airbus A321", "type": "direct", "transitHub": null, "departTime": "08:40 م", "arriveTime": "09:40 م", "duration": "2س 00د", "durationMinutes": 120, "terminal": "صالة 2" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ae", "code": "AE", "name": "الإمارات العربية المتحدة", "region": "الخليج", "lat": 25.2532, "lng": 55.3657,
+      "cities": [
+        {
+          "name": "دبي", "iata": "DXB", "lat": 25.2532, "lng": 55.3657,
+          "flights": [
+            { "flightCode": "EK 927", "airline": "طيران الإمارات", "airlineCode": "EK", "aircraft": "Boeing 777-300ER", "type": "direct", "transitHub": null, "departTime": "08:15 ص", "arriveTime": "10:00 ص", "duration": "3س 45د", "durationMinutes": 225, "terminal": "صالة 2" },
+            { "flightCode": "MS 911", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 787-9", "type": "direct", "transitHub": null, "departTime": "02:30 م", "arriveTime": "04:15 م", "duration": "3س 45د", "durationMinutes": 225, "terminal": "صالة 3" },
+            { "flightCode": "EK 923", "airline": "طيران الإمارات", "airlineCode": "EK", "aircraft": "Airbus A380", "type": "direct", "transitHub": null, "departTime": "08:00 م", "arriveTime": "09:45 م", "duration": "3س 45د", "durationMinutes": 225, "terminal": "صالة 2" }
+          ]
+        },
+        {
+          "name": "أبوظبي", "iata": "AUH", "lat": 24.433, "lng": 54.6511,
+          "flights": [
+            { "flightCode": "EY 653", "airline": "الاتحاد للطيران", "airlineCode": "EY", "aircraft": "Airbus A321", "type": "direct", "transitHub": null, "departTime": "09:40 ص", "arriveTime": "11:30 ص", "duration": "3س 50د", "durationMinutes": 230, "terminal": "صالة 2" },
+            { "flightCode": "MS 915", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "06:40 م", "arriveTime": "08:30 م", "duration": "3س 50د", "durationMinutes": 230, "terminal": "صالة 3" }
+          ]
+        },
+        {
+          "name": "الشارقة", "iata": "SHJ", "lat": 25.3286, "lng": 55.5172,
+          "flights": [
+            { "flightCode": "G9 621", "airline": "العربية للطيران", "airlineCode": "G9", "aircraft": "Airbus A320", "type": "direct", "transitHub": null, "departTime": "07:30 ص", "arriveTime": "09:15 ص", "duration": "3س 45د", "durationMinutes": 225, "terminal": "صالة 1" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kw", "code": "KW", "name": "دولة الكويت", "region": "الخليج", "lat": 29.2266, "lng": 47.9689,
+      "cities": [
+        {
+          "name": "مدينة الكويت", "iata": "KWI", "lat": 29.2266, "lng": 47.9689,
+          "flights": [
+            { "flightCode": "KU 541", "airline": "الخطوط الكويتية", "airlineCode": "KU", "aircraft": "Airbus A330-800", "type": "direct", "transitHub": null, "departTime": "11:10 ص", "arriveTime": "01:00 م", "duration": "2س 50د", "durationMinutes": 170, "terminal": "صالة 2" },
+            { "flightCode": "J9 703", "airline": "طيران الجزيرة", "airlineCode": "J9", "aircraft": "Airbus A320neo", "type": "direct", "transitHub": null, "departTime": "05:00 م", "arriveTime": "06:55 م", "duration": "2س 55د", "durationMinutes": 175, "terminal": "صالة 2" },
+            { "flightCode": "MS 613", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "10:20 م", "arriveTime": "12:10 ص", "duration": "2س 50د", "durationMinutes": 170, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "qa", "code": "QA", "name": "دولة قطر", "region": "الخليج", "lat": 25.2731, "lng": 51.6081,
+      "cities": [
+        {
+          "name": "الدوحة", "iata": "DOH", "lat": 25.2731, "lng": 51.6081,
+          "flights": [
+            { "flightCode": "QR 1303", "airline": "الخطوط القطرية", "airlineCode": "QR", "aircraft": "Boeing 777-300ER", "type": "direct", "transitHub": null, "departTime": "08:25 ص", "arriveTime": "11:45 ص", "duration": "3س 20د", "durationMinutes": 200, "terminal": "صالة 2" },
+            { "flightCode": "MS 936", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Airbus A321neo", "type": "direct", "transitHub": null, "departTime": "03:10 م", "arriveTime": "06:30 م", "duration": "3س 20د", "durationMinutes": 200, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bh", "code": "BH", "name": "مملكة البحرين", "region": "الخليج", "lat": 26.2708, "lng": 50.6336,
+      "cities": [
+        {
+          "name": "المنامة", "iata": "BAH", "lat": 26.2708, "lng": 50.6336,
+          "flights": [
+            { "flightCode": "GF 071", "airline": "طيران الخليج", "airlineCode": "GF", "aircraft": "Airbus A321neo", "type": "direct", "transitHub": null, "departTime": "10:15 ص", "arriveTime": "12:20 م", "duration": "3س 05د", "durationMinutes": 185, "terminal": "صالة 2" },
+            { "flightCode": "MS 919", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "07:45 م", "arriveTime": "09:50 م", "duration": "3س 05د", "durationMinutes": 185, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "om", "code": "OM", "name": "سلطنة عُمان", "region": "الخليج", "lat": 23.5933, "lng": 58.2844,
+      "cities": [
+        {
+          "name": "مسقط", "iata": "MCT", "lat": 23.5933, "lng": 58.2844,
+          "flights": [
+            { "flightCode": "WY 405", "airline": "الطيران العماني", "airlineCode": "WY", "aircraft": "Boeing 737 MAX", "type": "direct", "transitHub": null, "departTime": "01:15 م", "arriveTime": "03:15 م", "duration": "4س 00د", "durationMinutes": 240, "terminal": "صالة 2" },
+            { "flightCode": "MS 931", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Airbus A320neo", "type": "direct", "transitHub": null, "departTime": "07:30 م", "arriveTime": "09:30 م", "duration": "4س 00د", "durationMinutes": 240, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jo", "code": "JO", "name": "الأردن", "region": "الشرق الأوسط", "lat": 31.7226, "lng": 35.9932,
+      "cities": [
+        {
+          "name": "عمّان", "iata": "AMM", "lat": 31.7226, "lng": 35.9932,
+          "flights": [
+            { "flightCode": "RJ 501", "airline": "الملكية الأردنية", "airlineCode": "RJ", "aircraft": "Embraer E195", "type": "direct", "transitHub": null, "departTime": "08:30 ص", "arriveTime": "09:50 ص", "duration": "1س 20د", "durationMinutes": 80, "terminal": "صالة 2" },
+            { "flightCode": "MS 702", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "07:30 م", "arriveTime": "08:50 م", "duration": "1س 20د", "durationMinutes": 80, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "iq", "code": "IQ", "name": "العراق", "region": "الشرق الأوسط", "lat": 33.2625, "lng": 44.2346,
+      "cities": [
+        {
+          "name": "بغداد", "iata": "BGW", "lat": 33.2625, "lng": 44.2346,
+          "flights": [
+            { "flightCode": "IA 101", "airline": "الخطوط العراقية", "airlineCode": "IA", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "11:00 ص", "arriveTime": "01:40 م", "duration": "2س 40د", "durationMinutes": 160, "terminal": "صالة 1" },
+            { "flightCode": "MS 628", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Airbus A320neo", "type": "direct", "transitHub": null, "departTime": "04:20 م", "arriveTime": "07:00 م", "duration": "2س 40د", "durationMinutes": 160, "terminal": "صالة 3" }
+          ]
+        },
+        {
+          "name": "أربيل", "iata": "EBL", "lat": 36.2376, "lng": 43.9632,
+          "flights": [
+            { "flightCode": "MS 634", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "01:30 م", "arriveTime": "04:15 م", "duration": "2س 45د", "durationMinutes": 165, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lb", "code": "LB", "name": "لبنان", "region": "الشرق الأوسط", "lat": 33.8209, "lng": 35.4884,
+      "cities": [
+        {
+          "name": "بيروت", "iata": "BEY", "lat": 33.8209, "lng": 35.4884,
+          "flights": [
+            { "flightCode": "ME 304", "airline": "طيران الشرق الأوسط", "airlineCode": "ME", "aircraft": "Airbus A321neo", "type": "direct", "transitHub": null, "departTime": "09:10 ص", "arriveTime": "10:35 ص", "duration": "1س 25د", "durationMinutes": 85, "terminal": "صالة 2" },
+            { "flightCode": "MS 712", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "06:15 م", "arriveTime": "07:40 م", "duration": "1س 25د", "durationMinutes": 85, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ma", "code": "MA", "name": "المغرب", "region": "أفريقيا", "lat": 33.3675, "lng": -7.5899,
+      "cities": [
+        {
+          "name": "الدار البيضاء", "iata": "CMN", "lat": 33.3675, "lng": -7.5899,
+          "flights": [
+            { "flightCode": "AT 270", "airline": "الملكية المغربية", "airlineCode": "AT", "aircraft": "Boeing 787-8", "type": "direct", "transitHub": null, "departTime": "02:15 م", "arriveTime": "08:25 م", "duration": "5س 10د", "durationMinutes": 310, "terminal": "صالة 2" },
+            { "flightCode": "MS 848", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "01:40 ص", "arriveTime": "07:50 ص", "duration": "5س 10د", "durationMinutes": 310, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tn", "code": "TN", "name": "تونس", "region": "أفريقيا", "lat": 36.851, "lng": 10.2272,
+      "cities": [
+        {
+          "name": "تونس قرطاج", "iata": "TUN", "lat": 36.851, "lng": 10.2272,
+          "flights": [
+            { "flightCode": "TU 813", "airline": "الخطوط التونسية", "airlineCode": "TU", "aircraft": "Airbus A320neo", "type": "direct", "transitHub": null, "departTime": "10:15 ص", "arriveTime": "02:20 م", "duration": "3س 05د", "durationMinutes": 185, "terminal": "صالة 2" },
+            { "flightCode": "MS 844", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "04:00 م", "arriveTime": "08:05 م", "duration": "3س 05د", "durationMinutes": 185, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dz", "code": "DZ", "name": "الجزائر", "region": "أفريقيا", "lat": 36.691, "lng": 3.2154,
+      "cities": [
+        {
+          "name": "الجزائر العاصمة", "iata": "ALG", "lat": 36.691, "lng": 3.2154,
+          "flights": [
+            { "flightCode": "AH 4082", "airline": "الخطوط الجزائرية", "airlineCode": "AH", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "11:30 ص", "arriveTime": "04:30 م", "duration": "4س 00د", "durationMinutes": 240, "terminal": "صالة 2" },
+            { "flightCode": "MS 846", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Airbus A320neo", "type": "direct", "transitHub": null, "departTime": "02:10 م", "arriveTime": "07:10 م", "duration": "4س 00د", "durationMinutes": 240, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gb", "code": "GB", "name": "المملكة المتحدة", "region": "أوروبا", "lat": 51.47, "lng": -0.4543,
+      "cities": [
+        {
+          "name": "لندن (هيثرو)", "iata": "LHR", "lat": 51.47, "lng": -0.4543,
+          "flights": [
+            { "flightCode": "BA 155", "airline": "الخطوط البريطانية", "airlineCode": "BA", "aircraft": "Airbus A321neo", "type": "direct", "transitHub": null, "departTime": "11:25 ص", "arriveTime": "06:40 م", "duration": "5س 15د", "durationMinutes": 315, "terminal": "صالة 2" },
+            { "flightCode": "MS 778", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 777-300ER", "type": "direct", "transitHub": null, "departTime": "03:00 م", "arriveTime": "10:15 م", "duration": "5س 15د", "durationMinutes": 315, "terminal": "صالة 3" }
+          ]
+        },
+        {
+          "name": "مانشستر", "iata": "MAN", "lat": 53.3537, "lng": -2.275,
+          "flights": [
+            { "flightCode": "MS 782", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Airbus A321neo", "type": "direct", "transitHub": null, "departTime": "01:45 م", "arriveTime": "09:15 م", "duration": "5س 30د", "durationMinutes": 330, "terminal": "صالة 3" },
+            { "flightCode": "TK 1994 / TK 692", "airline": "الخطوط التركية", "airlineCode": "TK", "aircraft": "Airbus A330", "type": "transit", "transitHub": { "city": "إسطنبول (IST)", "iata": "IST", "lat": 41.2753, "lng": 28.7519, "layover": "1س 45د" }, "departTime": "10:30 ص", "arriveTime": "08:40 م", "duration": "8س 10د", "durationMinutes": 490, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tr", "code": "TR", "name": "تركيا", "region": "أوروبا", "lat": 41.2753, "lng": 28.7519,
+      "cities": [
+        {
+          "name": "إسطنبول", "iata": "IST", "lat": 41.2753, "lng": 28.7519,
+          "flights": [
+            { "flightCode": "TK 690", "airline": "الخطوط التركية", "airlineCode": "TK", "aircraft": "Airbus A330-300", "type": "direct", "transitHub": null, "departTime": "07:30 ص", "arriveTime": "09:50 ص", "duration": "2س 20د", "durationMinutes": 140, "terminal": "صالة 3" },
+            { "flightCode": "MS 738", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "01:10 م", "arriveTime": "03:30 م", "duration": "2س 20د", "durationMinutes": 140, "terminal": "صالة 3" },
+            { "flightCode": "TK 694", "airline": "الخطوط التركية", "airlineCode": "TK", "aircraft": "Boeing 777-300ER", "type": "direct", "transitHub": null, "departTime": "09:20 م", "arriveTime": "11:40 م", "duration": "2س 20د", "durationMinutes": 140, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fr", "code": "FR", "name": "فرنسا", "region": "أوروبا", "lat": 49.0097, "lng": 2.5479,
+      "cities": [
+        {
+          "name": "باريس", "iata": "CDG", "lat": 49.0097, "lng": 2.5479,
+          "flights": [
+            { "flightCode": "AF 508", "airline": "إير فرانس", "airlineCode": "AF", "aircraft": "Airbus A350-900", "type": "direct", "transitHub": null, "departTime": "10:35 ص", "arriveTime": "04:15 م", "duration": "4س 40د", "durationMinutes": 280, "terminal": "صالة 2" },
+            { "flightCode": "MS 800", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 787-9", "type": "direct", "transitHub": null, "departTime": "03:30 م", "arriveTime": "09:10 م", "duration": "4س 40د", "durationMinutes": 280, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "de", "code": "DE", "name": "ألمانيا", "region": "أوروبا", "lat": 50.0379, "lng": 8.5622,
+      "cities": [
+        {
+          "name": "فرانكفورت", "iata": "FRA", "lat": 50.0379, "lng": 8.5622,
+          "flights": [
+            { "flightCode": "LH 580", "airline": "لوفتهانزا", "airlineCode": "LH", "aircraft": "Airbus A321neo", "type": "direct", "transitHub": null, "departTime": "10:25 ص", "arriveTime": "03:50 م", "duration": "4س 25د", "durationMinutes": 265, "terminal": "صالة 3" },
+            { "flightCode": "MS 786", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 787-9", "type": "direct", "transitHub": null, "departTime": "03:05 م", "arriveTime": "08:30 م", "duration": "4س 25د", "durationMinutes": 265, "terminal": "صالة 3" }
+          ]
+        },
+        {
+          "name": "ميونخ", "iata": "MUC", "lat": 48.3538, "lng": 11.7861,
+          "flights": [
+            { "flightCode": "MS 788", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "12:00 م", "arriveTime": "05:10 م", "duration": "4س 10د", "durationMinutes": 250, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "it", "code": "IT", "name": "إيطاليا", "region": "أوروبا", "lat": 41.8003, "lng": 12.2389,
+      "cities": [
+        {
+          "name": "روما", "iata": "FCO", "lat": 41.8003, "lng": 12.2389,
+          "flights": [
+            { "flightCode": "AZ 896", "airline": "إيتا إيروايز", "airlineCode": "AZ", "aircraft": "Airbus A321neo", "type": "direct", "transitHub": null, "departTime": "10:05 ص", "arriveTime": "02:40 م", "duration": "3س 35د", "durationMinutes": 215, "terminal": "صالة 2" },
+            { "flightCode": "MS 792", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "03:45 م", "arriveTime": "08:20 م", "duration": "3س 35د", "durationMinutes": 215, "terminal": "صالة 3" }
+          ]
+        },
+        {
+          "name": "ميلانو", "iata": "MXP", "lat": 45.6301, "lng": 8.7255,
+          "flights": [
+            { "flightCode": "MS 704", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "01:30 م", "arriveTime": "06:25 م", "duration": "3س 55د", "durationMinutes": 235, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "es", "code": "ES", "name": "إسبانيا", "region": "أوروبا", "lat": 40.4983, "lng": -3.5676,
+      "cities": [
+        {
+          "name": "مدريد", "iata": "MAD", "lat": 40.4983, "lng": -3.5676,
+          "flights": [
+            { "flightCode": "MS 754", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "02:50 م", "arriveTime": "08:40 م", "duration": "4س 50د", "durationMinutes": 290, "terminal": "صالة 3" },
+            { "flightCode": "IB 3622 / AZ 896", "airline": "أيبيريا + إيتا", "airlineCode": "IB", "aircraft": "Airbus A320", "type": "transit", "transitHub": { "city": "روما (FCO)", "iata": "FCO", "lat": 41.8003, "lng": 12.2389, "layover": "1س 55د" }, "departTime": "07:10 ص", "arriveTime": "02:40 م", "duration": "7س 30د", "durationMinutes": 450, "terminal": "صالة 2" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ch", "code": "CH", "name": "سويسرا", "region": "أوروبا", "lat": 47.4647, "lng": 8.5492,
+      "cities": [
+        {
+          "name": "زيورخ", "iata": "ZRH", "lat": 47.4647, "lng": 8.5492,
+          "flights": [
+            { "flightCode": "LX 238", "airline": "الخطوط السويسرية", "airlineCode": "LX", "aircraft": "Airbus A220-300", "type": "direct", "transitHub": null, "departTime": "09:45 ص", "arriveTime": "02:45 م", "duration": "4س 00د", "durationMinutes": 240, "terminal": "صالة 3" }
+          ]
+        },
+        {
+          "name": "جنيف", "iata": "GVA", "lat": 46.2381, "lng": 6.1089,
+          "flights": [
+            { "flightCode": "MS 772", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Airbus A320neo", "type": "direct", "transitHub": null, "departTime": "02:10 م", "arriveTime": "07:15 م", "duration": "4س 05د", "durationMinutes": 245, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nl", "code": "NL", "name": "هولندا", "region": "أوروبا", "lat": 52.3105, "lng": 4.7683,
+      "cities": [
+        {
+          "name": "أمستردام", "iata": "AMS", "lat": 52.3105, "lng": 4.7683,
+          "flights": [
+            { "flightCode": "KL 553", "airline": "الخطوط الهولندية KLM", "airlineCode": "KL", "aircraft": "Boeing 737-900", "type": "direct", "transitHub": null, "departTime": "09:20 م", "arriveTime": "02:55 ص (+1)", "duration": "4س 35د", "durationMinutes": 275, "terminal": "صالة 2" },
+            { "flightCode": "MS 758", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Airbus A321neo", "type": "direct", "transitHub": null, "departTime": "03:15 م", "arriveTime": "08:50 م", "duration": "4س 35د", "durationMinutes": 275, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gr", "code": "GR", "name": "اليونان", "region": "أوروبا", "lat": 37.9364, "lng": 23.9445,
+      "cities": [
+        {
+          "name": "أثينا", "iata": "ATH", "lat": 37.9364, "lng": 23.9445,
+          "flights": [
+            { "flightCode": "A3 930", "airline": "طيران إيجه", "airlineCode": "A3", "aircraft": "Airbus A320neo", "type": "direct", "transitHub": null, "departTime": "11:40 ص", "arriveTime": "01:40 م", "duration": "2س 00د", "durationMinutes": 120, "terminal": "صالة 3" },
+            { "flightCode": "MS 748", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "05:00 م", "arriveTime": "07:00 م", "duration": "2س 00د", "durationMinutes": 120, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "us", "code": "US", "name": "الولايات المتحدة الأمريكية", "region": "أمريكا الشمالية", "lat": 40.6413, "lng": -73.7781,
+      "cities": [
+        {
+          "name": "نيويورك", "iata": "JFK", "lat": 40.6413, "lng": -73.7781,
+          "flights": [
+            { "flightCode": "MS 986", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 777-300ER", "type": "direct", "transitHub": null, "departTime": "06:30 م", "arriveTime": "11:15 ص (+1)", "duration": "10س 45د", "durationMinutes": 645, "terminal": "صالة 3" },
+            { "flightCode": "EK 204 / EK 923", "airline": "طيران الإمارات", "airlineCode": "EK", "aircraft": "Airbus A380", "type": "transit", "transitHub": { "city": "دبي (DXB)", "iata": "DXB", "lat": 25.2532, "lng": 55.3657, "layover": "2س 10د" }, "departTime": "11:20 ص", "arriveTime": "09:45 م (+1)", "duration": "18س 25د", "durationMinutes": 1105, "terminal": "صالة 2" }
+          ]
+        },
+        {
+          "name": "واشنطن", "iata": "IAD", "lat": 38.9531, "lng": -77.4565,
+          "flights": [
+            { "flightCode": "MS 982", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 787-9", "type": "direct", "transitHub": null, "departTime": "12:00 م", "arriveTime": "05:00 ص (+1)", "duration": "11س 00د", "durationMinutes": 660, "terminal": "صالة 3" },
+            { "flightCode": "LH 419 / LH 580", "airline": "لوفتهانزا", "airlineCode": "LH", "aircraft": "Airbus A340", "type": "transit", "transitHub": { "city": "فرانكفورت (FRA)", "iata": "FRA", "lat": 50.0379, "lng": 8.5622, "layover": "2س 05د" }, "departTime": "06:10 م", "arriveTime": "03:50 م (+1)", "duration": "14س 40د", "durationMinutes": 880, "terminal": "صالة 3" }
+          ]
+        },
+        {
+          "name": "لوس أنجلوس", "iata": "LAX", "lat": 33.9416, "lng": -118.4085,
+          "flights": [
+            { "flightCode": "QR 740 / QR 1303", "airline": "الخطوط القطرية", "airlineCode": "QR", "aircraft": "Airbus A350-1000", "type": "transit", "transitHub": { "city": "الدوحة (DOH)", "iata": "DOH", "lat": 25.2731, "lng": 51.6081, "layover": "2س 20د" }, "departTime": "03:15 م", "arriveTime": "11:45 ص (+2)", "duration": "20س 30د", "durationMinutes": 1230, "terminal": "صالة 2" },
+            { "flightCode": "TK 10 / TK 690", "airline": "الخطوط التركية", "airlineCode": "TK", "aircraft": "Boeing 787-9", "type": "transit", "transitHub": { "city": "إسطنبول (IST)", "iata": "IST", "lat": 41.2753, "lng": 28.7519, "layover": "2س 00د" }, "departTime": "06:40 م", "arriveTime": "09:50 ص (+2)", "duration": "17س 10د", "durationMinutes": 1030, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ca", "code": "CA", "name": "كندا", "region": "أمريكا الشمالية", "lat": 43.6777, "lng": -79.6248,
+      "cities": [
+        {
+          "name": "تورونتو", "iata": "YYZ", "lat": 43.6777, "lng": -79.6248,
+          "flights": [
+            { "flightCode": "MS 996", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 787-9", "type": "direct", "transitHub": null, "departTime": "01:45 م", "arriveTime": "07:05 ص (+1)", "duration": "10س 20د", "durationMinutes": 620, "terminal": "صالة 3" },
+            { "flightCode": "TK 18 / TK 694", "airline": "الخطوط التركية", "airlineCode": "TK", "aircraft": "Boeing 777-300ER", "type": "transit", "transitHub": { "city": "إسطنبول (IST)", "iata": "IST", "lat": 41.2753, "lng": 28.7519, "layover": "2س 15د" }, "departTime": "10:15 م", "arriveTime": "11:40 م (+1)", "duration": "14س 25د", "durationMinutes": 865, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "my", "code": "MY", "name": "ماليزيا", "region": "آسيا", "lat": 2.7456, "lng": 101.7099,
+      "cities": [
+        {
+          "name": "كوالالمبور", "iata": "KUL", "lat": 2.7456, "lng": 101.7099,
+          "flights": [
+            { "flightCode": "QR 845 / QR 1303", "airline": "الخطوط القطرية", "airlineCode": "QR", "aircraft": "Boeing 787-9", "type": "transit", "transitHub": { "city": "الدوحة (DOH)", "iata": "DOH", "lat": 25.2731, "lng": 51.6081, "layover": "1س 50د" }, "departTime": "02:55 ص", "arriveTime": "11:45 ص", "duration": "13س 50د", "durationMinutes": 830, "terminal": "صالة 2" },
+            { "flightCode": "SV 835 / SV 305", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Boeing 787-10", "type": "transit", "transitHub": { "city": "جدة (JED)", "iata": "JED", "lat": 21.6796, "lng": 39.1565, "layover": "2س 10د" }, "departTime": "03:00 م", "arriveTime": "11:00 ص (+1)", "duration": "15س 00د", "durationMinutes": 900, "terminal": "صالة 2" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "th", "code": "TH", "name": "تايلاند", "region": "آسيا", "lat": 13.69, "lng": 100.7501,
+      "cities": [
+        {
+          "name": "بانكوك", "iata": "BKK", "lat": 13.69, "lng": 100.7501,
+          "flights": [
+            { "flightCode": "EK 375 / EK 927", "airline": "طيران الإمارات", "airlineCode": "EK", "aircraft": "Airbus A380", "type": "transit", "transitHub": { "city": "دبي (DXB)", "iata": "DXB", "lat": 25.2532, "lng": 55.3657, "layover": "1س 55د" }, "departTime": "09:30 ص", "arriveTime": "04:15 م", "duration": "11س 45د", "durationMinutes": 705, "terminal": "صالة 2" },
+            { "flightCode": "WY 818 / WY 405", "airline": "الطيران العماني", "airlineCode": "WY", "aircraft": "Boeing 787-9", "type": "transit", "transitHub": { "city": "مسقط (MCT)", "iata": "MCT", "lat": 23.5933, "lng": 58.2844, "layover": "1س 35د" }, "departTime": "08:40 ص", "arriveTime": "03:15 م", "duration": "11س 35د", "durationMinutes": 695, "terminal": "صالة 2" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cn", "code": "CN", "name": "الصين", "region": "آسيا", "lat": 23.3924, "lng": 113.2988,
+      "cities": [
+        {
+          "name": "غوانزو", "iata": "CAN", "lat": 23.3924, "lng": 113.2988,
+          "flights": [
+            { "flightCode": "MS 959", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 777-300ER", "type": "direct", "transitHub": null, "departTime": "11:20 م", "arriveTime": "05:30 ص (+1)", "duration": "12س 10د", "durationMinutes": 730, "terminal": "صالة 3" }
+          ]
+        },
+        {
+          "name": "بكين", "iata": "PEK", "lat": 40.0799, "lng": 116.6031,
+          "flights": [
+            { "flightCode": "MS 956", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 787-9", "type": "direct", "transitHub": null, "departTime": "12:30 ص", "arriveTime": "06:15 ص", "duration": "11س 45د", "durationMinutes": 705, "terminal": "صالة 3" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jp", "code": "JP", "name": "اليابان", "region": "آسيا", "lat": 35.772, "lng": 140.3929,
+      "cities": [
+        {
+          "name": "طوكيو", "iata": "NRT", "lat": 35.772, "lng": 140.3929,
+          "flights": [
+            { "flightCode": "MS 965", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 777-300ER", "type": "direct", "transitHub": null, "departTime": "08:50 م", "arriveTime": "05:30 ص (+1)", "duration": "14س 40د", "durationMinutes": 880, "terminal": "صالة 3" },
+            { "flightCode": "EK 319 / EK 927", "airline": "طيران الإمارات", "airlineCode": "EK", "aircraft": "Airbus A380", "type": "transit", "transitHub": { "city": "دبي (DXB)", "iata": "DXB", "lat": 25.2532, "lng": 55.3657, "layover": "2س 15د" }, "departTime": "10:30 م", "arriveTime": "10:00 ص (+1)", "duration": "17س 30د", "durationMinutes": 1050, "terminal": "صالة 2" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "au", "code": "AU", "name": "أستراليا", "region": "أوقيانوسيا", "lat": -33.9399, "lng": 151.1753,
+      "cities": [
+        {
+          "name": "سيدني", "iata": "SYD", "lat": -33.9399, "lng": 151.1753,
+          "flights": [
+            { "flightCode": "EK 413 / EK 927", "airline": "طيران الإمارات", "airlineCode": "EK", "aircraft": "Airbus A380", "type": "transit", "transitHub": { "city": "دبي (DXB)", "iata": "DXB", "lat": 25.2532, "lng": 55.3657, "layover": "2س 25د" }, "departTime": "09:10 م", "arriveTime": "10:00 ص (+1)", "duration": "20س 50د", "durationMinutes": 1250, "terminal": "صالة 2" },
+            { "flightCode": "QR 909 / QR 1303", "airline": "الخطوط القطرية", "airlineCode": "QR", "aircraft": "Airbus A380", "type": "transit", "transitHub": { "city": "الدوحة (DOH)", "iata": "DOH", "lat": 25.2731, "lng": 51.6081, "layover": "2س 10د" }, "departTime": "08:45 م", "arriveTime": "11:45 ص (+1)", "duration": "21س 00د", "durationMinutes": 1260, "terminal": "صالة 2" }
+          ]
+        }
+      ]
+    }
+  ],
+  "airportAccessRoutes": [
+    {
+      "id": "oruba-corridor",
+      "name": "محور العروبة — صلاح سالم (وسط البلد والزمالك والعجوزة)",
+      "fromArea": "الزمالك / وسط البلد / العجوزة / المهندسين",
+      "distance": "20 – 25 كم",
+      "duration": "25 – 40 دقيقة",
+      "recommendedTerminal": "صالة 1 و صالة 2 و صالة 3",
+      "description": "المسار الرئيسي المباشر من وسط القاهرة عبر نفق العروبة وصلاح سالم، مثالي للوصول السريع لفنادق النيل ومقر العجوزة."
+    },
+    {
+      "id": "suez-road",
+      "name": "طريق السويس — محور المشير طنطاوي (القاهرة الجديدة)",
+      "fromArea": "التجمع الخامس / مدينتي / الرحاب / العاصمة الإدارية",
+      "distance": "16 – 35 كم",
+      "duration": "18 – 35 دقيقة",
+      "recommendedTerminal": "صالة 2 و صالة 3",
+      "description": "أسرع طريق مفتوح يربط التجمع الخامس وشرق القاهرة بمدخل المطار الجديد بدون إشارات مرورية."
+    },
+    {
+      "id": "ring-road-west",
+      "name": "الطريق الدائري — محور روض الفرج / 26 يوليو (غرب القاهرة)",
+      "fromArea": "الشيخ زايد / 6 أكتوبر / الأهرامات والمتحف الكبير",
+      "distance": "38 – 48 كم",
+      "duration": "45 – 65 دقيقة",
+      "recommendedTerminal": "صالة 2 و صالة 3",
+      "description": "الطريق السريع المخصص لرحلات غرب القاهرة ومنطقة الأهرامات مباشرة إلى بوابات المطار."
+    },
+    {
+      "id": "autostrad-maadi",
+      "name": "طريق الأوتوستراد — محور الشهيد (جنوب القاهرة)",
+      "fromArea": "المعادي / الفسطاط / متحف الحضارة",
+      "distance": "24 – 30 كم",
+      "duration": "30 – 45 دقيقة",
+      "recommendedTerminal": "صالة 1 و صالة 2 و صالة 3",
+      "description": "مسار مباشر يربط جنوب القاهرة وكورنيش المعادي بالمطار عبر محور الشهيد."
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+<mxfile host="Electron" modified="2026-11-21T20:36:30.000Z" agent="Antigravity" version="24.7.0" type="device">
+  <!-- ==================== TAB 1: الهيكل الوظيفي وسلم الترتيب ==================== -->
+  <diagram id="ai-org-chart" name="1. سلم الوظائف وهيكل الفريق">
+    <mxGraphModel dx="1422" dy="850" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1720" pageHeight="1080" background="#0B0D11" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Header -->
+        <mxCell id="o_head" value="&lt;b style=&quot;font-size:22px;color:#EEBC45;&quot;&gt;نظام إدارة فريق الذكاء الاصطناعي — مشروع EIGHTY EIGHT&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px;color:#C9CFD8;&quot;&gt;سلم الترتيب الوظيفي وتوزيع الصلاحيات بين نماذج Gemini و GPT-6.2 / 6.1 / 6 / 5.6 (باستثناء 4 Carbon)&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#14171F;strokeColor=#EEBC45;strokeWidth=2;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="25" width="1640" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- LEVEL 1: Supreme Commander -->
+        <mxCell id="o_l1" value="&lt;b style=&quot;font-size:17px;color:#0B0D11;&quot;&gt;👑 المستوى 1 — القائد الأعلى ومدير المشروع (أعلى منصب)&lt;/b&gt;&lt;br&gt;&lt;b style=&quot;font-size:16px;color:#1A1202;&quot;&gt;APEX-88 — [ Gemini 4 Neon ]&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12.5px;color:#1F1604;&quot;&gt;• القيادة العليا وتوزيع المهام على جميع الوكلاء • اعتماد القرارات المعمارية والتصميمية&lt;br&gt;• المراجعة النهائية للكود والدمج (Code Review &amp; Merge) • رفع التقارير مباشرة لصاحب المشروع&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEBC45;strokeColor=#FDE047;strokeWidth=2.5;align=center;verticalAlign=middle;spacing=10;" vertex="1" parent="1">
+          <mxGeometry x="480" y="135" width="760" height="125" as="geometry" />
+        </mxCell>
+
+        <!-- LEVEL 2: Team Leads (4 Agents) -->
+        <mxCell id="o_l2_1" value="&lt;b style=&quot;font-size:13.5px;color:#38BDF8;&quot;&gt;⭐ المستوى 2 — قائد الخلفية والأمان&lt;/b&gt;&lt;br&gt;&lt;b style=&quot;font-size:14.5px;color:#FFFFFF;&quot;&gt;TITAN — [ Gemini 4 Hydrogen ]&lt;/b&gt;&lt;br&gt;&lt;br&gt;• بناء وتطوير خادم Express 5&lt;br&gt;• برمجة APIs (الأسطول، كمفورت، الحجوزات)&lt;br&gt;• بناء لوحة التحكم العربية (/admin)&lt;br&gt;• الأمان (Helmet + Rate Limit)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#38BDF8;strokeWidth=2;align=right;verticalAlign=top;spacing=12;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1295" y="310" width="385" height="190" as="geometry" />
+        </mxCell>
+
+        <mxCell id="o_l2_2" value="&lt;b style=&quot;font-size:13.5px;color:#A78BFA;&quot;&gt;⭐ المستوى 2 — قائد الواجهة والـ 3D&lt;/b&gt;&lt;br&gt;&lt;b style=&quot;font-size:14.5px;color:#FFFFFF;&quot;&gt;PRISM — [ Gemini 4 Argon (High) ]&lt;/b&gt;&lt;br&gt;&lt;br&gt;• الهوية البصرية العربية الداكنة والذهبية&lt;br&gt;• بناء صالة العرض ثلاثية الأبعاد (3D)&lt;br&gt;• تصميم محاكي لوحة الاستقبال بالاسم&lt;br&gt;• بطاقات 3D Tilt وتجربة الموبايل الفاخرة" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#A78BFA;strokeWidth=2;align=right;verticalAlign=top;spacing=12;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="880" y="310" width="385" height="190" as="geometry" />
+        </mxCell>
+
+        <mxCell id="o_l2_3" value="&lt;b style=&quot;font-size:13.5px;color:#4ADE80;&quot;&gt;⭐ المستوى 2 — قائد المنطق والخريطة&lt;/b&gt;&lt;br&gt;&lt;b style=&quot;font-size:14.5px;color:#FFFFFF;&quot;&gt;ATLAS — [ GPT-6.2 Sol ]&lt;/b&gt;&lt;br&gt;&lt;br&gt;• خريطة القاهرة الليلية + المسار المضيء&lt;br&gt;• برمجة حاسبة &quot;كمفورت&quot; الفورية للمطار&lt;br&gt;• مستشار اختيار السيارة الذكي + المقارنة&lt;br&gt;• ربط نموذج الحجز برسالة واتساب منظمة" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#4ADE80;strokeWidth=2;align=right;verticalAlign=top;spacing=12;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="465" y="310" width="385" height="190" as="geometry" />
+        </mxCell>
+
+        <mxCell id="o_l2_4" value="&lt;b style=&quot;font-size:13.5px;color:#F472B6;&quot;&gt;⭐ المستوى 2 — قائد التكامل وتجربة المستخدم&lt;/b&gt;&lt;br&gt;&lt;b style=&quot;font-size:14.5px;color:#FFFFFF;&quot;&gt;NEXUS — [ GPT-6.2 Astra ]&lt;/b&gt;&lt;br&gt;&lt;br&gt;• تنسيق التكامل بين الـ 3D والخريطة والحجز&lt;br&gt;• مراجعة سلاسة تجربة المستخدم (UX Flow)&lt;br&gt;• ضبط عقود البيانات (JSON Contracts)&lt;br&gt;• مساندة APEX-88 في المراجعة التقنية" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#F472B6;strokeWidth=2;align=right;verticalAlign=top;spacing=12;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="310" width="395" height="190" as="geometry" />
+        </mxCell>
+
+        <!-- Arrows L1 -> L2 -->
+        <mxCell id="o_e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#EEBC45;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="o_l1" target="o_l2_1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="o_e2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#EEBC45;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="o_l1" target="o_l2_2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="o_e3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#EEBC45;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="o_l1" target="o_l2_3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="o_e4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#EEBC45;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="o_l1" target="o_l2_4"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- LEVEL 3: Specialists (4 Agents) -->
+        <mxCell id="o_l3_1" value="&lt;b style=&quot;font-size:13.5px;color:#38BDF8;&quot;&gt;🔹 المستوى 3 — مهندس البيانات والأسطول&lt;/b&gt;&lt;br&gt;&lt;b style=&quot;font-size:14.5px;color:#FFFFFF;&quot;&gt;VAULT — [ Gemini 4 Argon (Med) ]&lt;/b&gt;&lt;br&gt;&lt;br&gt;• بيانات الـ 18 سيارة (data/fleet.json)&lt;br&gt;• بيانات خدمة كمفورت ومناطق القاهرة&lt;br&gt;• صياغة النصوص العربية والأسئلة الشائعة&lt;br&gt;• تنظيم صور الأسطول وتصنيفاتها" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#38BDF8;strokeWidth=1.5;align=right;verticalAlign=top;spacing=12;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1295" y="555" width="385" height="185" as="geometry" />
+        </mxCell>
+
+        <mxCell id="o_l3_2" value="&lt;b style=&quot;font-size:13.5px;color:#A78BFA;&quot;&gt;🔹 المستوى 3 — مهندس الأداء والتنظيف&lt;/b&gt;&lt;br&gt;&lt;b style=&quot;font-size:14.5px;color:#FFFFFF;&quot;&gt;PULSE — [ Gemini 3.8 Flash High ]&lt;/b&gt;&lt;br&gt;&lt;br&gt;• تنظيف index.html وإصلاح onerror والأنيميشن&lt;br&gt;• فصل CSS و JS وتنظيم مجلد public/&lt;br&gt;• ضغط الصور (WebP) وملفات 3D (Draco)&lt;br&gt;• تطبيق Lazy Loading وتحقيق Lighthouse 90+" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#A78BFA;strokeWidth=1.5;align=right;verticalAlign=top;spacing=12;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="880" y="555" width="385" height="185" as="geometry" />
+        </mxCell>
+
+        <mxCell id="o_l3_3" value="&lt;b style=&quot;font-size:13.5px;color:#4ADE80;&quot;&gt;🔹 المستوى 3 — مهندس الجودة والاختبارات&lt;/b&gt;&lt;br&gt;&lt;b style=&quot;font-size:14.5px;color:#FFFFFF;&quot;&gt;AEGIS — [ GPT-6.1 Terra ]&lt;/b&gt;&lt;br&gt;&lt;br&gt;• اختبار أزرار الواتساب وحاسبة كمفورت&lt;br&gt;• فحص التجاوب على الجوال والتابلت والديسكتوب&lt;br&gt;• التحقق من صفر أخطاء Console وصفر 404&lt;br&gt;• فحص استقرار الـ 3D والخريطة قبل الاعتماد" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#4ADE80;strokeWidth=1.5;align=right;verticalAlign=top;spacing=12;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="465" y="555" width="385" height="185" as="geometry" />
+        </mxCell>
+
+        <mxCell id="o_l3_4" value="&lt;b style=&quot;font-size:13.5px;color:#F472B6;&quot;&gt;🔹 المستوى 3 — مهندس الـ SEO والوصول&lt;/b&gt;&lt;br&gt;&lt;b style=&quot;font-size:14.5px;color:#FFFFFF;&quot;&gt;BEACON — [ GPT-6.1 Sol ]&lt;/b&gt;&lt;br&gt;&lt;br&gt;• ضبط JSON-LD العربي (AutoRental + الأسطول)&lt;br&gt;• إنشاء sitemap.xml و robots.txt&lt;br&gt;• تحسين Open Graph ووسوم الميتا العربية&lt;br&gt;• فحص إمكانية الوصول (ARIA / Keyboard)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#F472B6;strokeWidth=1.5;align=right;verticalAlign=top;spacing=12;fontColor=#E6E9EF;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="555" width="395" height="185" as="geometry" />
+        </mxCell>
+
+        <!-- Arrows L2 -> L3 -->
+        <mxCell id="o_e5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#38BDF8;strokeWidth=1.5;endArrow=block;endFill=1;" edge="1" parent="1" source="o_l2_1" target="o_l3_1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="o_e6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#A78BFA;strokeWidth=1.5;endArrow=block;endFill=1;" edge="1" parent="1" source="o_l2_2" target="o_l3_2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="o_e7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#4ADE80;strokeWidth=1.5;endArrow=block;endFill=1;" edge="1" parent="1" source="o_l2_3" target="o_l3_3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="o_e8" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#F472B6;strokeWidth=1.5;endArrow=block;endFill=1;" edge="1" parent="1" source="o_l2_4" target="o_l3_4"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- LEVEL 4: Fast Support & Backup Pool -->
+        <mxCell id="o_l4_1" value="&lt;b style=&quot;font-size:14px;color:#F59E0B;&quot;&gt;🔸 المستوى 4 — وحدة التوثيق والمزامنة&lt;/b&gt;&lt;br&gt;&lt;b style=&quot;font-size:14.5px;color:#FFFFFF;&quot;&gt;SYNC — [ Gemini 3.8 Flash (Medium) ]&lt;/b&gt;&lt;br&gt;• تحديث قائمة المهام وحالة الإنجاز في Planning/ • التحقق من عدم تعارض الملفات ورفع ملخصات سريعة لـ APEX-88" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#14171F;strokeColor=#F59E0B;strokeWidth=1.5;align=center;verticalAlign=middle;spacing=10;fontColor=#E6E9EF;fontSize=12.5;" vertex="1" parent="1">
+          <mxGeometry x="880" y="795" width="800" height="105" as="geometry" />
+        </mxCell>
+
+        <mxCell id="o_l4_2" value="&lt;b style=&quot;font-size:14px;color:#F59E0B;&quot;&gt;🔸 المستوى 4 — وحدة المهام السريعة والدعم الاحتياطي&lt;/b&gt;&lt;br&gt;&lt;b style=&quot;font-size:14.5px;color:#FFFFFF;&quot;&gt;SPARK — [ GPT-6 Astra / Sol / Luna ] + احتياط [ GPT-5.6 Sol / Terra / Luna ]&lt;/b&gt;&lt;br&gt;• تنفيذ التعديلات السريعة وتوليد بيانات التجارب وتدقيق النصوص والمهام المتكررة عند الحاجة" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#14171F;strokeColor=#F59E0B;strokeWidth=1.5;align=center;verticalAlign=middle;spacing=10;fontColor=#E6E9EF;fontSize=12.5;" vertex="1" parent="1">
+          <mxGeometry x="40" y="795" width="810" height="105" as="geometry" />
+        </mxCell>
+
+        <!-- Governance Footer -->
+        <mxCell id="o_foot" value="&lt;b style=&quot;color:#EEBC45;&quot;&gt;قاعدة القيادة:&lt;/b&gt; لا يُدمج أي تعديل في النسخة الرئيسية إلا بعد مراجعة واعتماد &lt;b&gt;APEX-88 (Gemini 4 Neon)&lt;/b&gt; — النماذج المعتمدة: Gemini + GPT-6.2/6.1/6/5.6 فقط (مستثنى 4 Carbon)." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#10131A;strokeColor=#2F3646;align=center;verticalAlign=middle;fontColor=#C9CFD8;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="40" y="935" width="1640" height="55" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <!-- ==================== TAB 2: نظام المهام والمشاركة ==================== -->
+  <diagram id="ai-workflow" name="2. نظام المهام والمشاركة (Workflow)">
+    <mxGraphModel dx="1422" dy="850" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1680" pageHeight="960" background="#0B0D11" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Header -->
+        <mxCell id="w_head" value="&lt;b style=&quot;font-size:22px;color:#EEBC45;&quot;&gt;نظام توزيع المهام وبروتوكول المشاركة بين الوكلاء&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px;color:#C9CFD8;&quot;&gt;آلية العمل المشترك بدون تعارض ملفات — من استلام الأمر حتى التسليم النهائي&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#14171F;strokeColor=#EEBC45;strokeWidth=2;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="30" width="1600" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Step 1 to 5 Collaboration Cycle -->
+        <mxCell id="w_s1" value="&lt;b style=&quot;color:#EEBC45;&quot;&gt;1. التوجيه وتقسيم المهمة&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;APEX-88&lt;/b&gt; (Gemini 4 Neon)&lt;br&gt;يستلم الطلب ويحدد الملفات&lt;br&gt;والأولويات لكل وكيل" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#EEBC45;strokeWidth=2;fontColor=#E6E9EF;fontSize=12.5;" vertex="1" parent="1">
+          <mxGeometry x="1350" y="150" width="290" height="125" as="geometry" />
+        </mxCell>
+
+        <mxCell id="w_s2" value="&lt;b style=&quot;color:#38BDF8;&quot;&gt;2. التنفيذ المتوازي&lt;/b&gt;&lt;br&gt;&lt;br&gt;TITAN (Backend) • PRISM (UI/3D)&lt;br&gt;ATLAS (Map/Logic) • NEXUS (UX)&lt;br&gt;VAULT (Data) • BEACON (SEO)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#38BDF8;strokeWidth=1.5;fontColor=#E6E9EF;fontSize=12.5;" vertex="1" parent="1">
+          <mxGeometry x="1020" y="150" width="290" height="125" as="geometry" />
+        </mxCell>
+
+        <mxCell id="w_s3" value="&lt;b style=&quot;color:#A78BFA;&quot;&gt;3. التحسين والأداء&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;PULSE&lt;/b&gt; (3.8 Flash High)&lt;br&gt;يضغط الصور والـ 3D&lt;br&gt;ويضبط سرعة التحميل" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#A78BFA;strokeWidth=1.5;fontColor=#E6E9EF;fontSize=12.5;" vertex="1" parent="1">
+          <mxGeometry x="690" y="150" width="290" height="125" as="geometry" />
+        </mxCell>
+
+        <mxCell id="w_s4" value="&lt;b style=&quot;color:#4ADE80;&quot;&gt;4. الفحص والجودة (QA)&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;AEGIS&lt;/b&gt; (GPT-6.1 Terra)&lt;br&gt;يفحص الأخطاء والتجاوب&lt;br&gt;والحاسبة وروابط واتساب" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#4ADE80;strokeWidth=1.5;fontColor=#E6E9EF;fontSize=12.5;" vertex="1" parent="1">
+          <mxGeometry x="360" y="150" width="290" height="125" as="geometry" />
+        </mxCell>
+
+        <mxCell id="w_s5" value="&lt;b style=&quot;color:#EEBC45;&quot;&gt;5. الاعتماد والتوثيق&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;APEX-88&lt;/b&gt; يعتمد ويدمج&lt;br&gt;+&lt;b&gt;SYNC&lt;/b&gt; يحدث حالة المهام&lt;br&gt;ويُعرض الإنجاز لصاحب المشروع" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#EEBC45;strokeWidth=2;fontColor=#E6E9EF;fontSize=12.5;" vertex="1" parent="1">
+          <mxGeometry x="40" y="150" width="280" height="125" as="geometry" />
+        </mxCell>
+
+        <!-- Cycle Arrows -->
+        <mxCell id="w_a1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#EEBC45;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="w_s1" target="w_s2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="w_a2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#38BDF8;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="w_s2" target="w_s3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="w_a3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#A78BFA;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="w_s3" target="w_s4"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="w_a4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#4ADE80;strokeWidth=2;endArrow=block;endFill=1;" edge="1" parent="1" source="w_s4" target="w_s5"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- File Ownership Box -->
+        <mxCell id="w_own" value="&lt;b style=&quot;font-size:16px;color:#EEBC45;&quot;&gt;ملكية الملفات (لمنع التعارض أثناء العمل المشترك)&lt;/b&gt;&lt;br&gt;&lt;br&gt;• &lt;b&gt;APEX-88 (Gemini 4 Neon):&lt;/b&gt; الصلاحية الكاملة + المراجعة والدمج في index.html و app.js&lt;br&gt;• &lt;b&gt;TITAN (Gemini 4 Hydrogen):&lt;/b&gt; app.js • routes/* • admin.html&lt;br&gt;• &lt;b&gt;PRISM (Gemini 4 Argon High):&lt;/b&gt; public/css/style.css • public/js/showroom3d.js • public/assets/models/*&lt;br&gt;• &lt;b&gt;ATLAS (GPT-6.2 Sol):&lt;/b&gt; public/js/map.js • public/js/comfort.js • public/js/fleet.js • public/js/booking.js&lt;br&gt;• &lt;b&gt;NEXUS (GPT-6.2 Astra):&lt;/b&gt; مراجعة التكامل بين الواجهات والـ JSON Contracts وتجربة الجوال&lt;br&gt;• &lt;b&gt;VAULT (Gemini 4 Argon Med):&lt;/b&gt; data/fleet.json • data/comfort.json • data/locations.json&lt;br&gt;• &lt;b&gt;PULSE (Gemini 3.8 Flash High):&lt;/b&gt; public/js/main.js • ضغط الصور WebP وملفات 3D&lt;br&gt;• &lt;b&gt;AEGIS (GPT-6.1 Terra):&lt;/b&gt; الاختبار الشامل وتقارير الجودة (QA)&lt;br&gt;• &lt;b&gt;BEACON (GPT-6.1 Sol):&lt;/b&gt; JSON-LD • sitemap.xml • robots.txt • ARIA&lt;br&gt;• &lt;b&gt;SYNC (3.8 Flash Med) + SPARK (GPT-6 / 5.6):&lt;/b&gt; مجلد Planning/ والمهام السريعة المساندة" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#EEBC45;strokeWidth=1.5;align=right;verticalAlign=top;spacing=16;fontColor=#E6E9EF;fontSize=12.5;" vertex="1" parent="1">
+          <mxGeometry x="40" y="320" width="900" height="430" as="geometry" />
+        </mxCell>
+
+        <!-- Collaboration Rules Box -->
+        <mxCell id="w_rules" value="&lt;b style=&quot;font-size:16px;color:#38BDF8;&quot;&gt;قواعد المشاركة والتنسيق (Collaboration Rules)&lt;/b&gt;&lt;br&gt;&lt;br&gt;1. &lt;b&gt;ممنوع التداخل:&lt;/b&gt; لا يعدّل أي وكيل ملفاً يملكه وكيل آخر إلا بإذن APEX-88.&lt;br&gt;&lt;br&gt;2. &lt;b&gt;عقد بيانات موحّد:&lt;/b&gt; يتفق TITAN (Backend) و ATLAS (Logic) و NEXUS (UX) و VAULT (Data) على هيكل JSON واحد قبل البدء.&lt;br&gt;&lt;br&gt;3. &lt;b&gt;تسليم قصير وواضح:&lt;/b&gt; كل وكيل يسلّم نتيجته بـ 3 نقاط: (ما تم تنفيذه • الملفات المعدّلة • ملاحظة للوكيل التالي).&lt;br&gt;&lt;br&gt;4. &lt;b&gt;بوابة الجودة:&lt;/b&gt; لا تُغلق أي مهمة إلا بعد مرورها على AEGIS (GPT-6.1 Terra) ثم اعتماد APEX-88.&lt;br&gt;&lt;br&gt;5. &lt;b&gt;التصعيد الفوري:&lt;/b&gt; القرار النهائي عند أي خلاف تقني بيد APEX-88 (Gemini 4 Neon)." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#151821;strokeColor=#38BDF8;strokeWidth=1.5;align=right;verticalAlign=top;spacing=16;fontColor=#E6E9EF;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="980" y="320" width="660" height="430" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
