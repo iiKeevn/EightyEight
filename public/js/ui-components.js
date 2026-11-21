@@ -584,7 +584,7 @@
         <a class="header-cta ${pathNow.includes('booking') ? 'active' : ''}" href="/booking"${pathNow === '/booking' ? ' aria-current="page"' : ''}>
           <span>${tr('احجز الآن')}</span>
         </a>
-        <button type="button" class="ee-menu-btn" id="eeMenuBtn" aria-label="${tr('فتح القائمة')}" aria-expanded="false">
+        <button type="button" class="ee-menu-btn" id="eeMenuBtn" aria-controls="eeMobileDrawer" aria-label="${tr('فتح القائمة')}" aria-expanded="false">
           <svg viewBox="0 0 24 24" style="width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
         </button>
       </div>
@@ -652,12 +652,23 @@
 
     if (!navbarBound) {
       navbarBound = true;
+      window.addEventListener('resize', () => {
+        const menu = document.getElementById('eeMenuBtn');
+        if (drawer.classList.contains('open') && menu?.getClientRects().length === 0) {
+          closeMobileDrawer();
+        }
+      });
       document.addEventListener('ee:lang-change', () => {
         initNavbar();
         document.querySelectorAll('select').forEach((sel) => refreshSelect(sel));
       });
-      document.addEventListener('ee:currency-change', () => {
-        initNavbar();
+      document.addEventListener('ee:currency-change', ({ detail: { currency } }) => {
+        for (const scope of [header, drawer]) {
+          scope.querySelector('[data-currency-trigger] .en').textContent = currency;
+          scope.querySelectorAll('[data-set-cur]').forEach((option) => {
+            option.classList.toggle('active', option.dataset.setCur === currency);
+          });
+        }
       });
     }
 

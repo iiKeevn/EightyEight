@@ -62,13 +62,14 @@
 }
 .ee-sw-menu{
   position:absolute;top:calc(100% + 6px);inset-inline-end:0;min-width:138px;z-index:110;
+  max-height:min(50dvh,320px);overflow-y:auto;overscroll-behavior:contain;
   background:#0b0b0d;border:1px solid rgba(238,188,69,.38);border-radius:var(--radius);
   padding:5px;display:none;flex-direction:column;gap:3px;
   box-shadow:0 18px 42px rgba(0,0,0,.78);
 }
 .ee-sw-wrap.open .ee-sw-menu{display:flex}
 .ee-sw-opt{
-  width:100%;padding:8px 10px;border:0;border-radius:var(--radius-btn);background:transparent;
+  flex-shrink:0;width:100%;padding:8px 10px;border:0;border-radius:var(--radius-btn);background:transparent;
   color:var(--titanium);font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;
   display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:start;
   transition:background .15s ease,color .15s ease;
@@ -81,18 +82,17 @@
 }
 .ee-drawer-switchers .ee-switchers{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ee-drawer-switchers .ee-sw-btn{width:100%;justify-content:center;height:40px}
-.ee-drawer-switchers .ee-sw-menu{inset-inline-start:0;inset-inline-end:0;top:auto;bottom:calc(100% + 6px)}
+.ee-drawer-switchers .ee-sw-wrap{position:static}
+.ee-drawer-switchers .ee-switchers{position:relative}
+.ee-drawer-switchers .ee-sw-menu{inset-inline:0;top:auto;bottom:calc(100% + 6px)}
 
-@media (max-width:1120px){
-  .topbar-actions .ee-switchers{display:none}
-}
-@media (max-width:1060px){
+@media (max-width:1279px){
   .nav-links{display:none}
   .ee-menu-btn{display:inline-flex}
 }
 @media (max-width:520px){
   #topbar.ee-topbar .brand-logo{height:38px}
-  #topbar.ee-topbar .header-cta{padding:8px 14px;font-size:13px}
+  #topbar.ee-topbar .topbar-actions .ee-switchers{display:none}
 }
 .ee-drawer-backdrop{
   position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.72);
@@ -103,6 +103,7 @@
   position:fixed;top:0;bottom:0;inset-inline-start:0;width:min(310px,84vw);z-index:130;
   background:#0b0b0d;border-inline-end:1px solid rgba(238,188,69,.28);
   padding:18px;display:flex;flex-direction:column;gap:18px;
+  overflow-y:auto;overscroll-behavior:contain;
   transform:translateX(105%);transition:transform .28s var(--ease);
 }
 [dir="ltr"] .ee-drawer{transform:translateX(-105%)}
