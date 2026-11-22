@@ -2538,8 +2538,204 @@ a[x-apple-data-detectors] {
 .ee-input.has-ico {
   padding-inline-start: 38px;
 }
+.ee-input-icon-wrap .ee-input {
+  height: 48px;
+}
 @media (max-width: 640px) {
   .booking-details-panel {
     padding: 14px;
   }
+}
+
+/* Luxury International Phone Picker & Custom Select */
+.ee-phone-group {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  height: 48px;
+  border-radius: var(--radius-btn);
+  background: rgba(11, 11, 13, .92);
+  border: 1px solid var(--glass-border);
+  transition: border-color .22s ease, box-shadow .22s ease;
+}
+.ee-phone-group:focus-within {
+  border-color: var(--ice);
+  box-shadow: 0 0 0 3px rgba(238, 188, 69, .14);
+}
+.ee-phone-group .ee-input {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  flex: 1;
+  min-width: 0;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding-block: 0 !important;
+  padding-inline: 12px !important;
+}
+.ee-cc-wrap {
+  position: relative;
+  flex-shrink: 0;
+  border-inline-end: 1px solid rgba(255, 255, 255, .1);
+}
+.ee-cc-btn {
+  height: 100%;
+  min-height: 46px;
+  padding: 0 11px;
+  border: 0;
+  background: rgba(255, 255, 255, .025);
+  color: var(--white);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .2s ease, color .2s ease;
+}
+.ee-cc-btn:hover,
+.ee-cc-wrap.open .ee-cc-btn {
+  background: rgba(238, 188, 69, .1);
+  color: var(--ice);
+}
+.ee-cc-flag {
+  width: 20px;
+  height: 14px;
+  border-radius: 3px;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .16);
+}
+.ee-cc-chev {
+  width: 13px;
+  height: 13px;
+  stroke: var(--ice);
+  fill: none;
+  stroke-width: 2;
+  transition: transform .2s ease;
+}
+.ee-cc-wrap.open .ee-cc-chev {
+  transform: rotate(180deg);
+}
+.ee-cc-menu,
+.ee-cselect-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-start: 0;
+  z-index: 120;
+  background: #0d0d10;
+  border: 1px solid rgba(238, 188, 69, .38);
+  border-radius: var(--radius);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, .82);
+  padding: 8px;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  animation: eeDropIn .2s cubic-bezier(.22, 1, .36, 1);
+}
+.ee-cc-menu {
+  width: min(300px, 84vw);
+}
+.ee-cselect-menu {
+  width: 100%;
+}
+.ee-cc-wrap.open .ee-cc-menu,
+.ee-cselect.open .ee-cselect-menu {
+  display: flex;
+}
+@keyframes eeDropIn {
+  from { opacity: 0; transform: translateY(-6px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.ee-cc-search {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #070708;
+  border: 1px solid var(--glass-border);
+  color: var(--white);
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+.ee-cc-search:focus {
+  border-color: var(--ice);
+}
+.ee-cc-list {
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ee-cc-opt,
+.ee-cselect-opt {
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--titanium);
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: start;
+  transition: background .15s ease, color .15s ease;
+}
+.ee-cc-opt:hover,
+.ee-cselect-opt:hover {
+  background: rgba(255, 255, 255, .06);
+  color: var(--white);
+}
+.ee-cc-opt.active,
+.ee-cselect-opt.active {
+  background: rgba(238, 188, 69, .14);
+  color: var(--ice);
+  font-weight: 800;
+}
+.ee-cc-opt-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ee-cselect {
+  position: relative;
+  width: 100%;
+}
+.ee-cselect-btn {
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 14px;
+  padding-inline-start: 38px;
+  border-radius: var(--radius-btn);
+  background: rgba(11, 11, 13, .92);
+  border: 1px solid var(--glass-border);
+  color: var(--white);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: start;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.ee-cselect.open .ee-cselect-btn,
+.ee-cselect-btn:focus-visible {
+  border-color: var(--ice);
+  box-shadow: 0 0 0 3px rgba(238, 188, 69, .14);
+  outline: none;
 }

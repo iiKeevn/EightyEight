@@ -204,7 +204,7 @@ function verifySameOrigin(req, res, next) {
 }
 
 // Legacy flight guide redirect
-const pageRoutes = ['fleet', 'comfort', 'travel-to-cairo', 'cairo-map', 'advisor', 'booking', 'staff-bookings'];
+const pageRoutes = ['fleet', 'comfort', 'travel-to-cairo', 'cairo-map', 'advisor', 'booking', 'staff-bookings', 'refund-policy'];
 const legacyPages = { '/index.html': '/', '/flights.html': '/travel-to-cairo', '/flights': '/travel-to-cairo', '/login.html': '/login', '/admin.html': '/admin' };
 
 for (const page of pageRoutes) {

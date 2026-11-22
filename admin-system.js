@@ -160,6 +160,20 @@ module.exports = function registerAdminSystem(app, options) {
       value TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS refund_requests (
+      id TEXT PRIMARY KEY,
+      reference_code TEXT NOT NULL UNIQUE,
+      booking_ref TEXT NOT NULL,
+      name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      payment_method TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      refund_arn TEXT DEFAULT '',
+      staff_notes TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   function getBookingDb() {
@@ -786,5 +800,50 @@ module.exports = function registerAdminSystem(app, options) {
     res.setHeader('Cache-Control', 'no-store');
     const logs = adminDb.prepare('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 150').all();
     res.json({ ok: true, logs });
+  });
+
+  // ===== Refund Requests (Public Submit inside /refund-policy + Admin Management) =====
+  const refundLimiter = createRateLimiter(5, 15 * 60 * 1000, 'يرجى الانتظار قبل إرسال طلب استرجاع جديد.');
+
+  app.post('/api/refund-requests', verifySameOrigin, refundLimiter, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const bookingRef = String(req.body?.bookingRef || '').trim().slice(0, 80);
+    const name = String(req.body?.name || '').trim().slice(0, 120);
+    const phone = String(req.body?.phone || '').trim().slice(0, 40);
+    const paymentMethod = String(req.body?.paymentMethod || '').trim().slice(0, 80);
+    const reason = String(req.body?.reason || '').trim().slice(0, 1000);
+    if (!bookingRef || !name || !phone || !paymentMethod || !reason) {
+      return res.status(400).json({ error: 'يرجى تعبئة جميع الحقول المطلوبة.' });
+    }
+    const id = crypto.randomUUID();
+    const referenceCode = `RF-${Date.now().toString().slice(-6)}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const nowIso = new Date().toISOString();
+    adminDb.prepare(`
+      INSERT INTO refund_requests (id, reference_code, booking_ref, name, phone, payment_method, reason, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+    `).run(id, referenceCode, bookingRef, name, phone, paymentMethod, reason, nowIso, nowIso);
+    res.json({ ok: true, id, referenceCode });
+  });
+
+  app.get('/api/admin/refunds', requireAuth, requirePermission('bookings.view'), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const rows = adminDb.prepare('SELECT * FROM refund_requests ORDER BY created_at DESC LIMIT 200').all();
+    res.json({ ok: true, refunds: rows });
+  });
+
+  app.patch('/api/admin/refunds/:id', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const id = String(req.params.id || '').trim();
+    const existing = adminDb.prepare('SELECT * FROM refund_requests WHERE id = ?').get(id);
+    if (!existing) return res.status(404).json({ error: 'طلب الاسترجاع غير موجود.' });
+    const allowed = ['pending', 'approved', 'refunded', 'rejected'];
+    const status = req.body?.status !== undefined ? String(req.body.status) : existing.status;
+    if (!allowed.includes(status)) return res.status(400).json({ error: 'حالة غير صالحة.' });
+    const refundArn = req.body?.refundArn !== undefined ? String(req.body.refundArn).trim().slice(0, 120) : (existing.refund_arn || '');
+    const staffNotes = req.body?.staffNotes !== undefined ? String(req.body.staffNotes).trim().slice(0, 1000) : (existing.staff_notes || '');
+    adminDb.prepare('UPDATE refund_requests SET status = ?, refund_arn = ?, staff_notes = ?, updated_at = ? WHERE id = ?')
+      .run(status, refundArn, staffNotes, new Date().toISOString(), id);
+    logAudit(req, req.adminUser, 'refunds.update', existing.reference_code, `الحالة: ${status}`);
+    res.json({ ok: true });
   });
 };

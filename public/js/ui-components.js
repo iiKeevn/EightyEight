@@ -511,6 +511,8 @@
     drawer?.classList.remove('open');
     if (drawer) drawer.inert = true;
     document.getElementById('eeDrawerBackdrop')?.classList.remove('open');
+    document.documentElement.classList.remove('ee-drawer-open');
+    document.body.classList.remove('ee-drawer-open');
     menu?.setAttribute('aria-expanded', 'false');
   }
 
@@ -640,6 +642,8 @@
       const opening = !drawer.classList.contains('open');
       drawer.classList.toggle('open', opening);
       backdrop.classList.toggle('open', opening);
+      document.documentElement.classList.toggle('ee-drawer-open', opening);
+      document.body.classList.toggle('ee-drawer-open', opening);
       menuBtn.setAttribute('aria-expanded', String(opening));
       drawer.inert = !opening;
       if (opening) closeBtn?.focus();
@@ -1129,12 +1133,222 @@
     toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
   }
 
+  const PHONE_COUNTRIES = [
+    { iso: 'eg', name: 'مصر', en: 'Egypt', code: '+20' },
+    { iso: 'sa', name: 'السعودية', en: 'Saudi Arabia', code: '+966' },
+    { iso: 'ae', name: 'الإمارات', en: 'UAE', code: '+971' },
+    { iso: 'kw', name: 'الكويت', en: 'Kuwait', code: '+965' },
+    { iso: 'qa', name: 'قطر', en: 'Qatar', code: '+974' },
+    { iso: 'bh', name: 'البحرين', en: 'Bahrain', code: '+973' },
+    { iso: 'om', name: 'عُمان', en: 'Oman', code: '+968' },
+    { iso: 'jo', name: 'الأردن', en: 'Jordan', code: '+962' },
+    { iso: 'lb', name: 'لبنان', en: 'Lebanon', code: '+961' },
+    { iso: 'iq', name: 'العراق', en: 'Iraq', code: '+964' },
+    { iso: 'ps', name: 'فلسطين', en: 'Palestine', code: '+970' },
+    { iso: 'sy', name: 'سوريا', en: 'Syria', code: '+963' },
+    { iso: 'ye', name: 'اليمن', en: 'Yemen', code: '+967' },
+    { iso: 'sd', name: 'السودان', en: 'Sudan', code: '+249' },
+    { iso: 'ly', name: 'ليبيا', en: 'Libya', code: '+218' },
+    { iso: 'tn', name: 'تونس', en: 'Tunisia', code: '+216' },
+    { iso: 'dz', name: 'الجزائر', en: 'Algeria', code: '+213' },
+    { iso: 'ma', name: 'المغرب', en: 'Morocco', code: '+212' },
+    { iso: 'gb', name: 'بريطانيا', en: 'UK', code: '+44' },
+    { iso: 'us', name: 'أمريكا / كندا', en: 'USA / Canada', code: '+1' },
+    { iso: 'fr', name: 'فرنسا', en: 'France', code: '+33' },
+    { iso: 'de', name: 'ألمانيا', en: 'Germany', code: '+49' },
+    { iso: 'it', name: 'إيطاليا', en: 'Italy', code: '+39' },
+    { iso: 'es', name: 'إسبانيا', en: 'Spain', code: '+34' },
+    { iso: 'ch', name: 'سويسرا', en: 'Switzerland', code: '+41' },
+    { iso: 'tr', name: 'تركيا', en: 'Turkey', code: '+90' },
+    { iso: 'nl', name: 'هولندا', en: 'Netherlands', code: '+31' },
+    { iso: 'at', name: 'النمسا', en: 'Austria', code: '+43' },
+    { iso: 'be', name: 'بلجيكا', en: 'Belgium', code: '+32' },
+    { iso: 'se', name: 'السويد', en: 'Sweden', code: '+46' },
+    { iso: 'au', name: 'أستراليا', en: 'Australia', code: '+61' },
+    { iso: 'my', name: 'ماليزيا', en: 'Malaysia', code: '+60' },
+    { iso: 'id', name: 'إندونيسيا', en: 'Indonesia', code: '+62' },
+    { iso: 'in', name: 'الهند', en: 'India', code: '+91' },
+    { iso: 'pk', name: 'باكستان', en: 'Pakistan', code: '+92' },
+    { iso: 'cn', name: 'الصين', en: 'China', code: '+86' },
+    { iso: 'jp', name: 'اليابان', en: 'Japan', code: '+81' },
+    { iso: 'kr', name: 'كوريا الجنوبية', en: 'South Korea', code: '+82' }
+  ];
+
+  function getFullPhone(input) {
+    if (!input) return '';
+    const raw = String(input.value || '').trim().replace(/[٠-٩۰-۹]/g, (d) => '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(d) % 10);
+    if (!raw) return '';
+    const compact = raw.replace(/[\s().-]/g, '');
+    if (compact.startsWith('+') || compact.startsWith('00')) {
+      return compact.startsWith('00') ? `+${compact.slice(2)}` : compact;
+    }
+    const dial = input.dataset.dialCode || '+20';
+    const stripped = compact.replace(/^0+/, '');
+    return `${dial}${stripped}`;
+  }
+
+  function initPhonePickers() {
+    document.querySelectorAll('input[data-ee-phone]').forEach((input) => {
+      if (input.dataset.eePhoneReady) return;
+      input.dataset.eePhoneReady = '1';
+      input.dataset.dialCode = input.dataset.dialCode || '+20';
+
+      const oldWrap = input.closest('.ee-input-wrap, .ee-input-icon-wrap');
+      const group = document.createElement('div');
+      group.className = 'ee-phone-group';
+
+      const ccWrap = document.createElement('div');
+      ccWrap.className = 'ee-cc-wrap';
+      ccWrap.innerHTML = `
+        <button type="button" class="ee-cc-btn" aria-haspopup="listbox" aria-expanded="false">
+          <img class="ee-cc-flag" src="https://flagcdn.com/w40/eg.png" alt="EG">
+          <span class="en" dir="ltr">+20</span>
+          <svg class="ee-cc-chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+        <div class="ee-cc-menu" role="listbox">
+          <input type="search" class="ee-cc-search" placeholder="ابحث عن الدولة أو الرمز (+966)...">
+          <div class="ee-cc-list"></div>
+        </div>
+      `;
+
+      const parent = oldWrap || input.parentNode;
+      if (oldWrap) {
+        oldWrap.parentNode.insertBefore(group, oldWrap);
+        group.appendChild(ccWrap);
+        group.appendChild(input);
+        const err = oldWrap.querySelector('.inline-error');
+        if (err) group.after(err);
+        oldWrap.remove();
+      } else {
+        parent.insertBefore(group, input);
+        group.appendChild(ccWrap);
+        group.appendChild(input);
+      }
+
+      const btn = ccWrap.querySelector('.ee-cc-btn');
+      const searchEl = ccWrap.querySelector('.ee-cc-search');
+      const listEl = ccWrap.querySelector('.ee-cc-list');
+
+      function renderList(q = '') {
+        const term = q.trim().toLowerCase();
+        const items = PHONE_COUNTRIES.filter((c) => !term || `${c.name} ${c.en} ${c.code} ${c.iso}`.toLowerCase().includes(term));
+        listEl.innerHTML = items.map((c) => `
+          <button type="button" class="ee-cc-opt ${input.dataset.dialCode === c.code && c.iso === (input.dataset.iso || 'eg') ? 'active' : ''}" data-iso="${c.iso}" data-code="${c.code}">
+            <span class="ee-cc-opt-main">
+              <img class="ee-cc-flag" src="https://flagcdn.com/w40/${c.iso}.png" alt="${c.iso.toUpperCase()}">
+              <span>${c.name}</span>
+            </span>
+            <span class="en" dir="ltr" style="color:var(--ice);font-weight:700;">${c.code}</span>
+          </button>
+        `).join('') || '<div style="padding:10px;font-size:12px;color:var(--titanium-dim);text-align:center;">لا توجد نتائج</div>';
+
+        listEl.querySelectorAll('.ee-cc-opt').forEach((opt) => {
+          opt.addEventListener('click', () => {
+            input.dataset.dialCode = opt.dataset.code;
+            input.dataset.iso = opt.dataset.iso;
+            btn.querySelector('.ee-cc-flag').src = `https://flagcdn.com/w40/${opt.dataset.iso}.png`;
+            btn.querySelector('.ee-cc-flag').alt = opt.dataset.iso.toUpperCase();
+            btn.querySelector('span').textContent = opt.dataset.code;
+            ccWrap.classList.remove('open');
+            btn.setAttribute('aria-expanded', 'false');
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.focus();
+          });
+        });
+      }
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const opening = !ccWrap.classList.contains('open');
+        document.querySelectorAll('.ee-cc-wrap.open, .ee-cselect.open').forEach((w) => w.classList.remove('open'));
+        ccWrap.classList.toggle('open', opening);
+        btn.setAttribute('aria-expanded', String(opening));
+        if (opening) {
+          searchEl.value = '';
+          renderList('');
+          setTimeout(() => searchEl.focus(), 20);
+        }
+      });
+
+      searchEl.addEventListener('click', (e) => e.stopPropagation());
+      searchEl.addEventListener('input', () => renderList(searchEl.value));
+      document.addEventListener('click', (e) => {
+        if (!ccWrap.contains(e.target)) {
+          ccWrap.classList.remove('open');
+          btn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    });
+  }
+
+  function initCustomSelects() {
+    document.querySelectorAll('select[data-ee-select]').forEach((sel) => {
+      if (sel.dataset.eeSelectReady) return;
+      sel.dataset.eeSelectReady = '1';
+      sel.style.display = 'none';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'ee-cselect';
+      const curText = sel.options[sel.selectedIndex]?.textContent || '';
+      wrap.innerHTML = `
+        <button type="button" class="ee-cselect-btn" aria-haspopup="listbox" aria-expanded="false">
+          <span class="ee-cselect-val"></span>
+          <svg class="ee-cc-chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+        <div class="ee-cselect-menu" role="listbox"></div>
+      `;
+      wrap.querySelector('.ee-cselect-val').textContent = curText;
+      sel.parentNode.insertBefore(wrap, sel.nextSibling);
+
+      const btn = wrap.querySelector('.ee-cselect-btn');
+      const valEl = wrap.querySelector('.ee-cselect-val');
+      const menu = wrap.querySelector('.ee-cselect-menu');
+
+      function renderOpts() {
+        menu.innerHTML = '';
+        Array.from(sel.options).forEach((opt) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `ee-cselect-opt ${opt.value === sel.value ? 'active' : ''}`;
+          b.textContent = opt.textContent;
+          b.addEventListener('click', () => {
+            sel.value = opt.value;
+            valEl.textContent = opt.textContent;
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+            wrap.classList.remove('open');
+            btn.setAttribute('aria-expanded', 'false');
+            renderOpts();
+          });
+          menu.appendChild(b);
+        });
+      }
+      renderOpts();
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const opening = !wrap.classList.contains('open');
+        document.querySelectorAll('.ee-cc-wrap.open, .ee-cselect.open').forEach((w) => w.classList.remove('open'));
+        wrap.classList.toggle('open', opening);
+        btn.setAttribute('aria-expanded', String(opening));
+      });
+      document.addEventListener('click', (e) => {
+        if (!wrap.contains(e.target)) {
+          wrap.classList.remove('open');
+          btn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    });
+  }
+
   window.EEUI = {
     enhanceSelect,
     refreshSelect,
     enhanceDateInput,
     initNavbar,
     initAnimations,
+    initPhonePickers,
+    initCustomSelects,
+    getFullPhone,
     formatArabicDate,
     openModal,
     closeModal,
@@ -1158,9 +1372,13 @@
     document.addEventListener('DOMContentLoaded', () => {
       initNavbar();
       initAnimations();
+      initPhonePickers();
+      initCustomSelects();
     });
   } else {
     initNavbar();
     initAnimations();
+    initPhonePickers();
+    initCustomSelects();
   }
 })();

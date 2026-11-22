@@ -760,9 +760,87 @@
     });
   }
 
+  async function renderRefunds() {
+    const data = await api('/api/admin/refunds');
+    const list = data.refunds || [];
+    const canManage = hasPerm('bookings.manage');
+    const LABELS = { pending: 'قيد المراجعة', approved: 'مقبول', refunded: 'تم الاسترجاع', rejected: 'مرفوض' };
+    const CLS = { pending: 'pending', approved: 'contacted', refunded: 'confirmed', rejected: 'cancelled' };
+
+    contentEl.innerHTML = `
+      <div class="adm-panel">
+        <div class="adm-panel-head"><h2>طلبات الاسترجاع (${list.length})</h2></div>
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead><tr><th>المرجع</th><th>رقم الحجز</th><th>العميل</th><th>الجوال</th><th>وسيلة الدفع</th><th>الحالة</th><th>ARN</th><th>إجراءات</th></tr></thead>
+            <tbody>
+              ${list.length ? list.map((r) => `
+                <tr>
+                  <td dir="ltr"><code>${esc(r.reference_code)}</code></td>
+                  <td dir="ltr">${esc(r.booking_ref)}</td>
+                  <td><strong>${esc(r.name)}</strong></td>
+                  <td dir="ltr">${esc(r.phone)}</td>
+                  <td>${esc(r.payment_method)}</td>
+                  <td><span class="badge badge-${esc(CLS[r.status] || 'pending')}">${esc(LABELS[r.status] || r.status)}</span></td>
+                  <td dir="ltr">${esc(r.refund_arn || '—')}</td>
+                  <td><button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-view-rf="${esc(r.id)}">تفاصيل</button></td>
+                </tr>
+              `).join('') : '<tr><td colspan="8" style="color:var(--muted);">لا توجد طلبات استرجاع بعد.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    contentEl.querySelectorAll('[data-view-rf]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const item = list.find((x) => x.id === b.dataset.viewRf);
+        if (!item) return;
+        openModal(`طلب استرجاع: ${item.reference_code}`, `
+          <p style="font-size:13px;color:var(--muted);margin-top:0;">رقم الحجز: <strong>${esc(item.booking_ref)}</strong> | وسيلة الدفع: ${esc(item.payment_method)}</p>
+          <pre style="white-space:pre-wrap;background:#09090b;padding:14px;border-radius:10px;border:1px solid var(--border-soft);font-size:13px;">${esc(item.reason)}</pre>
+          ${canManage ? `
+            <form id="rfEditForm" style="margin-top:14px;">
+              <div class="adm-field">
+                <label>الحالة</label>
+                <select id="rfSt" class="adm-select">
+                  <option value="pending" ${item.status === 'pending' ? 'selected' : ''}>قيد المراجعة</option>
+                  <option value="approved" ${item.status === 'approved' ? 'selected' : ''}>مقبول</option>
+                  <option value="refunded" ${item.status === 'refunded' ? 'selected' : ''}>تم الاسترجاع</option>
+                  <option value="rejected" ${item.status === 'rejected' ? 'selected' : ''}>مرفوض</option>
+                </select>
+              </div>
+              <div class="adm-field"><label>رقم مرجع البنك / ARN</label><input id="rfArn" class="adm-input" dir="ltr" value="${esc(item.refund_arn || '')}" placeholder="ARN / Bank Ref"></div>
+              <div class="adm-field"><label>ملاحظات داخلية</label><textarea id="rfNotes" class="adm-textarea" rows="2">${esc(item.staff_notes || '')}</textarea></div>
+              <button type="submit" class="adm-btn adm-btn-primary" style="width:100%;">حفظ التحديث</button>
+            </form>
+          ` : ''}
+        `);
+        const form = document.getElementById('rfEditForm');
+        if (form) {
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await api(`/api/admin/refunds/${encodeURIComponent(item.id)}`, {
+              method: 'PATCH',
+              body: JSON.stringify({
+                status: document.getElementById('rfSt').value,
+                refundArn: document.getElementById('rfArn').value,
+                staffNotes: document.getElementById('rfNotes').value
+              })
+            });
+            closeModal();
+            showToast('تم تحديث طلب الاسترجاع');
+            renderRefunds();
+          });
+        }
+      });
+    });
+  }
+
   const TAB_HANDLERS = {
     overview: { title: 'نظرة عامة', fn: renderOverview },
     bookings: { title: 'إدارة الحجوزات', fn: renderBookings },
+    refunds: { title: 'طلبات الاسترجاع', fn: renderRefunds },
     fleet: { title: 'إدارة الأسطول', fn: renderFleet },
     locations: { title: 'خريطة القاهرة', fn: renderLocations },
     flights: { title: 'الطيران والكاش', fn: renderFlights },

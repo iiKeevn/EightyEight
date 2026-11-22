@@ -148,10 +148,15 @@
     }
   }
 
+  function readFullPhone() {
+    if (!phoneEl || !phoneEl.value.trim()) return '';
+    return window.EEUI?.getFullPhone ? window.EEUI.getFullPhone(phoneEl) : phoneEl.value.trim();
+  }
+
   let activePackage;
   function buildWhatsAppMessage() {
     const clientName = nameEl?.value.trim() || 'عميل جديد';
-    const clientPhone = phoneEl?.value.trim();
+    const clientPhone = readFullPhone();
     const service = serviceEl?.value || 'تأجير سيارة بالسائق';
     const car = carEl?.value || 'تُحدد لاحقاً';
     const pickup = pickupEl?.value ? fmtDateShort(pickupEl.value) : 'غير محدد';
@@ -379,7 +384,7 @@
   }
 
   function validatePhone() {
-    const raw = (phoneEl?.value || '').trim();
+    const raw = readFullPhone();
     const compact = normalizedPhone(raw);
     const valid = !raw || /^\+?\d{7,15}$/.test(compact);
     phoneEl?.setAttribute('aria-invalid', String(!valid));
@@ -473,7 +478,7 @@
         body: JSON.stringify({
           id: requestId,
           name: nameEl.value.trim(),
-          phone: normalizedPhone(phoneEl.value),
+          phone: normalizedPhone(readFullPhone()),
           details: buildWhatsAppMessage()
         })
       });

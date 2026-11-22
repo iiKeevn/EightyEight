@@ -3,7 +3,7 @@ body{
 }
 .map-workspace{
   flex:1;display:grid;grid-template-columns:390px minmax(0,1fr);
-  padding-top:72px;min-height:100dvh;align-items:start;
+  padding-top:calc(72px + env(safe-area-inset-top));min-height:100dvh;align-items:start;
 }
 @media (max-width:900px){
   .map-workspace{grid-template-columns:minmax(0,1fr);min-height:auto}
@@ -191,16 +191,6 @@ body{
     border:1px solid rgba(238,188,69,.22);
     overflow:hidden;
   }
-  .map-filter-bar{
-    flex-wrap:nowrap;
-    overflow-x:auto;
-    -webkit-overflow-scrolling:touch;
-    scrollbar-width:none;
-    padding:10px 2px;
-    gap:8px;
-  }
-  .map-filter-bar::-webkit-scrollbar{display:none}
-  .map-filter-chip{flex:0 0 auto;white-space:nowrap}
 }
 #cairoMap{width:100%;height:100%;min-width:0;background:#070708}
 .map-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px}
@@ -233,6 +223,29 @@ body{
 }
 .map-filter-chip:hover{border-color:rgba(238,188,69,.5);color:var(--white)}
 .map-filter-chip.active{background:var(--ice);color:#141004;border-color:var(--ice)}
+@media (max-width:900px){
+  .map-filter-bar{
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:none;
+    gap:8px;
+    padding:8px 10px;
+    margin:8px 0;
+    background:rgba(11,11,13,.88);
+    border:1px solid rgba(238,188,69,.18);
+    border-radius:12px;
+  }
+  .map-filter-bar::-webkit-scrollbar{display:none}
+  .map-filter-chip{
+    flex:0 0 auto;
+    white-space:nowrap;
+    padding:7px 13px;
+    border-radius:999px;
+    font-size:12.5px;
+  }
+  #toggleZonesBtn{margin-inline-start:0 !important}
+}
 
 /* Custom Map Markers & Order Badges */
 .ee-pin{

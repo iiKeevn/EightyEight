@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no">
+  <title>سياسة الإلغاء والاسترجاع — EIGHTY EIGHT</title>
+  <meta name="description" content="سياسة الإلغاء والاسترجاع الرسمية لشركة EIGHTY EIGHT لتأجير السيارات الفاخرة بالسائق وخدمة المسار السريع بمطار القاهرة الدولي.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://88eg.xyz/refund-policy">
+  <meta name="theme-color" content="#070708">
+  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <link rel="apple-touch-icon" href="/assets/logo.png">
+  <link href="/assets/fonts.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/sections.css">
+  <link rel="stylesheet" href="/css/interface.css">
+  <style>
+    .rp-wrap{display:grid;gap:22px}
+    .rp-anim{
+      opacity:0;transform:translate3d(0,22px,0);
+      transition:opacity .58s cubic-bezier(.22,1,.36,1),transform .58s cubic-bezier(.22,1,.36,1);
+    }
+    .rp-anim.in{opacity:1;transform:translate3d(0,0,0)}
+    .rp-d1{transition-delay:.06s}
+    .rp-d2{transition-delay:.14s}
+    .rp-d3{transition-delay:.22s}
+    .rp-d4{transition-delay:.12s}
+
+    .rp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+    .rp-card{
+      position:relative;padding:24px;border-radius:var(--radius);
+      background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(11,11,13,.9));
+      border:1px solid var(--glass-border);
+      transition:transform .28s var(--ease),border-color .28s ease,box-shadow .28s ease;
+    }
+    .rp-card:hover{
+      transform:translateY(-4px);
+      border-color:rgba(238,188,69,.42);
+      box-shadow:0 18px 42px rgba(0,0,0,.45),0 0 24px rgba(238,188,69,.08);
+    }
+    .rp-card h2{margin:0 0 14px;font-size:17px;font-weight:800;color:var(--ice);display:flex;align-items:center;gap:8px}
+    .rp-list{margin:0;padding:0;list-style:none;display:grid;gap:10px;font-size:14px;color:var(--titanium);line-height:1.75}
+    .rp-list li{padding-inline-start:14px;border-inline-start:2px solid rgba(238,188,69,.42)}
+    .rp-list strong{color:var(--white)}
+
+    .rp-form-card{
+      position:relative;padding:28px !important;border-radius:var(--radius);
+      background:linear-gradient(180deg,rgba(238,188,69,.065),rgba(11,11,13,.95));
+      border:1px solid rgba(238,188,69,.32);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 20px 48px rgba(0,0,0,.45);
+      transition:border-color .28s ease;
+    }
+    .rp-form-card:focus-within{border-color:rgba(238,188,69,.58)}
+    .rp-form-head{
+      display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+      padding-bottom:14px;margin-bottom:18px;border-bottom:1px solid rgba(238,188,69,.16);
+    }
+    .rp-form-head h2{margin:0;font-size:19px;font-weight:800;color:var(--white)}
+    .rp-sub{margin:4px 0 0;font-size:13.5px;color:var(--titanium-dim)}
+    .rp-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .rp-form-actions{margin-top:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+    .rp-note-pill{
+      display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--titanium-dim);
+      padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.03);border:1px solid var(--glass-border);
+    }
+    .rp-result{
+      margin-top:16px;padding:14px 16px;border-radius:var(--radius-btn);
+      background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.35);
+      color:#d1fae5;font-size:14px;line-height:1.7;display:none;
+    }
+    .rp-result.error{background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.38);color:#fecaca}
+    .rp-result.show{display:block;animation:rpFadeUp .32s ease forwards}
+
+    @media (max-width:640px){
+      .rp-form-grid{grid-template-columns:1fr}
+      .rp-form-card{padding:20px 18px !important}
+    }
+    @media (prefers-reduced-motion:reduce){
+      .rp-anim,.rp-result.show{animation:none;opacity:1;transform:none}
+      .rp-card{transition:none}
+    }
+  </style>
+</head>
+<body>
+  <header id="topbar" class="ee-topbar"></header>
+
+  <main class="subpage-main">
+    <div class="wrap rp-wrap">
+      <div class="page-hero-band ticks rp-anim">
+        <span class="tk" aria-hidden="true"></span>
+        <div class="sec-kicker en" style="margin-bottom:8px;"><span class="no">07</span><i></i>REFUND &amp; CANCELLATION</div>
+        <h1>سياسة الإلغاء والاسترجاع</h1>
+        <p>تلتزم شركة EIGHTY EIGHT بتطبيق سياسة واضحة وعادلة لإلغاء الحجوزات واسترجاع المدفوعات الإلكترونية بما يتوافق مع اللوائح المصرفية المعتمدة.</p>
+      </div>
+
+      <section class="rp-grid" aria-label="تفاصيل سياسة الاسترجاع">
+        <article class="rp-card ticks rp-anim rp-d1">
+          <span class="tk" aria-hidden="true"></span>
+          <h2>
+            <svg class="ico ico-gold" viewBox="0 0 24 24"><path d="M5 13l1.5-4.2A2 2 0 0 1 8.4 7.5h7.2a2 2 0 0 1 1.9 1.3L19 13"></path><path d="M4 13h16a1 1 0 0 1 1 1v3.5a1 1 0 0 1-1 1h-1"></path><circle cx="7.5" cy="16.5" r="1.6"></circle><circle cx="16.5" cy="16.5" r="1.6"></circle></svg>
+            تأجير السيارات الفاخرة بالسائق
+          </h2>
+          <ul class="rp-list">
+            <li><strong>قبل الموعد بـ 48 ساعة فأكثر:</strong> استرجاع كامل بنسبة <strong>100%</strong> من قيمة المبلغ المدفوع.</li>
+            <li><strong>قبل الموعد بـ 24 إلى 48 ساعة:</strong> استرجاع بنسبة <strong>50%</strong> أو إمكانية تعديل الموعد مجاناً لمرة واحدة حسب التوفر.</li>
+            <li><strong>أقل من 24 ساعة أو عدم الحضور (No-Show):</strong> غير قابل للاسترجاع نظراً لتخصيص السيارة والسائق.</li>
+          </ul>
+        </article>
+
+        <article class="rp-card ticks rp-anim rp-d2">
+          <span class="tk" aria-hidden="true"></span>
+          <h2>
+            <svg class="ico ico-gold" viewBox="0 0 24 24"><path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"></path></svg>
+            خدمة المسار السريع (كمفورت المطار)
+          </h2>
+          <ul class="rp-list">
+            <li><strong>قبل موعد الرحلة بـ 24 ساعة فأكثر:</strong> استرجاع كامل بنسبة <strong>100%</strong> من رسوم الخدمة.</li>
+            <li><strong>أقل من 24 ساعة قبل الرحلة:</strong> غير قابل للاسترجاع بعد إصدار التصاريح وتجهيز المندوب.</li>
+            <li><strong>تأشيرة الدخول (الفيزا):</strong> في حال عدم إصدارها تُسترجع كاملة؛ وبعد الإصدار تكون غير قابلة للاسترجاع.</li>
+            <li><strong>تأخير أو تغيير موعد الرحلة:</strong> تعديل مجاني للموعد عند إبلاغنا برقم الرحلة الجديد.</li>
+          </ul>
+        </article>
+
+        <article class="rp-card ticks rp-anim rp-d3">
+          <span class="tk" aria-hidden="true"></span>
+          <h2>
+            <svg class="ico ico-gold" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+            آلية ومدة الاسترجاع البنكية
+          </h2>
+          <ul class="rp-list">
+            <li><strong>وسيلة الاسترجاع:</strong> يُعاد المبلغ حصراً إلى <strong>نفس البطاقة أو الحساب البنكي</strong> المستخدم في الدفع، ولا يُرد نقداً.</li>
+            <li><strong>مدة المعالجة:</strong> تتم مراجعة الطلب وتنفيذ الاسترجاع خلال <strong>3 إلى 5 أيام عمل</strong> من تاريخ الموافقة.</li>
+            <li><strong>وصول المبلغ:</strong> يظهر المبلغ في كشف حساب العميل خلال <strong>7 إلى 14 يوم عمل</strong> وفق سياسة البنك المُصدر للبطاقة.</li>
+            <li><strong>الإلغاء من طرف الشركة:</strong> استرجاع فوري بنسبة <strong>100%</strong> إذا تعذر تنفيذ الخدمة من جانبنا.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="rp-form-card ticks rp-anim rp-d4" id="refundRequestSection">
+        <span class="tk" aria-hidden="true"></span>
+        <div class="rp-form-head">
+          <div>
+            <h2>تقديم طلب استرجاع إلكتروني</h2>
+            <p class="rp-sub">أدخل بيانات الحجز وسيتولى فريق المالية مراجعة الطلب وتنفيذ الاسترجاع عبر نفس وسيلة الدفع.</p>
+          </div>
+          <span class="booking-details-badge">
+            <svg class="ico ico-gold" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+            REFUND PORTAL
+          </span>
+        </div>
+
+        <form id="refundForm" novalidate>
+          <div class="rp-form-grid">
+            <div class="field">
+              <label for="rfBookingRef">رقم الحجز / المرجع</label>
+              <div class="ee-input-icon-wrap">
+                <svg class="ee-field-ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line></svg>
+                <input type="text" id="rfBookingRef" class="ee-input has-ico" maxlength="80" placeholder="مثال: EE-2026-1042" required>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="rfName">الاسم الكامل (مطابق للحجز)</label>
+              <div class="ee-input-icon-wrap">
+                <svg class="ee-field-ico" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                <input type="text" id="rfName" class="ee-input has-ico" maxlength="120" placeholder="اكتب اسمك الكامل" required>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="rfPhone">رقم الجوال / الواتساب</label>
+              <input type="tel" id="rfPhone" data-ee-phone class="ee-input" dir="ltr" placeholder="114 200 9426" required>
+            </div>
+
+            <div class="field">
+              <label for="rfMethod">وسيلة الدفع المستخدمة</label>
+              <div class="ee-input-icon-wrap">
+                <svg class="ee-field-ico" style="z-index:2;" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                <select id="rfMethod" data-ee-select class="ee-input has-ico" required>
+                  <option value="بطاقة بنكية (فيزا / ماستركارد / مدى)">بطاقة بنكية (فيزا / ماستركارد / مدى)</option>
+                  <option value="تحويل بنكي / InstaPay">تحويل بنكي / InstaPay</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="field" style="margin-top:14px;">
+            <label for="rfReason">سبب الإلغاء وتفاصيل الطلب</label>
+            <textarea id="rfReason" class="ee-textarea" rows="3" maxlength="1000" placeholder="اذكر سبب الإلغاء أو تعديل الرحلة وأي ملاحظات..." required></textarea>
+          </div>
+
+          <div class="rp-form-actions">
+            <span class="rp-note-pill">
+              <svg class="ico ico-gold" style="margin:0;width:14px;height:14px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              تتم المراجعة خلال 3–5 أيام عمل
+            </span>
+            <button type="submit" id="rfSubmitBtn" class="btn btn-primary">
+              <span class="dm" aria-hidden="true"></span>إرسال طلب الاسترجاع
+            </button>
+          </div>
+
+          <div id="rfResult" class="rp-result" role="status"></div>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/i18n-currency.js" defer></script>
+  <script src="/js/ui-components.js" defer></script>
+  <script>
+    (function () {
+      const animEls = document.querySelectorAll('.rp-anim');
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((en) => {
+            if (en.isIntersecting) {
+              en.target.classList.add('in');
+              io.unobserve(en.target);
+            }
+          });
+        }, { threshold: 0.08 });
+        animEls.forEach((el) => io.observe(el));
+      } else {
+        animEls.forEach((el) => el.classList.add('in'));
+      }
+
+      const form = document.getElementById('refundForm');
+      const resultEl = document.getElementById('rfResult');
+      const btn = document.getElementById('rfSubmitBtn');
+
+      function showMsg(msg, isError) {
+        resultEl.textContent = msg;
+        resultEl.classList.toggle('error', Boolean(isError));
+        resultEl.classList.add('show');
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        resultEl.classList.remove('show', 'error');
+        const bookingRef = document.getElementById('rfBookingRef').value.trim();
+        const name = document.getElementById('rfName').value.trim();
+        const phoneInput = document.getElementById('rfPhone');
+        const phone = (window.EEUI?.getFullPhone ? window.EEUI.getFullPhone(phoneInput) : phoneInput.value).trim();
+        const paymentMethod = document.getElementById('rfMethod').value;
+        const reason = document.getElementById('rfReason').value.trim();
+
+        if (!bookingRef || !name || !phone || !reason) {
+          showMsg('يرجى تعبئة جميع الحقول المطلوبة لإرسال طلب الاسترجاع.', true);
+          return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = 'جارٍ إرسال الطلب...';
+        try {
+          const res = await fetch('/api/refund-requests', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ bookingRef, name, phone, paymentMethod, reason })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            showMsg(data.error || 'تعذر إرسال طلب الاسترجاع، يرجى المحاولة مرة أخرى.', true);
+            return;
+          }
+          showMsg(`تم استلام طلب الاسترجاع بنجاح. الرقم المرجعي للمتابعة: ${data.referenceCode} — ستتم مراجعته والرد عليك خلال 3 إلى 5 أيام عمل.`, false);
+          form.reset();
+        } catch {
+          showMsg('حدث خطأ في الاتصال بالخادم.', true);
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = '<span class="dm" aria-hidden="true"></span>إرسال طلب الاسترجاع';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
