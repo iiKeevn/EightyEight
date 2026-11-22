@@ -32,9 +32,39 @@ if ('IntersectionObserver' in window) {
   }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
 
   document.querySelectorAll('.reveal').forEach((el, i) => {
-    el.style.transitionDelay = (i % 5) * 80 + 'ms';
+    el.style.transitionDelay = (i % 6) * 60 + 'ms';
     io.observe(el);
   });
+
+  // Hero & Stat Count-Up Animation
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const statEls = document.querySelectorAll('.kpi-val, .hero-stat strong, [data-count]');
+    if (statEls.length) {
+      const statIo = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const el = entry.target;
+          statIo.unobserve(el);
+          const raw = (el.dataset.count || el.textContent || '').trim();
+          const m = raw.match(/^([^0-9]*)(\d+)(.*)$/);
+          if (!m || raw.includes('/')) return;
+          const [, prefix, numStr, suffix] = m;
+          const target = Number(numStr);
+          if (!target || target <= 1) return;
+          const start = performance.now();
+          const dur = 820;
+          const step = (now) => {
+            const p = Math.min(1, (now - start) / dur);
+            const eased = 1 - Math.pow(1 - p, 3);
+            el.textContent = `${prefix}${Math.round(target * eased)}${suffix}`;
+            if (p < 1) requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        });
+      }, { threshold: 0.35 });
+      statEls.forEach((el) => statIo.observe(el));
+    }
+  }
 } else {
   document.querySelectorAll('.reveal').forEach((el) => el.classList.add('visible'));
 }

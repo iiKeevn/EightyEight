@@ -755,13 +755,13 @@
       requestAnimationFrame(tick);
     });
 
-    // Effect #2: Obsidian Curtain Page Transition
+    // Effect #2: Luxury Curtain + 88 Emblem + Gold Sweep
     if (!reduced && !document.getElementById('eePageCurtain')) {
       const curtain = document.createElement('div');
       curtain.id = 'eePageCurtain';
       curtain.className = 'ee-page-curtain';
       curtain.setAttribute('aria-hidden', 'true');
-      curtain.innerHTML = '<span class="ee-curtain-line"></span>';
+      curtain.innerHTML = '<span class="ee-curtain-emblem">88</span><span class="ee-curtain-sweep"></span><span class="ee-curtain-line"></span>';
       document.body.appendChild(curtain);
 
       window.addEventListener('pageshow', () => curtain.classList.remove('closing'));
@@ -780,8 +780,48 @@
         curtain.classList.add('closing');
         setTimeout(() => {
           window.location.href = url.href;
-        }, 175);
+        }, 165);
       });
+    }
+
+    // Top 2px Gold Scroll Progress Bar
+    if (!document.getElementById('eeScrollProgress')) {
+      const bar = document.createElement('div');
+      bar.id = 'eeScrollProgress';
+      bar.className = 'ee-scroll-progress';
+      bar.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(bar);
+      let scrollTicking = false;
+      const syncScrollBar = () => {
+        const doc = document.documentElement;
+        const max = Math.max(1, doc.scrollHeight - window.innerHeight);
+        const pct = Math.min(1, Math.max(0, window.scrollY / max));
+        bar.style.setProperty('--scroll-p', pct.toFixed(4));
+        scrollTicking = false;
+      };
+      syncScrollBar();
+      window.addEventListener('scroll', () => {
+        if (!scrollTicking) {
+          scrollTicking = true;
+          requestAnimationFrame(syncScrollBar);
+        }
+      }, { passive: true });
+    }
+
+    // Comfort VIP Animated Arrival Timeline
+    const perksWrap = document.querySelector('.comfort-perks');
+    if (perksWrap && 'IntersectionObserver' in window) {
+      const perksIo = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            perksWrap.classList.add('is-timeline-active');
+            perksIo.unobserve(perksWrap);
+          }
+        });
+      }, { threshold: 0.25 });
+      perksIo.observe(perksWrap);
+    } else if (perksWrap) {
+      perksWrap.classList.add('is-timeline-active');
     }
 
     // Effect #5: Hero Ambient Light Beams & Parallax
@@ -795,11 +835,23 @@
     }
 
     if (!reduced && finePointer) {
+      // Ambient Gold Showroom Spotlight
+      let spotlight = document.getElementById('eeAmbientSpotlight');
+      if (!spotlight) {
+        spotlight = document.createElement('div');
+        spotlight.id = 'eeAmbientSpotlight';
+        spotlight.className = 'ee-ambient-spotlight';
+        spotlight.setAttribute('aria-hidden', 'true');
+        document.body.prepend(spotlight);
+      }
+
       // Effect #1 (3D Card Tilt & Spotlight) + Effect #3 (Magnetic Buttons) + Effect #5 (Hero Parallax)
       let activeTiltCard = null;
       let activeMagBtn = null;
 
       document.addEventListener('pointermove', (e) => {
+        spotlight.style.setProperty('--spot-x', `${e.clientX}px`);
+        spotlight.style.setProperty('--spot-y', `${e.clientY}px`);
         const card = e.target.closest('.hub-card, .kpi-card, .car-card, .flight-card, .feature, .country-card, .comfort-card, .calc-box');
         if (activeTiltCard && activeTiltCard !== card) {
           activeTiltCard.classList.remove('is-tilting');
@@ -945,6 +997,9 @@
             row.classList.remove('row-updated');
             void row.offsetWidth;
             row.classList.add('row-updated');
+            summaryBox.classList.remove('price-pulsing');
+            void summaryBox.offsetWidth;
+            summaryBox.classList.add('price-pulsing');
           }).observe(valEl, { childList: true, characterData: true, subtree: true });
         });
       }
@@ -1094,8 +1149,10 @@
       toast.setAttribute('aria-live', 'polite');
       document.body.appendChild(toast);
     }
-    toast.innerHTML = `<svg class="ico ico-gold" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg><span></span>`;
+    toast.innerHTML = `<svg class="ico ico-gold" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg><span></span><i class="ee-toast-bar" aria-hidden="true"></i>`;
     toast.querySelector('span').textContent = window.EEI18N?.t(message) || message;
+    toast.classList.remove('show');
+    void toast.offsetWidth;
     toast.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);

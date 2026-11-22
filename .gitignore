@@ -3,3 +3,4 @@ config.json
 booking-requests.sqlite*
 .env
 .env.*
+data/flights-live-cache.json

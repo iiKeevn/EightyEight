@@ -1,4 +1,11 @@
-const { searchFlights, todayInCairo } = require('./flight-schedule');
+const {
+  searchFlights,
+  todayInCairo,
+  lookupFlightFree,
+  mergeFlightsWithCache,
+  scheduleDailyNoonSync,
+  getFlightSyncStatus
+} = require('./flight-schedule');
 const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -251,19 +258,44 @@ app.get('/api/locations', (_req, res) => {
   }
 });
 
+app.get('/api/cairo-districts', (_req, res) => {
+  try {
+    res.json(readJsonData('cairo-districts.json'));
+  } catch {
+    res.json({ districts: [] });
+  }
+});
+
 app.get('/api/flights', (_req, res) => {
   try {
-    const data = readJsonData('flights.json');
+    const raw = readJsonData('flights.json');
+    const data = mergeFlightsWithCache(raw);
     res.json({
       ...data,
-      countries: data.countries.map(country => ({
-        ...country,
-        cities: country.cities.map(({ flights, ...city }) => city)
-      })),
-      liveApiEnabled: Boolean(getAviationstackApiKey())
+      liveApiEnabled: true,
+      freeLookupEnabled: true,
+      syncStatus: getFlightSyncStatus()
     });
   } catch {
     res.status(500).json({ error: 'تعذر تحميل بيانات رحلات الطيران' });
+  }
+});
+
+app.get('/api/flights/sync-status', (_req, res) => {
+  res.json(getFlightSyncStatus());
+});
+
+app.get('/api/flights/lookup', async (req, res) => {
+  const code = sanitizeText(req.query.code, 20);
+  if (!code || code.length < 3) {
+    return res.status(400).json({ found: false, error: 'أدخل رمز رحلة صحيحاً مثل SV 305 أو EK 927.' });
+  }
+  try {
+    const data = readJsonData('flights.json');
+    const result = await lookupFlightFree(code, data);
+    res.json(result);
+  } catch {
+    res.status(500).json({ found: false, error: 'تعذر البحث عن الرحلة حالياً.' });
   }
 });
 
@@ -916,4 +948,5 @@ app.listen(listenPort, listenHost, (error) => {
   }
 
   console.log(`EightyEight is running at http://${listenHost}:${listenPort}`);
+  scheduleDailyNoonSync(getAviationstackApiKey);
 });

@@ -184,6 +184,41 @@
     }
   }
 
+  const CAIRO_MAP_KEYWORDS = [
+    { id: 'cairo-airport-t3', keys: ['مطار القاهرة', 'صالة 3', 'airport', 'terminal 3'] },
+    { id: 'grand-egyptian-museum', keys: ['المتحف الكبير', 'المتحف المصري الكبير', 'gem', 'grand egyptian museum'] },
+    { id: 'giza-pyramids', keys: ['الأهرامات', 'الاهرامات', 'أهرامات الجيزة', 'pyramids', 'giza'] },
+    { id: 'khan-el-khalili', keys: ['خان الخليلي', 'الحسين', 'المعز', 'khan el khalili', 'khan el-khalili'] },
+    { id: 'saladin-citadel', keys: ['القلعة', 'قلعة صلاح الدين', 'citadel'] },
+    { id: 'zamalek', keys: ['الزمالك', 'zamalek'] },
+    { id: 'new-cairo', keys: ['التجمع', 'القاهرة الجديدة', 'new cairo'] },
+    { id: 'cfc-mall', keys: ['كايرو فيستيفال', 'cairo festival'] },
+    { id: 'arkan-plaza', keys: ['أركان', 'الشيخ زايد', 'arkan', 'sheikh zayed'] },
+    { id: 'ahl-misr-walkway', keys: ['ممشى أهل مصر', 'ahl misr'] },
+    { id: 'cairo-tower', keys: ['برج القاهرة', 'cairo tower'] },
+    { id: 'nile-cruise', keys: ['كروز', 'نيلية', 'nile cruise'] },
+    { id: 'maadi', keys: ['المعادي', 'maadi'] },
+    { id: 'baron-palace', keys: ['قصر البارون', 'مصر الجديدة', 'baron palace', 'heliopolis'] },
+    { id: 'al-azhar-park', keys: ['حديقة الأزهر', 'azhar park'] }
+  ];
+
+  function buildCairoMapHref(textBody) {
+    const lower = String(textBody || '').toLowerCase();
+    if (!lower) return null;
+    const matched = [];
+    for (const entry of CAIRO_MAP_KEYWORDS) {
+      if (entry.keys.some((k) => lower.includes(k))) {
+        if (!matched.includes(entry.id)) matched.push(entry.id);
+      }
+    }
+    if (!matched.length) return null;
+    if (matched.length === 1) {
+      const anchor = matched[0] === 'cairo-airport-t3' ? 'zamalek' : 'cairo-airport-t3';
+      matched.unshift(anchor);
+    }
+    return `/cairo-map?stops=${encodeURIComponent(matched.slice(0, 6).join(','))}`;
+  }
+
   function appendMessage(role, htmlBody, cars = [], service = 'car') {
     const { row, content } = messageFrame(role);
     const bubble = document.createElement('div');
@@ -196,6 +231,16 @@
       Array.from(bubble.children).forEach((block, index) => {
         block.style.setProperty('--reply-delay', Math.min(index, 5) * 45 + 'ms');
       });
+    }
+
+    if (role === 'assistant') {
+      const mapHref = buildCairoMapHref(bubble.textContent || '');
+      if (mapHref) {
+        const mapAction = document.createElement('div');
+        mapAction.style.marginTop = '10px';
+        mapAction.innerHTML = `<a href="${escapeHtml(mapHref)}" class="btn-copy" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg><span>${t('اعرض هذا المسار على خريطة القاهرة', 'View this route on Cairo Map', 'Voir cet itinéraire sur la carte')}</span></a>`;
+        content.append(mapAction);
+      }
     }
 
     if (role === 'assistant' && Array.isArray(cars) && cars.length) {

@@ -154,6 +154,7 @@
       // Fleet (fleet.html)
       'أسطولنا الفاخر (18 سيارة) — EIGHTY EIGHT': 'Luxury Fleet (18 Vehicles) — EIGHTY EIGHT',
       'أسطولنا الفاخر في القاهرة — 18 سيارة مختارة بالسائق': 'Our Cairo Luxury Fleet — 18 Chauffeur-Driven Vehicles',
+      'أسطولنا الفاخر في القاهرة': 'Our Cairo Luxury Fleet',
       'فخامة الحضور ودقة المواعيد: اختر الفئة المناسبة لرحلتك، قارن بين المواصفات، وانتقل للحجز الفوري بضغطة واحدة.': 'Presence and punctuality: choose your ideal category, compare specifications, and book in one click.',
       'فلتر الاختيار السريع': 'Quick Selection Filter',
       'تصفية سريعة للسيارة المناسبة': 'Filter Quickly for Your Ideal Car',
@@ -175,6 +176,7 @@
       // Comfort (comfort.html)
       'خدمة كمفورت مطار القاهرة — EIGHTY EIGHT': 'Cairo Airport Comfort Service — EIGHTY EIGHT',
       'خدمة المسار السريع — كمفورت (جميع صالات مطار القاهرة)': 'VIP Fast-Track Service — Comfort (All Cairo Terminals)',
+      'خدمة المسار السريع': 'VIP Fast-Track Service',
       'عبورٌ ملكي بدون طوابير: يستقبلك مندوبنا الخاص بلوحة اسمك عند البوابة ويُنهي إجراءات الفيزا والجوازات خلال دقائق.': 'Zero-queue VIP passage: our representative greets you at the gate with your name board and completes visa & passport clearance in minutes.',
       'خدمة الاستقبال كمفورت': 'Airport Comfort Arrival Meet & Assist',
       'يقوم المندوب باستخراج وتجهيز الفيزا قبل وصولك وينتظرك بلوحة مكتوب عليها اسمك عند الصالة، ومن ثم إنهاء الإجراءات وختم الجواز دون الوقوف بالطابور ويصطحبك حتى باب الخروج.': 'Our representative prepares your visa prior to arrival, meets you inside the terminal with your personal name board, fast-tracks passport control, and escorts you to the exit.',

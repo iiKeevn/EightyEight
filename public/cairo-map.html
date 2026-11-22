@@ -49,16 +49,18 @@
         </div>
       </div>
 
-      <!-- Step 2: Summary & Car -->
+      <!-- Step 2: Summary, Car & Book -->
       <div class="ux-step-card">
-        <div class="ux-step-title"><span>2. ملخص المسار والسيارة</span></div>
+        <div class="ux-step-title"><span>2. الملخص والحجز</span></div>
+
         <div class="route-stats">
-          <div class="stats-pair">
+          <div class="stats-pair stats-four">
             <div class="stat-box"><small>المحطات</small><strong id="routeStopsStat">2</strong></div>
             <div class="stat-box"><small>المسافة</small><strong id="routeDist">— كم</strong></div>
             <div class="stat-box"><small>الوقت</small><strong id="routeTime">— د</strong></div>
+            <div class="stat-box"><small>التقدير</small><strong id="routeCost">—</strong></div>
           </div>
-          <div class="route-note" id="routeNote">اضغط على أي معلم في الخريطة لإضافته لمسارك.</div>
+          <div class="route-legs-legend" id="routeLegsLegend"></div>
         </div>
 
         <div class="field">
@@ -67,11 +69,7 @@
             <option value="">اختر السيارة (اختياري)...</option>
           </select>
         </div>
-      </div>
 
-      <!-- Step 3: Book -->
-      <div class="ux-step-card">
-        <div class="ux-step-title"><span>3. تأكيد وحجز المشوار</span></div>
         <div class="map-actions">
           <button type="button" class="btn btn-primary" id="mapWaBtn" style="width:100%;">
             <span class="dm" aria-hidden="true"></span>احجز هذا المسار عبر واتساب
@@ -79,16 +77,23 @@
           <button type="button" class="btn-copy" id="mapToBookingBtn">
             نقل المسار إلى نموذج الحجز الذكي
           </button>
+          <button type="button" class="btn-copy" id="shareRouteBtn">
+            <svg class="ico ico-gold" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+            مشاركة رابط المسار
+          </button>
         </div>
       </div>
     </aside>
 
     <section class="map-stage" aria-label="خريطة مناطق القاهرة">
       <div class="map-filter-bar" id="mapFilterBar">
-        <button type="button" class="map-filter-chip active" data-type="all">الكل (24)</button>
+        <button type="button" class="map-filter-chip active" data-type="all">الكل (48)</button>
         <button type="button" class="map-filter-chip" data-type="landmark">المعالم السياحية</button>
+        <button type="button" class="map-filter-chip" data-type="mall">مولات وتسوق</button>
+        <button type="button" class="map-filter-chip" data-type="dining">مطاعم ومقاهي</button>
         <button type="button" class="map-filter-chip" data-type="airport">صالات المطار</button>
         <button type="button" class="map-filter-chip" data-type="district">أحياء القاهرة</button>
+        <button type="button" class="map-filter-chip" id="toggleZonesBtn" aria-pressed="false">حدود الأحياء</button>
       </div>
       <div id="cairoMap"></div>
       <div class="map-footer">
@@ -97,6 +102,8 @@
           <div class="legend-item"><span class="legend-dot" style="background:#eebc45;box-shadow:0 0 8px #eebc45;"></span>مقر EIGHTY EIGHT</div>
           <div class="legend-item"><span class="legend-dot" style="background:#38bdf8;box-shadow:0 0 8px #38bdf8;"></span>صالات المطار</div>
           <div class="legend-item"><span class="legend-dot" style="background:#4ade80;box-shadow:0 0 8px #4ade80;"></span>معالم سياحية</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#c084fc;box-shadow:0 0 8px #c084fc;"></span>مولات وتسوق</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#fb7185;box-shadow:0 0 8px #fb7185;"></span>مطاعم ومقاهي</div>
           <div class="legend-item"><span class="legend-dot" style="background:#f8f9fb;"></span>أحياء القاهرة</div>
         </div>
       </div>

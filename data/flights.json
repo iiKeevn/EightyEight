@@ -14,15 +14,25 @@
           "name": "الرياض", "iata": "RUH", "lat": 24.9576, "lng": 46.6988,
           "flights": [
             { "flightCode": "SV 305", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Boeing 777-300ER", "type": "direct", "transitHub": null, "departTime": "09:15 ص", "arriveTime": "11:00 ص", "duration": "2س 45د", "durationMinutes": 165, "terminal": "صالة 2" },
+            { "flightCode": "SV 307", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Airbus A330-300", "type": "direct", "transitHub": null, "departTime": "01:30 م", "arriveTime": "03:15 م", "duration": "2س 45د", "durationMinutes": 165, "terminal": "صالة 2" },
+            { "flightCode": "SV 309", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Boeing 787-9", "type": "direct", "transitHub": null, "departTime": "06:05 م", "arriveTime": "07:50 م", "duration": "2س 45د", "durationMinutes": 165, "terminal": "صالة 2" },
+            { "flightCode": "SV 311", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Airbus A321neo", "type": "direct", "transitHub": null, "departTime": "11:15 م", "arriveTime": "01:00 ص", "duration": "2س 45د", "durationMinutes": 165, "terminal": "صالة 2" },
             { "flightCode": "MS 650", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Airbus A321neo", "type": "direct", "transitHub": null, "departTime": "03:40 م", "arriveTime": "05:25 م", "duration": "2س 45د", "durationMinutes": 165, "terminal": "صالة 3" },
-            { "flightCode": "XY 581", "airline": "طيران ناس", "airlineCode": "XY", "aircraft": "Airbus A320neo", "type": "direct", "transitHub": null, "departTime": "09:20 م", "arriveTime": "11:10 م", "duration": "2س 50د", "durationMinutes": 170, "terminal": "صالة 2" }
+            { "flightCode": "MS 652", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "08:50 ص", "arriveTime": "10:35 ص", "duration": "2س 45د", "durationMinutes": 165, "terminal": "صالة 3" },
+            { "flightCode": "MS 654", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 787-9", "type": "direct", "transitHub": null, "departTime": "10:20 م", "arriveTime": "12:05 ص", "duration": "2س 45د", "durationMinutes": 165, "terminal": "صالة 3" },
+            { "flightCode": "XY 581", "airline": "طيران ناس", "airlineCode": "XY", "aircraft": "Airbus A320neo", "type": "direct", "transitHub": null, "departTime": "09:20 م", "arriveTime": "11:10 م", "duration": "2س 50د", "durationMinutes": 170, "terminal": "صالة 2" },
+            { "flightCode": "XY 583", "airline": "طيران ناس", "airlineCode": "XY", "aircraft": "Airbus A320neo", "type": "direct", "transitHub": null, "departTime": "11:45 ص", "arriveTime": "01:35 م", "duration": "2س 50د", "durationMinutes": 170, "terminal": "صالة 2" }
           ]
         },
         {
           "name": "جدة", "iata": "JED", "lat": 21.6796, "lng": 39.1565,
           "flights": [
             { "flightCode": "SV 301", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Boeing 787-9", "type": "direct", "transitHub": null, "departTime": "10:30 ص", "arriveTime": "11:45 ص", "duration": "2س 15د", "durationMinutes": 135, "terminal": "صالة 2" },
+            { "flightCode": "SV 303", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Boeing 777-300ER", "type": "direct", "transitHub": null, "departTime": "02:15 م", "arriveTime": "03:30 م", "duration": "2س 15د", "durationMinutes": 135, "terminal": "صالة 2" },
+            { "flightCode": "SV 313", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Airbus A330-300", "type": "direct", "transitHub": null, "departTime": "07:00 م", "arriveTime": "08:15 م", "duration": "2س 15د", "durationMinutes": 135, "terminal": "صالة 2" },
+            { "flightCode": "SV 319", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Airbus A321neo", "type": "direct", "transitHub": null, "departTime": "11:30 م", "arriveTime": "12:45 ص", "duration": "2س 15د", "durationMinutes": 135, "terminal": "صالة 2" },
             { "flightCode": "MS 664", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "04:50 م", "arriveTime": "06:05 م", "duration": "2س 15د", "durationMinutes": 135, "terminal": "صالة 3" },
+            { "flightCode": "MS 668", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Airbus A321neo", "type": "direct", "transitHub": null, "departTime": "09:10 ص", "arriveTime": "10:25 ص", "duration": "2س 15د", "durationMinutes": 135, "terminal": "صالة 3" },
             { "flightCode": "F3 312", "airline": "طيران أديل", "airlineCode": "F3", "aircraft": "Airbus A320", "type": "direct", "transitHub": null, "departTime": "10:15 م", "arriveTime": "11:35 م", "duration": "2س 20د", "durationMinutes": 140, "terminal": "صالة 2" }
           ]
         },
@@ -30,13 +40,14 @@
           "name": "الدمام", "iata": "DMM", "lat": 26.4712, "lng": 49.7979,
           "flights": [
             { "flightCode": "MS 684", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "08:00 ص", "arriveTime": "10:05 ص", "duration": "3س 05د", "durationMinutes": 185, "terminal": "صالة 3" },
-            { "flightCode": "SV 315", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Airbus A330", "type": "direct", "transitHub": null, "departTime": "05:30 م", "arriveTime": "07:35 م", "duration": "3س 05د", "durationMinutes": 185, "terminal": "صالة 2" }
+            { "flightCode": "SV 341", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Airbus A330", "type": "direct", "transitHub": null, "departTime": "05:30 م", "arriveTime": "07:35 م", "duration": "3س 05د", "durationMinutes": 185, "terminal": "صالة 2" }
           ]
         },
         {
           "name": "المدينة المنورة", "iata": "MED", "lat": 24.5534, "lng": 39.7051,
           "flights": [
             { "flightCode": "MS 678", "airline": "مصر للطيران", "airlineCode": "MS", "aircraft": "Boeing 737-800", "type": "direct", "transitHub": null, "departTime": "11:20 ص", "arriveTime": "12:20 م", "duration": "2س 00د", "durationMinutes": 120, "terminal": "صالة 3" },
+            { "flightCode": "SV 315", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Boeing 777-300ER", "type": "direct", "transitHub": null, "departTime": "02:10 م", "arriveTime": "03:10 م", "duration": "2س 00د", "durationMinutes": 120, "terminal": "صالة 2" },
             { "flightCode": "SV 321", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Airbus A321", "type": "direct", "transitHub": null, "departTime": "08:40 م", "arriveTime": "09:40 م", "duration": "2س 00د", "durationMinutes": 120, "terminal": "صالة 2" }
           ]
         }

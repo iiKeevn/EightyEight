@@ -182,6 +182,12 @@ body.loaded .hero-actions.cine { animation: none; }
 .fl-main .pnr-status { padding: 0 12px 12px; }
 .fl-main .fl-arc { animation: fl-route-appear .28s ease-out; }
 @keyframes fl-route-appear { from { stroke-opacity: .25; } }
+.leaflet-container {
+  direction: ltr !important;
+}
+[dir="rtl"] :is(.ee-map-tip, .fl-pin, .leaflet-popup-content) {
+  direction: rtl;
+}
 .fl-map-wrap .fl-pin, .fl-map-wrap .ee-map-tip { max-width: clamp(120px,25vw,218px); box-shadow: 0 2px 6px #0009; }
 .fl-map-wrap .fl-pin > span, .fl-map-wrap .ee-map-tip > span { overflow: hidden; text-overflow: ellipsis; }
 .fl-map-wrap .ee-map-tip { display: flex; gap: 6px; align-items: center; }
@@ -346,23 +352,56 @@ body.loaded .hero-actions.cine { animation: none; }
   border-color: var(--ice); color: var(--ice); background: rgba(238,188,69,.08);
 }
 [data-page=advisor] .advisor-input-row {
-  order: initial; gap: 8px; padding: 6px;
-  background: #070708; border: 1px solid rgba(201,207,216,.16);
-  border-radius: var(--radius);
-  transition: border-color .2s ease, box-shadow .2s ease;
+  order: initial; display: flex; align-items: center; gap: 8px; padding: 6px;
+  background: #070708; border: 1px solid rgba(238,188,69,.22);
+  border-radius: 8px;
+  transition: border-color .3s ease, box-shadow .3s ease;
 }
 [data-page=advisor] .advisor-input-row:focus-within {
   border-color: rgba(238,188,69,.72);
   box-shadow: 0 0 0 3px rgba(238,188,69,.10);
 }
-[data-page=advisor] .advisor-input-row textarea { box-shadow: none; border: 0; background: transparent; }
-[data-page=advisor] .advisor-input-row button { border-radius: var(--radius-btn); flex-shrink: 0; }
+[data-page=advisor] .advisor-input-row textarea {
+  box-shadow: none; border: 0; background: transparent;
+  min-height: 44px; padding: 10px 12px; font-size: 14px;
+}
+[data-page=advisor] .advisor-input-row .advisor-send-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  height: 44px; min-height: 44px; padding: 0 20px; border-radius: 6px;
+  font-size: 14.5px; font-weight: 800; letter-spacing: 0;
+  flex-shrink: 0; border: 0;
+  box-shadow: 0 8px 20px rgba(214,154,16,.24);
+  transition: 0.3s cubic-bezier(.16, 1, .3, 1);
+}
+[data-page=advisor] .advisor-input-row .advisor-send-btn svg {
+  transition: transform 0.3s cubic-bezier(.16, 1, .3, 1);
+}
+[data-page=advisor] .advisor-input-row .advisor-send-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px rgba(214,154,16,.38);
+}
+[data-page=advisor] .advisor-input-row .advisor-send-btn:hover svg {
+  transform: translate(-2px, -1px);
+}
+[dir="ltr"] [data-page=advisor] .advisor-input-row .advisor-send-btn:hover svg {
+  transform: translate(2px, -1px);
+}
 .ee-sw-menu { max-height: min(55dvh,340px); overflow: auto; overscroll-behavior: contain; }
 @media (max-width: 640px) {
-  .advisor-chat-card { padding: 14px; }
-  .advisor-avatar { flex-basis: 28px; width: 28px; height: 28px; font-size: 11px; }
+  .advisor-chat-card { padding: 14px; min-height: 480px; }
+  .advisor-avatar { flex-basis: 30px; width: 30px; height: 30px; font-size: 11px; }
+  .advisor-messages { padding: 12px; min-height: 260px; max-height: 54dvh; }
   .advisor-messages .msg-bubble { padding: 10px 13px; font-size: 13.5px; }
-  [data-page=advisor] .advisor-input-row button { padding-inline: 14px !important; }
+  [data-page=advisor] .advisor-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  [data-page=advisor] .advisor-chips .chip-btn { flex: 0 0 auto; white-space: nowrap; }
+  [data-page=advisor] .advisor-input-row { padding: 5px; gap: 6px; }
+  [data-page=advisor] .advisor-input-row textarea { font-size: 13.5px; padding: 9px 10px; }
+  [data-page=advisor] .advisor-input-row .advisor-send-btn { height: 42px; min-height: 42px; padding: 0 14px !important; font-size: 13.5px; }
+  .fl-main .pnr-lookup-box .pnr-grid { grid-template-columns: 1fr; }
+  .fl-main .board-controls { width: 100%; justify-content: flex-start; }
+  .fl-main .board-controls > div { width: 100% !important; }
+  .add-stop-row { grid-template-columns: 1fr !important; }
+  .add-stop-row .car-book-btn { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .msg-row.assistant.new-message .msg-bubble > * { animation: none; }
@@ -916,15 +955,13 @@ body.loaded .hero-actions.cine { animation: none; }
   to { stroke-dashoffset: -36; }
 }
 
-/* 14. Radar Ripple Rings Around Cairo Airport & HQ Pins */
+/* 14. Radar Ripple Rings Around Cairo Airport & HQ Pins (Circular Icons Only) */
 .ee-pin-hq,
-.ee-pin-airport,
-.fl-pin-cai {
+.ee-pin-airport {
   position: relative;
 }
 .ee-pin-hq::after,
-.ee-pin-airport::after,
-.fl-pin-cai::after {
+.ee-pin-airport::after {
   content: "";
   position: absolute;
   inset: -6px;
@@ -1331,13 +1368,697 @@ body.loaded .hero-actions.cine { animation: none; }
   box-shadow: 0 10px 24px rgba(214, 154, 16, .32);
 }
 
+/* 19. Organized Flight Schedule Toolbar, Carrier Groups & Smooth Map Transitions */
+.fl-main .flight-schedule-form {
+  display: grid;
+  grid-template-columns: minmax(190px, 0.95fr) minmax(220px, 1.35fr) auto;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 14px;
+  padding: 14px;
+  border-radius: 8px;
+  background: #070708;
+  border: 1px solid rgba(238, 188, 69, .18);
+}
+.fl-main .flight-schedule-form .field {
+  min-width: 0;
+}
+.fl-main .flight-schedule-form .btn-primary {
+  min-height: 48px;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+@media (max-width: 780px) {
+  .fl-main .flight-schedule-form {
+    grid-template-columns: 1fr;
+  }
+  .fl-main .flight-schedule-form .btn-primary {
+    width: 100%;
+  }
+}
+
+.fl-main .flight-carrier-groups {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 20px;
+}
+.fl-main .flight-carrier-group {
+  padding: 16px;
+  border-radius: 8px;
+  background: rgba(7, 7, 8, .72);
+  border: 1px solid rgba(238, 188, 69, .16);
+  display: grid;
+  gap: 14px;
+}
+.fl-main .fc-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(238, 188, 69, .14);
+}
+.fl-main .fc-group-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fl-main .fc-group-title .airline-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+}
+.fl-main .fc-group-title h3 {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--white);
+  margin: 0;
+}
+.fl-main .fc-group-title small {
+  font-size: 12px;
+  color: var(--titanium-dim);
+}
+.fl-main .fc-group-count {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(238, 188, 69, .12);
+  border: 1px solid rgba(238, 188, 69, .36);
+  color: var(--ice);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.leaflet-zoom-anim .leaflet-zoom-animated {
+  will-change: transform;
+  transition: transform 0.22s cubic-bezier(.16, 1, .3, 1) !important;
+}
+.leaflet-pan-anim .leaflet-tile-container,
+.leaflet-zoom-anim .leaflet-tile-container {
+  will-change: transform;
+}
+.leaflet-fade-anim .leaflet-tile {
+  transition: opacity 0.2s ease !important;
+}
+
+/* Custom Luxury Obsidian & Gold Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(238, 188, 69, .38) #070708;
+}
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #070708;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(238, 188, 69, .34);
+  border-radius: 999px;
+  border: 1px solid rgba(7, 7, 8, .9);
+  transition: background 0.25s ease;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(238, 188, 69, .72);
+}
+
+/* 20. Fleet Toolbar Unified Luxury Alignment (Image 2 Fix) */
+.fleet-toolbar {
+  margin-top: 24px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, transparent, rgba(238, 188, 69, .42), transparent) top center / 60% 1px no-repeat,
+    var(--panel);
+  border: 1px solid rgba(238, 188, 69, .22);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, .48);
+}
+.fleet-toolbar .fleet-top-row {
+  align-items: center;
+  gap: 12px;
+}
+.fleet-toolbar .filter-tabs {
+  align-items: center;
+  gap: 8px;
+}
+.fleet-toolbar .filter-btn {
+  height: 42px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 6px;
+  background: #070708;
+  border: 1px solid rgba(255, 255, 255, .10);
+  transition: 0.3s cubic-bezier(.16, 1, .3, 1);
+}
+.fleet-toolbar .filter-btn.active {
+  background: linear-gradient(135deg, var(--ice-strong), var(--ice));
+  color: #171003;
+  border-color: transparent;
+  box-shadow: 0 6px 18px rgba(214, 154, 16, .28);
+}
+.fleet-toolbar .fleet-tools-right {
+  align-items: center;
+  gap: 10px;
+}
+.fleet-toolbar .fleet-search-box {
+  width: min(270px, 100%);
+}
+.fleet-toolbar .fleet-search-box .ee-input {
+  height: 42px;
+  min-height: 42px;
+  border-radius: 6px;
+  background: #070708;
+  border-color: rgba(255, 255, 255, .12);
+}
+.fleet-toolbar .advisor-toggle {
+  height: 42px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 6px;
+  gap: 7px;
+  white-space: nowrap;
+  transition: 0.3s cubic-bezier(.16, 1, .3, 1);
+}
+.fleet-toolbar .advisor-toggle:hover {
+  transform: translateY(-1px);
+  border-color: rgba(238, 188, 69, .65);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .42), 0 0 14px rgba(238, 188, 69, .14);
+}
+@media (max-width: 640px) {
+  .fleet-toolbar {
+    padding: 12px;
+  }
+  .fleet-toolbar .fleet-tools-right {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .fleet-toolbar .fleet-search-box,
+  .fleet-toolbar .advisor-toggle {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* PNR Lookup Box Padding & Clean Flights Grid (Images 1 & 2 Fix) */
+.fl-main .pnr-lookup-box > .field {
+  padding: 12px 14px 4px;
+}
+.fl-main .pnr-lookup-box > .pnr-status {
+  padding: 6px 14px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+/* Compact Horizontal Rectangle Flight Rows Grouped by Carrier */
+.fl-main .flight-carrier-groups {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 18px;
+}
+.fl-main .fc-carrier-block {
+  display: grid;
+  gap: 8px;
+}
+.fl-main .fc-carrier-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 4px 8px;
+  border-bottom: 1px solid rgba(238, 188, 69, .22);
+}
+.fl-main .fc-carrier-id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fl-main .fc-carrier-id .airline-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  padding: 5px;
+}
+.fl-main .fc-carrier-id strong {
+  font-size: 16px;
+  color: var(--white);
+}
+.fl-main .fc-carrier-term {
+  font-size: 12px;
+  color: var(--titanium-dim);
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid rgba(255, 255, 255, .14);
+}
+.fl-main .fc-carrier-rows {
+  display: grid;
+  gap: 8px;
+}
+.fl-main .flight-card.flight-rect {
+  position: relative;
+  display: grid !important;
+  grid-template-columns: minmax(175px, 0.82fr) minmax(245px, 1.15fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  border-radius: 7px;
+  background: var(--panel);
+  border: 1px solid rgba(238, 188, 69, .20);
+}
+.fl-main .flight-card.flight-rect > .tk {
+  position: absolute !important;
+  inset: 0 !important;
+  pointer-events: none;
+  z-index: 0;
+}
+.fl-main .flight-card.flight-rect:hover,
+.fl-main .flight-card.flight-rect.selected {
+  transform: translateY(-2px);
+  border-color: rgba(238, 188, 69, .62);
+  background: #0e0e11;
+}
+.fl-main .fr-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.fl-main .fr-meta .fc-code {
+  padding: 6px 10px;
+  font-size: 13.5px;
+  min-width: 72px;
+  text-align: center;
+}
+.fl-main .fr-sub {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.fl-main .fr-sub .fc-type {
+  width: fit-content;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+.fl-main .fr-sub .fc-aircraft {
+  font-size: 11.5px;
+  color: var(--titanium-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fl-main .fr-route {
+  display: grid;
+  grid-template-columns: auto minmax(90px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: #070708;
+  border: 1px solid rgba(238, 188, 69, .14);
+}
+.fl-main .fr-time {
+  text-align: center;
+  line-height: 1.25;
+}
+.fl-main .fr-time strong {
+  display: block;
+  font-size: 14px;
+  color: var(--white);
+}
+.fl-main .fr-time small {
+  font-size: 11px;
+  color: var(--ice);
+  font-weight: 700;
+}
+.fl-main .fr-line {
+  text-align: center;
+  display: grid;
+  gap: 2px;
+}
+.fl-main .fr-line span {
+  font-size: 11.5px;
+  color: var(--ice);
+  font-weight: 700;
+  border-bottom: 1px dashed rgba(238, 188, 69, .45);
+  padding-bottom: 2px;
+}
+.fl-main .fr-line small {
+  font-size: 11px;
+  color: var(--titanium-dim);
+}
+.fl-main .fr-line .fr-hub {
+  color: #38bdf8;
+}
+.fl-main .fr-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.fl-main .fr-actions .car-book-btn {
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.fl-main .fr-actions .car-3d-btn,
+.fl-main .fr-actions .car-cmp-btn {
+  min-height: 38px;
+  padding: 0 11px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+@media (max-width: 920px) {
+  .fl-main .flight-card.flight-rect {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 14px;
+  }
+  .fl-main .fr-actions {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+  }
+}
+@media (max-width: 480px) {
+  .fl-main .fr-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fl-main .fr-actions .car-book-btn {
+    grid-column: 1 / -1;
+  }
+}
+
+/* =========================================================
+   EIGHTY EIGHT — LUXURY MOTION, VIEW TRANSITIONS & FX SUITE
+   ========================================================= */
+
+/* View Transitions API (Native-App Crossfade) */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: .26s;
+  animation-timing-function: cubic-bezier(.16, 1, .3, 1);
+}
+
+/* 1. Luxury Curtain + 88 Emblem + Diagonal Gold Sweep (<450ms) */
+.ee-page-curtain {
+  overflow: hidden;
+  animation: eeCurtainReveal .38s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+@keyframes eeCurtainReveal {
+  0% { opacity: 1; transform: translate3d(0, 0, 0); }
+  65% { opacity: .94; transform: translate3d(0, -6%, 0); }
+  100% { opacity: 0; transform: translate3d(0, -100%, 0); }
+}
+.ee-curtain-emblem {
+  position: absolute;
+  font-family: 'Cinzel', 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(44px, 7vw, 68px);
+  font-weight: 700;
+  letter-spacing: .16em;
+  color: var(--ice);
+  text-shadow: 0 0 28px rgba(238, 188, 69, .45);
+  animation: eeEmblemFlash .36s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+@keyframes eeEmblemFlash {
+  0% { opacity: 0; transform: scale(.92); }
+  35% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.06); }
+}
+.ee-curtain-sweep {
+  position: absolute;
+  inset: -40% -20%;
+  background: linear-gradient(115deg, transparent 42%, rgba(238, 188, 69, .24) 50%, transparent 58%);
+  transform: translate3d(-45%, 0, 0);
+  animation: eeCurtainSweep .38s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+@keyframes eeCurtainSweep {
+  0% { transform: translate3d(-45%, 0, 0); }
+  100% { transform: translate3d(55%, 0, 0); }
+}
+
+/* 2. 2px Top Gold Scroll Progress Bar & Blur-to-Sharp Stagger Reveal */
+.ee-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 9999;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(238, 188, 69, .4), var(--ice), #fff1b8);
+  box-shadow: 0 0 10px rgba(238, 188, 69, .65);
+  transform-origin: left center;
+  transform: scaleX(var(--scroll-p, 0));
+  will-change: transform;
+}
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  filter: blur(6px);
+  transition: opacity .52s cubic-bezier(.16, 1, .3, 1), transform .52s cubic-bezier(.16, 1, .3, 1), filter .52s cubic-bezier(.16, 1, .3, 1);
+  will-change: opacity, transform, filter;
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  filter: blur(0);
+}
+
+/* 3. Ambient Gold Spotlight (6% subtle showroom light) */
+.ee-ambient-spotlight {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(620px circle at var(--spot-x, 50vw) var(--spot-y, 35vh), rgba(238, 188, 69, .06), transparent 65%);
+  transition: opacity .35s ease;
+}
+
+/* 4. Hero Gold Underline Sweep & Depth */
+.hero h1,
+.hero .hero-title {
+  position: relative;
+}
+.hero h1::after,
+.hero .hero-title::after {
+  content: "";
+  display: block;
+  width: min(140px, 42%);
+  height: 2px;
+  margin-top: 12px;
+  background: linear-gradient(90deg, var(--ice), rgba(238, 188, 69, .15));
+  transform-origin: right center;
+  animation: eeHeroLine .85s .18s cubic-bezier(.16, 1, .3, 1) both;
+}
+html[dir="ltr"] .hero h1::after,
+html[dir="ltr"] .hero .hero-title::after {
+  transform-origin: left center;
+}
+@keyframes eeHeroLine {
+  0% { transform: scaleX(0); opacity: 0; }
+  100% { transform: scaleX(1); opacity: 1; }
+}
+
+/* 5. Magnetic Border Glow on Cards + Periodic Primary Button Shine */
+.hub-card,
+.kpi-card,
+.car-card,
+.flight-card,
+.feature,
+.country-card,
+.comfort-card,
+.calc-box {
+  position: relative;
+}
+.hub-card::before,
+.kpi-card::before,
+.car-card::before,
+.flight-card::before,
+.feature::before,
+.country-card::before,
+.comfort-card::before,
+.calc-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(240px circle at var(--mx, -200px) var(--my, -200px), rgba(238, 188, 69, .75), transparent 65%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .25s ease;
+}
+.hub-card:hover::before,
+.kpi-card:hover::before,
+.car-card:hover::before,
+.flight-card:hover::before,
+.feature:hover::before,
+.country-card:hover::before,
+.comfort-card:hover::before,
+.calc-box:hover::before {
+  opacity: 1;
+}
+
+.btn-primary::after {
+  animation: eeBtnShine 5.5s 1.4s ease-in-out infinite;
+}
+@keyframes eeBtnShine {
+  0%, 82% { left: -130%; }
+  96%, 100% { left: 145%; }
+}
+
+/* 6. Fleet Showroom Stage (Car Scale + Golden Floor Underglow) */
+.car-card .car-media {
+  position: relative;
+  overflow: hidden;
+}
+.car-card .car-media::after {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 4px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(238, 188, 69, .36), transparent 72%);
+  opacity: 0;
+  transform: scaleX(.75);
+  transition: opacity .35s ease, transform .35s cubic-bezier(.16, 1, .3, 1);
+  pointer-events: none;
+}
+.car-card .car-media img {
+  transition: transform .42s cubic-bezier(.16, 1, .3, 1);
+}
+.car-card:hover .car-media img {
+  transform: scale(1.045) translate3d(0, -2px, 0);
+}
+.car-card:hover .car-media::after {
+  opacity: 1;
+  transform: scaleX(1.05);
+}
+
+/* 7. Comfort VIP Animated Arrival Timeline */
+.comfort-perks {
+  position: relative;
+  padding-inline-start: 16px;
+}
+.comfort-perks::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  inset-inline-start: 4px;
+  width: 2px;
+  background: rgba(238, 188, 69, .16);
+  border-radius: 2px;
+}
+.comfort-perks::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  inset-inline-start: 4px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--ice), rgba(238, 188, 69, .35));
+  border-radius: 2px;
+  transform-origin: top center;
+  transform: scaleY(0);
+  transition: transform .95s cubic-bezier(.16, 1, .3, 1);
+}
+.comfort-perks.is-timeline-active::after {
+  transform: scaleY(1);
+}
+.comfort-perks .comfort-perk {
+  opacity: .55;
+  transform: translate3d(0, 6px, 0);
+  transition: opacity .45s ease, transform .45s cubic-bezier(.16, 1, .3, 1);
+}
+.comfort-perks.is-timeline-active .comfort-perk {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+.comfort-perks.is-timeline-active .comfort-perk:nth-child(2) { transition-delay: .12s; }
+.comfort-perks.is-timeline-active .comfort-perk:nth-child(3) { transition-delay: .24s; }
+.comfort-perks.is-timeline-active .comfort-perk:nth-child(4) { transition-delay: .36s; }
+
+/* 8. Booking Price Pulse & Advisor Reply Stagger */
+.booking-summary.price-pulsing {
+  animation: eePricePulse .75s cubic-bezier(.16, 1, .3, 1);
+}
+@keyframes eePricePulse {
+  0% { box-shadow: 0 0 0 0 rgba(238, 188, 69, .42); border-color: rgba(238, 188, 69, .72); }
+  100% { box-shadow: 0 0 0 14px rgba(238, 188, 69, 0); }
+}
+.advisor-chat-card .msg-bubble > * {
+  animation: eeAdvisorLine .38s var(--reply-delay, 0ms) cubic-bezier(.16, 1, .3, 1) both;
+}
+@keyframes eeAdvisorLine {
+  0% { opacity: 0; transform: translate3d(0, 8px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* 9. Travel Live Arc Plane & Cairo Arrival Pulse */
+.fl-live-plane {
+  pointer-events: none;
+  filter: drop-shadow(0 0 8px rgba(238, 188, 69, .85));
+}
+.fl-pin-cai {
+  animation: eeCaiPulse 2.4s ease-in-out infinite;
+}
+@keyframes eeCaiPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(238, 188, 69, .45); }
+  50% { box-shadow: 0 0 0 8px rgba(238, 188, 69, 0); }
+}
+
+/* 10. Toast Spring Entrance + Gold Countdown Bar */
+.ee-toast {
+  overflow: hidden;
+  transition: opacity .34s cubic-bezier(.22, 1, .36, 1), transform .38s cubic-bezier(.22, 1, .36, 1) !important;
+  transform: translate3d(0, 18px, 0) scale(.96) !important;
+}
+.ee-toast.show {
+  transform: translate3d(0, 0, 0) scale(1) !important;
+}
+.ee-toast-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--ice), #fff0b3);
+  transform-origin: left center;
+  animation: eeToastTimer 3.2s linear forwards;
+}
+@keyframes eeToastTimer {
+  0% { transform: scaleX(1); }
+  100% { transform: scaleX(0); }
+}
+
 /* Reduced Motion Guard */
 @media (prefers-reduced-motion: reduce) {
   .ee-page-curtain,
   .ee-cursor-dot,
   .ee-cursor-ring,
-  .ee-hero-beams {
+  .ee-hero-beams,
+  .ee-ambient-spotlight,
+  .ee-scroll-progress,
+  .fl-live-plane {
     display: none !important;
+  }
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
   }
   .ee-cascade-in,
   .price-rolling,
@@ -1345,9 +2066,15 @@ body.loaded .hero-actions.cine { animation: none; }
   .leaflet-overlay-pane path.ee-route-line,
   .ee-pin-hq::after,
   .ee-pin-airport::after,
+  .fl-pin-cai,
   .fl-pin-cai::after,
   .advisor-typing .advisor-avatar,
   .summary-row.row-updated,
+  .booking-summary.price-pulsing,
+  .advisor-chat-card .msg-bubble > *,
+  .btn-primary::after,
+  .hero h1::after,
+  .hero .hero-title::after,
   .ee-select.open .ee-select-menu,
   .ee-sw-wrap.open .ee-sw-menu,
   .advisor-panel.open {
@@ -1355,3 +2082,12 @@ body.loaded .hero-actions.cine { animation: none; }
   }
 }
 
+/* Remove default browser white focus rectangle on Leaflet polygons, canvas, and markers */
+.leaflet-container:focus,
+.leaflet-container *:focus,
+.leaflet-interactive:focus,
+path.leaflet-interactive:focus,
+.leaflet-container canvas:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
