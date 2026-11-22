@@ -4,6 +4,7 @@
   const addStopSelect = document.getElementById('addStopSelect');
   const addStopBtn = document.getElementById('addStopBtn');
   const optimizeBtn = document.getElementById('optimizeRouteBtn');
+  const smartOrderBtn = document.getElementById('smartOrderBtn');
   const carEl = document.getElementById('mapCarSelect');
   const quickWrap = document.getElementById('quickRoutesWrap');
   const fullDayWrap = document.getElementById('fullDayProgramsWrap');
@@ -777,7 +778,43 @@
       }
       stops = ordered;
       renderAll();
-      window.EEUI?.showToast('تم ترتيب المحطات لأقصر مسار ذكي');
+      window.EEUI?.showToast('تم ترتيب المحطات لأقصر مسافة');
+    });
+  }
+
+  // Smart Cairo Day-Flow Optimizer (Airport -> Morning Landmarks -> Districts -> Malls -> Evening Dining/Nile)
+  if (smartOrderBtn) {
+    const SMART_PRIORITY = { airport: 0, hq: 0, landmark: 1, district: 2, mall: 3, dining: 4 };
+    const EVENING_IDS = new Set(['khan-el-khalili', 'ahl-misr-walkway', 'nile-cruise', 'khufus-pyramids', 'waterway-5a', 'zamalek']);
+    smartOrderBtn.addEventListener('click', () => {
+      if (stops.length < 3) {
+        window.EEUI?.showToast('أضف 3 محطات على الأقل لاستخدام الترتيب الذكي');
+        return;
+      }
+      const getTier = (id) => {
+        if (EVENING_IDS.has(id) && id !== 'zamalek') return 4;
+        const pt = locData.points.find((p) => p.id === id);
+        return SMART_PRIORITY[pt?.type] ?? 2;
+      };
+      const remaining = [...stops];
+      remaining.sort((a, b) => getTier(a) - getTier(b));
+      const ordered = [remaining.shift()];
+      while (remaining.length) {
+        const lastPt = locData.points.find((p) => p.id === ordered[ordered.length - 1]);
+        const minTier = Math.min(...remaining.map(getTier));
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        remaining.forEach((id, idx) => {
+          if (getTier(id) !== minTier) return;
+          const cand = locData.points.find((p) => p.id === id);
+          const d = lastPt && cand ? haversineKm(lastPt.lat, lastPt.lng, cand.lat, cand.lng) : 0;
+          if (d < bestDist) { bestDist = d; bestIdx = idx; }
+        });
+        ordered.push(remaining.splice(bestIdx, 1)[0]);
+      }
+      stops = ordered;
+      renderAll();
+      window.EEUI?.showToast('تم الترتيب الذكي حسب تدفق اليوم (صباح ← تسوق ← مساء)');
     });
   }
 
@@ -829,8 +866,13 @@
         pathEl.style.strokeDasharray = `${len} ${len}`;
         pathEl.style.strokeDashoffset = `${len}`;
         void pathEl.getBoundingClientRect();
-        pathEl.style.transition = `stroke-dashoffset .55s ${idx * 130}ms cubic-bezier(.16, 1, .3, 1)`;
+        pathEl.style.transition = `stroke-dashoffset .52s ${idx * 110}ms cubic-bezier(.16, 1, .3, 1)`;
         pathEl.style.strokeDashoffset = '0';
+        pathEl.addEventListener('transitionend', () => {
+          pathEl.style.transition = '';
+          pathEl.style.strokeDasharray = '';
+          pathEl.style.strokeDashoffset = '';
+        }, { once: true });
       });
     });
   }
@@ -875,11 +917,10 @@
     distEl.textContent = lastDistText;
     updateCostAndTiming();
     if (noteEl) noteEl.textContent = `${t('تقدير تقريبي','Approximate estimate')} · ${pts.map(p => tr(p.name)).join(t(' ← ',' → '))}`;
-    animateLegLines(legLines);
 
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 3200);
+      const timer = setTimeout(() => ctrl.abort(), 2400);
       const coordStr = pts.map((p) => `${p.lng},${p.lat}`).join(';');
       const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&steps=true&geometries=geojson`;
       const res = await fetch(osrmUrl, { signal: ctrl.signal });
@@ -897,7 +938,6 @@
             });
             if (legCoords.length >= 2) legLines[idx].setLatLngs(legCoords);
           });
-          animateLegLines(legLines);
         }
         lastEstKm = Math.max(1, Math.round(route.distance / 1000));
         lastBaseMin = Math.max(10, Math.round(route.duration / 60));
@@ -907,6 +947,9 @@
       }
     } catch (_) {
       // Fallback to colored straight polylines
+    }
+    if (revision === routeRevision) {
+      animateLegLines(legLines);
     }
   }
 

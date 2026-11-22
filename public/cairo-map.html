@@ -43,10 +43,16 @@
       <div class="ux-step-card">
         <div class="ux-step-title">
           <span>1. محطات المسار (<strong id="stopsCount">2</strong>)</span>
-          <button type="button" class="opt-btn" id="optimizeRouteBtn">
-            <svg class="ico ico-gold" style="margin:0;width:14px;height:14px" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-            رتّب الأقصر
-          </button>
+          <div class="opt-btns-group">
+            <button type="button" class="opt-btn" id="smartOrderBtn" title="ترتيب ذكي حسب طبيعة اليوم (صباح/مساء)">
+              <svg class="ico ico-gold" style="margin:0;width:14px;height:14px" viewBox="0 0 24 24"><path d="M12 3l1.9 5.2L19 10l-5.1 1.8L12 17l-1.9-5.2L5 10l5.1-1.8L12 3z"></path></svg>
+              ترتيب ذكي
+            </button>
+            <button type="button" class="opt-btn" id="optimizeRouteBtn" title="ترتيب لأقصر مسافة جغرافية">
+              <svg class="ico ico-gold" style="margin:0;width:14px;height:14px" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"></circle><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"></path><polyline points="13 3 16 5 13 7"></polyline></svg>
+              رتّب الأقصر
+            </button>
+          </div>
         </div>
 
         <div class="stops-list" id="stopsList" tabindex="-1"></div>

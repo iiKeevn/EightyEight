@@ -31,8 +31,9 @@ body{
 .map-sidebar .sub{font-size:13px;color:var(--titanium-dim);margin-top:4px;line-height:1.5}
 
 /* Multi-stop Builder */
+.opt-btns-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
 .opt-btn{
-  padding:6px 12px;border-radius:6px;
+  padding:5px 10px;border-radius:6px;
   background:rgba(238,188,69,.10);border:1px solid rgba(238,188,69,.38);
   color:var(--ice);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;
   display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
@@ -180,7 +181,26 @@ body{
   background:#070708;overflow:hidden;
 }
 @media (max-width:900px){
-  .map-stage{position:relative;top:auto;height:auto;min-height:0;grid-template-rows:auto clamp(250px,56svh,420px) auto;order:1}
+  .map-stage{
+    position:relative;top:auto;height:auto;min-height:0;
+    grid-template-rows:auto clamp(250px,56svh,420px) auto;order:1;
+    padding-inline:12px;
+  }
+  #cairoMap{
+    border-radius:12px;
+    border:1px solid rgba(238,188,69,.22);
+    overflow:hidden;
+  }
+  .map-filter-bar{
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:none;
+    padding:10px 2px;
+    gap:8px;
+  }
+  .map-filter-bar::-webkit-scrollbar{display:none}
+  .map-filter-chip{flex:0 0 auto;white-space:nowrap}
 }
 #cairoMap{width:100%;height:100%;min-width:0;background:#070708}
 .map-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px}

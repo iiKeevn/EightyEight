@@ -498,7 +498,7 @@
   const NAV_ITEMS = [
     { href: '/', label: 'الرئيسية', match: (p) => p === '/' },
     { href: '/fleet', label: 'الأسطول', match: (p) => p.includes('fleet') },
-    { href: '/comfort', label: 'كمفورت المطار', match: (p) => p.includes('comfort') },
+    { href: '/comfort', label: 'المسار السريع', match: (p) => p.includes('comfort') },
     { href: '/travel-to-cairo', label: 'الوصول للقاهرة', match: (p) => p.includes('travel-to-cairo') || p.includes('flights') },
     { href: '/cairo-map', label: 'خريطة القاهرة', match: (p) => p.includes('cairo-map') },
     { href: '/advisor', label: 'المستشار الذكي', match: (p) => p.includes('advisor') }

@@ -4,7 +4,8 @@ const {
   lookupFlightFree,
   mergeFlightsWithCache,
   scheduleDailyNoonSync,
-  getFlightSyncStatus
+  getFlightSyncStatus,
+  clearFlightCache
 } = require('./flight-schedule');
 const express = require('express');
 const fs = require('node:fs');
@@ -86,6 +87,7 @@ app.use((req, res, next) => {
     low.includes('\0') ||
     /(^|\/)\./.test(low) ||
     low === '/app.js' ||
+    low === '/admin-system.js' ||
     low === '/flight-schedule.js' ||
     low === '/booking-requests.js' ||
     low === '/ui-translations.js' ||
@@ -203,7 +205,7 @@ function verifySameOrigin(req, res, next) {
 
 // Legacy flight guide redirect
 const pageRoutes = ['fleet', 'comfort', 'travel-to-cairo', 'cairo-map', 'advisor', 'booking', 'staff-bookings'];
-const legacyPages = { '/index.html': '/', '/flights.html': '/travel-to-cairo', '/flights': '/travel-to-cairo' };
+const legacyPages = { '/index.html': '/', '/flights.html': '/travel-to-cairo', '/flights': '/travel-to-cairo', '/login.html': '/login', '/admin.html': '/admin' };
 
 for (const page of pageRoutes) {
   legacyPages[`/${page}.html`] = `/${page}`;
@@ -300,7 +302,12 @@ app.use(express.static(path.join(__dirname, 'public'), {
 
 function readJsonData(filename) {
   const safeName = path.basename(filename);
-  const filePath = path.join(DATA_DIR, safeName);
+  const storedPath = process.env.EE_BOOKING_DB
+    ? path.join(path.dirname(process.env.EE_BOOKING_DB), 'site-data', safeName)
+    : null;
+  const filePath = storedPath && fs.existsSync(storedPath)
+    ? storedPath
+    : path.join(DATA_DIR, safeName);
   return JSON.parse(fs.readFileSync(filePath, 'utf8'));
 }
 
@@ -328,6 +335,16 @@ function redactSensitiveOutput(reply) {
 
 require('./booking-requests')(app, verifySameOrigin,
   createRateLimiter(8, 60 * 1000, 'يرجى الانتظار قبل إعادة إرسال الطلب.'), startupConfig.bookingStaffToken);
+
+require('./admin-system')(app, {
+  dataDir: DATA_DIR,
+  publicDir: path.join(__dirname, 'public'),
+  verifySameOrigin,
+  createRateLimiter,
+  getClientIp,
+  getFlightSyncStatus,
+  clearFlightCache
+});
 
 require('./ui-translations')(app, getGeminiApiKey, getConfiguredAiModel);
 
@@ -723,7 +740,7 @@ function extractTripContext(history, currentMsg, fleetData, comfortData, currenc
   let tier = null;
   if (/vip|مايباخ|s500|s-class|رنج|g-class|جي كلاس|مرسيدس\s*s|فاخر|فخم|رسمي|كبار الشخصيات/i.test(combined)) tier = 'VIP فاخرة';
   else if (/فان|فيانو|ستاريا|كرنفال|viano|staria|van|عائل|family|famille/i.test(combined) || (passengers && passengers >= 5)) tier = 'فان عائلي VIP';
-  else if (/suv|فورتشنر|لاندكروزر|جيتور|تيجو|دفع رباعي|4x4/i.test(combined)) tier = 'SUV دفع رباعي';
+  else if (/suv|فورشنر|فورتشنر|لاندكروزر|جيتور|تيجو|soueast|دفع رباعي|4x4/i.test(combined)) tier = 'SUV دفع رباعي';
   else if (/اقتصاد|سيدان|إلنترا|النترا|عملي|sedan|berline|economy/i.test(combined)) tier = 'سيدان عملية';
 
   const comfortNeeded = /مطار|كمفورت|استقبال|توديع|فيزا|تأشيرة|جواز|صالة|airport|comfort|meet|fast.?track|visa|aéroport|confort/i.test(combined);

@@ -9,7 +9,8 @@
 /* ===== Unified Topbar Navigation & Drawer ===== */
 #topbar.ee-topbar{
   position:fixed;inset-inline:0;top:0;z-index:60;
-  min-height:72px;padding:12px clamp(16px,4vw,52px);
+  min-height:72px;
+  padding:max(12px,env(safe-area-inset-top)) clamp(16px,4vw,52px) 12px;
   display:flex;align-items:center;justify-content:space-between;gap:14px;
   background:rgba(7,7,8,.78);
   backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
@@ -96,14 +97,15 @@
   #topbar.ee-topbar .topbar-actions .ee-switchers{display:none}
 }
 .ee-drawer-backdrop{
-  position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.72);
+  position:fixed;inset:0;z-index:190;background:rgba(0,0,0,.72);
   backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .22s ease;
 }
 .ee-drawer-backdrop.open{opacity:1;pointer-events:auto}
 .ee-drawer{
-  position:fixed;top:0;bottom:0;inset-inline-start:0;width:min(310px,84vw);z-index:130;
+  position:fixed;top:0;bottom:0;inset-inline-start:0;width:min(310px,84vw);height:100dvh;max-height:100dvh;z-index:200;
   background:#0b0b0d;border-inline-end:1px solid rgba(238,188,69,.28);
-  padding:18px;display:flex;flex-direction:column;gap:18px;
+  padding:max(20px,env(safe-area-inset-top)) 18px max(88px,calc(env(safe-area-inset-bottom) + 56px));
+  display:flex;flex-direction:column;gap:18px;
   overflow-y:auto;overscroll-behavior:contain;
   transform:translateX(105%);transition:transform .28s var(--ease);
 }

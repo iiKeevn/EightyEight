@@ -4,3 +4,6 @@ booking-requests.sqlite*
 .env
 .env.*
 data/flights-live-cache.json
+admin.sqlite*
+.admin-bootstrap
+site-data/

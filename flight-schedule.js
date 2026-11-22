@@ -574,7 +574,14 @@ function getFlightSyncStatus() {
   };
 }
 
+function clearFlightCache() {
+  scheduleCache.clear();
+  dailyCacheMem = null;
+  fs.rmSync(CACHE_FILE, { force: true });
+}
+
 module.exports = {
+  clearFlightCache,
   searchFlights,
   todayInCairo,
   lookupFlightFree,

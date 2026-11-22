@@ -2472,3 +2472,74 @@ picture,
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* Prevent iOS Safari Auto-Linked Blue Phone Numbers */
+.person-num,
+.person-num a,
+.person-num a[href^="tel"],
+.contact-pill span,
+.contact-pill a[href^="tel"],
+a[x-apple-data-detectors] {
+  color: var(--titanium) !important;
+  text-decoration: none !important;
+  -webkit-text-fill-color: var(--titanium) !important;
+}
+
+/* Luxury Booking Details Panel (Passengers, Luggage, Accommodation, Flight Ticket) */
+.booking-details-panel {
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgba(238, 188, 69, .055), rgba(11, 11, 13, .72));
+  border: 1px solid rgba(238, 188, 69, .24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+.booking-details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(238, 188, 69, .14);
+}
+.booking-details-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ice);
+  letter-spacing: .02em;
+}
+.booking-details-badge .ico {
+  margin-inline-end: 0;
+}
+.booking-extra-grid {
+  gap: 14px;
+}
+.ee-input-icon-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.ee-field-ico {
+  position: absolute;
+  inset-inline-start: 13px;
+  width: 16px;
+  height: 16px;
+  stroke: var(--ice);
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  opacity: .85;
+}
+.ee-input.has-ico {
+  padding-inline-start: 38px;
+}
+@media (max-width: 640px) {
+  .booking-details-panel {
+    padding: 14px;
+  }
+}

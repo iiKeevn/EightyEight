@@ -9,6 +9,10 @@
   const phoneEl = document.getElementById('bookPhone');
   const pickupEl = document.getElementById('bookPickup');
   const returnEl = document.getElementById('bookReturn');
+  const paxEl = document.getElementById('bookPassengers');
+  const luggageEl = document.getElementById('bookLuggage');
+  const addressEl = document.getElementById('bookAddress');
+  const flightTicketEl = document.getElementById('bookFlightTicket');
   const notesEl = document.getElementById('bookNotes');
   const copyBtn = document.getElementById('copyBookingBtn');
 
@@ -114,10 +118,33 @@
     if (sumContact && contactEl) {
       const contactLabels = {
         '201142009426': 'م. محمد حسن',
-        '201507731633': 'حجز كمفورت المباشر',
         '201272501246': 'م. مصطفى ربيع'
       };
       sumContact.textContent = tr(contactLabels[contactEl.value] || 'م. محمد حسن');
+    }
+
+    const extrasEl = document.getElementById('summaryTripExtras');
+    if (extrasEl) {
+      extrasEl.innerHTML = '';
+      const pax = paxEl?.value?.trim();
+      const lug = luggageEl?.value?.trim();
+      const addr = addressEl?.value?.trim();
+      const flt = flightTicketEl?.value?.trim();
+      const rows = [];
+      if (pax) rows.push([tr('عدد الأشخاص / الشنط'), `${pax} / ${lug || '0'}`]);
+      if (addr) rows.push([tr('عنوان السكن'), addr]);
+      if (flt) rows.push([tr('تذكرة الطيران'), flt]);
+      rows.forEach(([label, val]) => {
+        const row = document.createElement('div');
+        row.className = 'summary-row';
+        const span = document.createElement('span');
+        span.textContent = label;
+        const strong = document.createElement('strong');
+        strong.textContent = val;
+        row.appendChild(span);
+        row.appendChild(strong);
+        extrasEl.appendChild(row);
+      });
     }
   }
 
@@ -130,6 +157,10 @@
     const pickup = pickupEl?.value ? fmtDateShort(pickupEl.value) : 'غير محدد';
     const ret = returnEl?.value ? fmtDateShort(returnEl.value) : 'غير محدد';
     const days = calcDays();
+    const pax = paxEl?.value?.trim();
+    const lug = luggageEl?.value?.trim();
+    const addr = addressEl?.value?.trim();
+    const flt = flightTicketEl?.value?.trim();
     const notes = notesEl?.value.trim() || 'لا توجد';
 
     const lines = [
@@ -140,6 +171,10 @@
     if (clientPhone) lines.push(`• رقم الجوال: ${clientPhone}`);
     lines.push(`• نوع الخدمة: ${service}`);
     lines.push(`• السيارة المطلوبة: ${car}`);
+    if (pax) lines.push(`• عدد الأشخاص: ${pax}`);
+    if (lug !== undefined && lug !== '') lines.push(`• عدد الشنط: ${lug}`);
+    if (addr) lines.push(`• عنوان موقع السكن: ${addr}`);
+    if (flt) lines.push(`• تذكرة الطيران / الرحلة: ${flt}`);
     if (activeRouteText) lines.push(`• المسار المقترح: ${activeRouteText}`);
     lines.push(`• تاريخ الاستلام / الوصول: ${pickup}`);
     lines.push(`• تاريخ التسليم / المغادرة: ${ret}${days ? ` (${days} يوم)` : ''}`);
@@ -169,7 +204,7 @@
     });
   }
 
-  [nameEl, phoneEl, carEl, pickupEl, returnEl, notesEl].forEach((el) => {
+  [nameEl, phoneEl, carEl, pickupEl, returnEl, paxEl, luggageEl, addressEl, flightTicketEl, notesEl].forEach((el) => {
     if (!el) return;
     el.addEventListener('change', updateSummary);
     el.addEventListener('input', updateSummary);
@@ -293,8 +328,8 @@
       serviceEl.value = mapped;
       setActivePill(servicePills, 'data-service', mapped);
       if ((service === 'reception' || service === 'farewell') && contactEl) {
-        contactEl.value = '201507731633';
-        setActivePill(contactPills, 'data-contact', '201507731633');
+        contactEl.value = '201142009426';
+        setActivePill(contactPills, 'data-contact', '201142009426');
       }
     }
 
