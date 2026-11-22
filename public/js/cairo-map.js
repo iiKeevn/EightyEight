@@ -235,7 +235,7 @@
     scrollWheelZoom: true,
     wheelDebounceTime: 15,
     wheelPxPerZoomLevel: 70,
-    zoomSnap: 0.05,
+    zoomSnap: 0.25,
     zoomDelta: 0.5,
     zoomAnimation: !motionPreference.matches,
     fadeAnimation: !motionPreference.matches,
@@ -864,12 +864,11 @@
     lastBaseMin = Math.max(12, Math.round((lastEstKm / 30) * 60 + pts.length * 4));
     const bounds = L.latLngBounds(pts.map((p) => [p.lat, p.lng]));
     const padding = Math.min(55, Math.round(Math.min(map.getSize().x, map.getSize().y) * 0.12));
+    map.invalidateSize({ pan: false });
     map.fitBounds(bounds, {
       padding: [padding, padding],
-      maxZoom: 16,
-      animate: !motionPreference.matches,
-      duration: 0.75,
-      easeLinearity: 0.2
+      maxZoom: 15,
+      animate: false
     });
 
     lastDistText = `${lastEstKm} ${t('كم','km')}`;

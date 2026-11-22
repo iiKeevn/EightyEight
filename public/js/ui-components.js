@@ -755,33 +755,15 @@
       requestAnimationFrame(tick);
     });
 
-    // Effect #2: Luxury Curtain + 88 Emblem + Gold Sweep
+    // Effect #2: Instant Luxury Curtain with Company Logo (zero navigation blocking)
     if (!reduced && !document.getElementById('eePageCurtain')) {
       const curtain = document.createElement('div');
       curtain.id = 'eePageCurtain';
       curtain.className = 'ee-page-curtain';
       curtain.setAttribute('aria-hidden', 'true');
-      curtain.innerHTML = '<span class="ee-curtain-emblem">88</span><span class="ee-curtain-sweep"></span><span class="ee-curtain-line"></span>';
+      curtain.innerHTML = '<img class="ee-curtain-logo" src="/assets/logo.png" alt="" decoding="sync"><span class="ee-curtain-sweep"></span><span class="ee-curtain-line"></span>';
       document.body.appendChild(curtain);
-
-      window.addEventListener('pageshow', () => curtain.classList.remove('closing'));
-
-      document.addEventListener('click', (e) => {
-        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        const link = e.target.closest('a[href]');
-        if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
-        const rawHref = link.getAttribute('href') || '';
-        if (!rawHref.startsWith('/') || rawHref.startsWith('//')) return;
-        const url = new URL(link.href, window.location.origin);
-        if (url.origin !== window.location.origin) return;
-        if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-
-        e.preventDefault();
-        curtain.classList.add('closing');
-        setTimeout(() => {
-          window.location.href = url.href;
-        }, 165);
-      });
+      curtain.addEventListener('animationend', () => curtain.remove(), { once: true });
     }
 
     // Top 2px Gold Scroll Progress Bar
@@ -845,34 +827,27 @@
         document.body.prepend(spotlight);
       }
 
-      // Effect #1 (3D Card Tilt & Spotlight) + Effect #3 (Magnetic Buttons) + Effect #5 (Hero Parallax)
-      let activeTiltCard = null;
+      // rAF-Throttled Pointer Handler (Spotlight + Card Border Glow + Magnetic Buttons + Hero Parallax)
       let activeMagBtn = null;
+      let pointerRaf = null;
+      let lastPointerEv = null;
 
-      document.addEventListener('pointermove', (e) => {
+      const processPointerFrame = () => {
+        pointerRaf = null;
+        const e = lastPointerEv;
+        if (!e) return;
+
         spotlight.style.setProperty('--spot-x', `${e.clientX}px`);
         spotlight.style.setProperty('--spot-y', `${e.clientY}px`);
-        const card = e.target.closest('.hub-card, .kpi-card, .car-card, .flight-card, .feature, .country-card, .comfort-card, .calc-box');
-        if (activeTiltCard && activeTiltCard !== card) {
-          activeTiltCard.classList.remove('is-tilting');
-          activeTiltCard.style.removeProperty('--rx');
-          activeTiltCard.style.removeProperty('--ry');
-        }
-        activeTiltCard = card;
+
+        const card = e.target?.closest?.('.hub-card, .kpi-card, .car-card, .flight-card, .feature, .country-card, .comfort-card, .calc-box');
         if (card) {
           const rect = card.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const y = e.clientY - rect.top;
-          const nx = (x / Math.max(rect.width, 1)) - 0.5;
-          const ny = (y / Math.max(rect.height, 1)) - 0.5;
-          card.style.setProperty('--mx', `${x}px`);
-          card.style.setProperty('--my', `${y}px`);
-          card.style.setProperty('--rx', `${(-ny * 2.4).toFixed(2)}deg`);
-          card.style.setProperty('--ry', `${(nx * 2.4).toFixed(2)}deg`);
-          card.classList.add('is-tilting');
+          card.style.setProperty('--mx', `${(e.clientX - rect.left).toFixed(0)}px`);
+          card.style.setProperty('--my', `${(e.clientY - rect.top).toFixed(0)}px`);
         }
 
-        const magBtn = e.target.closest('.btn-primary, #topbar.ee-topbar .header-cta');
+        const magBtn = e.target?.closest?.('.btn-primary, #topbar.ee-topbar .header-cta');
         if (activeMagBtn && activeMagBtn !== magBtn) {
           activeMagBtn.style.removeProperty('--mag-x');
           activeMagBtn.style.removeProperty('--mag-y');
@@ -880,21 +855,23 @@
         activeMagBtn = magBtn;
         if (magBtn) {
           const r = magBtn.getBoundingClientRect();
-          const mx = ((e.clientX - (r.left + r.width / 2)) / Math.max(r.width, 1)) * 7;
-          const my = ((e.clientY - (r.top + r.height / 2)) / Math.max(r.height, 1)) * 7;
+          const mx = ((e.clientX - (r.left + r.width / 2)) / Math.max(r.width, 1)) * 5;
+          const my = ((e.clientY - (r.top + r.height / 2)) / Math.max(r.height, 1)) * 5;
           magBtn.style.setProperty('--mag-x', `${mx.toFixed(1)}px`);
           magBtn.style.setProperty('--mag-y', `${my.toFixed(1)}px`);
         }
 
-        if (hero) {
-          const hr = hero.getBoundingClientRect();
-          if (hr.bottom > 0 && hr.top < window.innerHeight) {
-            const hx = ((e.clientX / window.innerWidth) - 0.5) * 16;
-            const hy = ((e.clientY / window.innerHeight) - 0.5) * 12;
-            hero.style.setProperty('--hero-px', `${hx.toFixed(1)}px`);
-            hero.style.setProperty('--hero-py', `${hy.toFixed(1)}px`);
-          }
+        if (hero && window.scrollY < window.innerHeight * 1.1) {
+          const hx = ((e.clientX / window.innerWidth) - 0.5) * 14;
+          const hy = ((e.clientY / window.innerHeight) - 0.5) * 10;
+          hero.style.setProperty('--hero-px', `${hx.toFixed(1)}px`);
+          hero.style.setProperty('--hero-py', `${hy.toFixed(1)}px`);
         }
+      };
+
+      document.addEventListener('pointermove', (e) => {
+        lastPointerEv = e;
+        if (!pointerRaf) pointerRaf = requestAnimationFrame(processPointerFrame);
       }, { passive: true });
 
       // Effect #4: Custom Gold Ring Cursor
@@ -978,15 +955,9 @@
         new MutationObserver(syncThinking).observe(advMsgs, { childList: true });
       }
 
-      // Effect #16: Live VIP Boarding-Pass Ticket Flash & Stamp on Booking Page
+      // Effect #16: Live Summary Row Highlight & Pulse on Booking Page
       const summaryBox = document.querySelector('.booking-summary');
       if (summaryBox) {
-        if (!summaryBox.querySelector('.ee-ticket-stamp')) {
-          const stamp = document.createElement('div');
-          stamp.className = 'ee-ticket-stamp';
-          stamp.innerHTML = `<span class="ee-stamp-dot"></span><span>EIGHTY EIGHT · VIP PASS READY</span>`;
-          summaryBox.appendChild(stamp);
-        }
         const sumIds = ['summaryService', 'summaryCar', 'summaryDates', 'summaryDays', 'summaryRoute', 'summaryContact'];
         sumIds.forEach((id) => {
           const valEl = document.getElementById(id);
@@ -1169,6 +1140,19 @@
     closeModal,
     showToast
   };
+
+  // Media Protection: prevent dragging or right-click saving brand/fleet images (keeps intentional draggable route stops intact)
+  document.addEventListener('dragstart', (e) => {
+    if (e.target?.closest?.('[draggable="true"]')) return;
+    if (e.target?.closest?.('img, picture, svg, .car-media, .hero-media, .airline-logo')) {
+      e.preventDefault();
+    }
+  });
+  document.addEventListener('contextmenu', (e) => {
+    if (e.target?.closest?.('img, picture, .car-media, .hero-media, .airline-logo, .ee-brand-logo')) {
+      e.preventDefault();
+    }
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {

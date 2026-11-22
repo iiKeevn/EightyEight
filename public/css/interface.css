@@ -1464,9 +1464,11 @@ body.loaded .hero-actions.cine { animation: none; }
 }
 
 /* Custom Luxury Obsidian & Gold Scrollbars */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(238, 188, 69, .38) #070708;
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(238, 188, 69, .45) #070708;
+  }
 }
 ::-webkit-scrollbar {
   width: 7px;
@@ -1474,16 +1476,17 @@ body.loaded .hero-actions.cine { animation: none; }
 }
 ::-webkit-scrollbar-track {
   background: #070708;
-  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(238, 188, 69, .34);
+  background: linear-gradient(180deg, rgba(238, 188, 69, .62), rgba(238, 188, 69, .28));
   border-radius: 999px;
-  border: 1px solid rgba(7, 7, 8, .9);
-  transition: background 0.25s ease;
+  border: 1.5px solid #070708;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(238, 188, 69, .72);
+  background: linear-gradient(180deg, #f5c85c, #eebc45);
+}
+::-webkit-scrollbar-corner {
+  background: #070708;
 }
 
 /* 20. Fleet Toolbar Unified Luxury Alignment (Image 2 Fix) */
@@ -1578,11 +1581,11 @@ body.loaded .hero-actions.cine { animation: none; }
 .fl-main .flight-carrier-groups {
   display: grid !important;
   grid-template-columns: 1fr !important;
-  gap: 18px;
+  gap: 14px;
 }
 .fl-main .fc-carrier-block {
   display: grid;
-  gap: 8px;
+  gap: 4px;
 }
 .fl-main .fc-carrier-bar {
   display: flex;
@@ -1613,18 +1616,103 @@ body.loaded .hero-actions.cine { animation: none; }
   padding-inline-start: 6px;
   border-inline-start: 1px solid rgba(255, 255, 255, .14);
 }
+.fl-main .flights-list.flight-carrier-groups {
+  padding: 4px 0 0;
+}
 .fl-main .fc-carrier-rows {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 305px), 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 12px;
+  padding: 4px 6px 2px 2px;
+}
+.fl-main .fc-carrier-rows.is-expanded {
+  max-height: 420px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+}
+.fl-main .fc-carrier-rows.is-expanded::-webkit-scrollbar {
+  width: 6px;
+}
+.fl-main .fc-carrier-rows.is-expanded::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, .03);
+  border-radius: 999px;
+}
+.fl-main .fc-carrier-rows.is-expanded::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(238, 188, 69, .65), rgba(238, 188, 69, .28));
+  border-radius: 999px;
+}
+.fl-main .fc-carrier-rows.is-expanded::-webkit-scrollbar-thumb:hover {
+  background: var(--ice);
+}
+.fl-main .fc-carrier-more-btn {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
+  width: fit-content;
+  min-width: 195px;
+  margin: 4px auto 0;
+  min-height: 34px;
+  padding: 0 18px;
+  border-radius: var(--radius-btn);
+  border: 1px solid rgba(238, 188, 69, .34);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .015));
+  color: var(--ice);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: .01em;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .38);
+  transition: transform .22s cubic-bezier(.16, 1, .3, 1), background-color .22s ease, border-color .22s ease, box-shadow .22s ease;
+}
+.fl-main .fc-carrier-more-btn::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -130%;
+  width: 60%;
+  background: linear-gradient(115deg, transparent 10%, rgba(238, 188, 69, .35) 50%, transparent 90%);
+  transform: skewX(-24deg);
+  pointer-events: none;
+  transition: left .55s cubic-bezier(.16, 1, .3, 1);
+}
+.fl-main .fc-carrier-more-btn:hover::after {
+  left: 145%;
+}
+.fl-main .fc-carrier-more-btn:hover {
+  transform: translateY(-2px);
+  background: rgba(238, 188, 69, .14);
+  border-color: var(--ice);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .5), 0 0 16px rgba(238, 188, 69, .18);
+}
+.fl-main .fc-carrier-more-btn:active {
+  transform: translateY(0) scale(.98);
+}
+.fl-main .fc-carrier-rows.is-expanded .flight-card,
+.fl-main .fc-carrier-block.is-newly-expanded {
+  animation: eeExpandReveal .34s cubic-bezier(.16, 1, .3, 1) both;
+}
+@keyframes eeExpandReveal {
+  0% { opacity: 0; transform: translate3d(0, 12px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 .fl-main .flight-card.flight-rect {
   position: relative;
   display: grid !important;
-  grid-template-columns: minmax(175px, 0.82fr) minmax(245px, 1.15fr) auto;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 18px;
-  border-radius: 7px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 14px 16px;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 10px;
   background: var(--panel);
   border: 1px solid rgba(238, 188, 69, .20);
 }
@@ -1643,18 +1731,20 @@ body.loaded .hero-actions.cine { animation: none; }
 .fl-main .fr-meta {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 10px;
   min-width: 0;
 }
 .fl-main .fr-meta .fc-code {
-  padding: 6px 10px;
+  padding: 5px 10px;
   font-size: 13.5px;
   min-width: 72px;
   text-align: center;
 }
 .fl-main .fr-sub {
-  display: grid;
-  gap: 3px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 .fl-main .fr-sub .fc-type {
@@ -1712,11 +1802,51 @@ body.loaded .hero-actions.cine { animation: none; }
 .fl-main .fr-line .fr-hub {
   color: #38bdf8;
 }
-.fl-main .fr-actions {
+.fl-main .fr-transit-legs {
+  display: grid;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: rgba(56, 189, 248, .05);
+  border: 1px solid rgba(56, 189, 248, .22);
+  font-size: 11.5px;
+}
+.fl-main .fr-leg {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  flex-wrap: nowrap;
+  color: var(--titanium);
+}
+.fl-main .fr-leg strong {
+  color: var(--white);
+  font-family: 'Space Grotesk', sans-serif;
+}
+.fl-main .fr-leg-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(56, 189, 248, .15);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, .35);
+}
+.fl-main .fr-leg-badge.gold {
+  background: rgba(238, 188, 69, .15);
+  color: var(--ice);
+  border-color: rgba(238, 188, 69, .35);
+}
+.fl-main .fr-leg-layover {
+  font-size: 11px;
+  color: #7dd3fc;
+  padding-inline-start: 6px;
+  border-inline-start: 2px solid rgba(56, 189, 248, .35);
+}
+.fl-main .fr-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
 }
 .fl-main .fr-actions .car-book-btn {
   flex: none;
@@ -1740,16 +1870,36 @@ body.loaded .hero-actions.cine { animation: none; }
   }
   .fl-main .fr-actions {
     display: grid;
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: 1fr auto;
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 520px) {
+  .fl-main .flight-card.flight-rect {
+    padding: 12px;
+  }
+  .fl-main .fr-meta {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .fl-main .fr-route {
+    grid-template-columns: auto minmax(56px, 1fr) auto;
+    gap: 8px;
+    padding: 8px 10px;
+  }
   .fl-main .fr-actions {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr auto;
   }
-  .fl-main .fr-actions .car-book-btn {
-    grid-column: 1 / -1;
-  }
+}
+
+/* Advisor Mobile Chip Wrapping Guard */
+.advisor-chips {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.advisor-chips .chip-btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
 }
 
 /* =========================================================
@@ -1776,15 +1926,19 @@ body.loaded .hero-actions.cine { animation: none; }
   65% { opacity: .94; transform: translate3d(0, -6%, 0); }
   100% { opacity: 0; transform: translate3d(0, -100%, 0); }
 }
-.ee-curtain-emblem {
-  position: absolute;
-  font-family: 'Cinzel', 'Cormorant Garamond', Georgia, serif;
-  font-size: clamp(44px, 7vw, 68px);
-  font-weight: 700;
-  letter-spacing: .16em;
-  color: var(--ice);
-  text-shadow: 0 0 28px rgba(238, 188, 69, .45);
-  animation: eeEmblemFlash .36s cubic-bezier(.16, 1, .3, 1) forwards;
+.ee-curtain-logo {
+  position: relative;
+  z-index: 2;
+  width: clamp(82px, 12vw, 118px);
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 0 26px rgba(238, 188, 69, .45));
+  animation: eeEmblemFlash .38s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+.ee-page-curtain.closing .ee-curtain-logo {
+  animation: none;
+  opacity: 1;
+  transform: scale(1);
 }
 @keyframes eeEmblemFlash {
   0% { opacity: 0; transform: scale(.92); }
@@ -1820,15 +1974,12 @@ body.loaded .hero-actions.cine { animation: none; }
 }
 .reveal {
   opacity: 0;
-  transform: translate3d(0, 18px, 0);
-  filter: blur(6px);
-  transition: opacity .52s cubic-bezier(.16, 1, .3, 1), transform .52s cubic-bezier(.16, 1, .3, 1), filter .52s cubic-bezier(.16, 1, .3, 1);
-  will-change: opacity, transform, filter;
+  transform: translate3d(0, 14px, 0);
+  transition: opacity .45s cubic-bezier(.16, 1, .3, 1), transform .45s cubic-bezier(.16, 1, .3, 1);
 }
 .reveal.visible {
   opacity: 1;
   transform: translate3d(0, 0, 0);
-  filter: blur(0);
 }
 
 /* 3. Ambient Gold Spotlight (6% subtle showroom light) */
@@ -1877,14 +2028,14 @@ html[dir="ltr"] .hero .hero-title::after {
 .calc-box {
   position: relative;
 }
-.hub-card::before,
-.kpi-card::before,
-.car-card::before,
-.flight-card::before,
-.feature::before,
-.country-card::before,
-.comfort-card::before,
-.calc-box::before {
+.hub-card:not(.ticks)::before,
+.kpi-card:not(.ticks)::before,
+.car-card:not(.ticks)::before,
+.flight-card:not(.ticks)::before,
+.feature:not(.ticks)::before,
+.country-card:not(.ticks)::before,
+.comfort-card:not(.ticks)::before,
+.calc-box:not(.ticks)::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -1898,23 +2049,61 @@ html[dir="ltr"] .hero .hero-title::after {
   opacity: 0;
   transition: opacity .25s ease;
 }
-.hub-card:hover::before,
-.kpi-card:hover::before,
-.car-card:hover::before,
-.flight-card:hover::before,
-.feature:hover::before,
-.country-card:hover::before,
-.comfort-card:hover::before,
-.calc-box:hover::before {
+.hub-card:not(.ticks):hover::before,
+.kpi-card:not(.ticks):hover::before,
+.car-card:not(.ticks):hover::before,
+.flight-card:not(.ticks):hover::before,
+.feature:not(.ticks):hover::before,
+.country-card:not(.ticks):hover::before,
+.comfort-card:not(.ticks):hover::before,
+.calc-box:not(.ticks):hover::before {
   opacity: 1;
 }
 
-.btn-primary::after {
-  animation: eeBtnShine 5.5s 1.4s ease-in-out infinite;
+/* Offscreen Rendering Optimization (content-visibility) */
+.countries-grid,
+.fleet-grid,
+.faq-list,
+.features-grid {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
 }
-@keyframes eeBtnShine {
-  0%, 82% { left: -130%; }
-  96%, 100% { left: 145%; }
+
+/* Active Nav Sliding Gold Underline */
+#topbar.ee-topbar nav a {
+  position: relative;
+}
+#topbar.ee-topbar nav a::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ice);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform .28s cubic-bezier(.16, 1, .3, 1);
+}
+#topbar.ee-topbar nav a:hover::after,
+#topbar.ee-topbar nav a.active::after,
+#topbar.ee-topbar nav a[aria-current="page"]::after {
+  transform: scaleX(1);
+}
+
+/* Luxury Obsidian-Gold Skeleton Shimmer Cards */
+.ee-skeleton-card {
+  height: 180px;
+  border-radius: var(--radius);
+  border: 1px solid rgba(238, 188, 69, .14);
+  background: linear-gradient(110deg, #0d0e11 25%, #17181c 45%, #0d0e11 65%);
+  background-size: 220% 100%;
+  animation: eeSkeletonShimmer 1.35s ease-in-out infinite;
+}
+@keyframes eeSkeletonShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
 }
 
 /* 6. Fleet Showroom Stage (Car Scale + Golden Floor Underglow) */
@@ -2090,4 +2279,196 @@ path.leaflet-interactive:focus,
 .leaflet-container canvas:focus {
   outline: none !important;
   box-shadow: none !important;
+}
+
+/* Luxury Smart Arrival Advice Card & Search Submit Polish */
+.fl-main .smart-advice-card {
+  padding: 20px 22px;
+  border-radius: var(--radius);
+  background:
+    linear-gradient(90deg, transparent, rgba(238, 188, 69, .45), transparent) top center / 60% 1px no-repeat,
+    linear-gradient(165deg, rgba(20, 21, 25, .96), rgba(10, 11, 14, .98));
+  border: 1px solid rgba(238, 188, 69, .24);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, .55);
+}
+.advice-carriers-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.advice-carriers-label {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--titanium-dim);
+  margin-bottom: 2px;
+}
+.advice-carrier-chip[hidden] {
+  display: none !important;
+}
+.advice-carrier-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 5px 12px 5px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid rgba(238, 188, 69, .2);
+  color: var(--white);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color .2s ease, background-color .2s ease, transform .2s ease;
+}
+.advice-carrier-chip:hover {
+  border-color: rgba(238, 188, 69, .55);
+  background: rgba(238, 188, 69, .07);
+  transform: translateY(-1px);
+}
+.advice-carrier-chip.active {
+  border-color: var(--ice);
+  background: rgba(238, 188, 69, .14);
+  color: var(--ice);
+}
+.advice-carrier-chip .airline-logo {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  background: transparent;
+  border: none;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.advice-carrier-chip .airline-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+  filter: brightness(1.18) contrast(1.05);
+}
+.advice-carrier-chip .airline-logo.airline-logo--glow img {
+  filter: brightness(1.4) drop-shadow(0 0 5px rgba(255, 255, 255, .42));
+}
+.fl-main .advice-pill {
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color .2s ease, border-color .2s ease, transform .2s ease;
+}
+.fl-main .advice-pill.active {
+  background: rgba(238, 188, 69, .18);
+  border-color: var(--ice);
+  color: var(--ice);
+}
+.fl-main .advice-pill.sky.active {
+  background: rgba(56, 189, 248, .18);
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+.fl-main .advice-ai-link {
+  text-decoration: none;
+  background: rgba(255, 255, 255, .04);
+  color: var(--titanium);
+  border-color: rgba(255, 255, 255, .16);
+}
+.fl-main .advice-ai-link:hover {
+  border-color: rgba(238, 188, 69, .5);
+  color: var(--ice);
+}
+.fl-main .smart-route-opt {
+  padding: 14px 16px;
+  border-radius: var(--radius-btn);
+  background: rgba(255, 255, 255, .025);
+  border: 1px solid rgba(255, 255, 255, .09);
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.fl-main .smart-route-opt:hover {
+  border-color: rgba(238, 188, 69, .45);
+  background: rgba(238, 188, 69, .05);
+}
+.fl-main .smart-route-opt .sr-badge {
+  width: fit-content;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.fl-main .smart-route-opt .sr-badge.gold {
+  background: rgba(238, 188, 69, .14);
+  color: var(--ice);
+  border: 1px solid rgba(238, 188, 69, .35);
+}
+.fl-main .smart-route-opt .sr-badge.sky {
+  background: rgba(56, 189, 248, .12);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, .32);
+}
+.fl-main .smart-route-opt .sr-badge.dim {
+  background: rgba(255, 255, 255, .06);
+  color: var(--titanium);
+  border: 1px solid rgba(255, 255, 255, .14);
+}
+.fl-main .advice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+#flightScheduleSubmit {
+  min-height: 46px;
+  height: 46px;
+  padding: 0 22px;
+  align-self: end;
+  border-radius: var(--radius-btn);
+  background: linear-gradient(135deg, rgba(238, 188, 69, .18), rgba(238, 188, 69, .08));
+  border: 1px solid rgba(238, 188, 69, .55);
+  color: var(--ice);
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+}
+#flightScheduleSubmit:hover {
+  background: linear-gradient(135deg, var(--ice), #d49f28);
+  color: #0b0b0d;
+  border-color: var(--ice);
+}
+
+/* Custom Gold Search Clear (X) Button replacing Chrome default blue X */
+input[type="search"]::-webkit-search-decoration {
+  display: none;
+}
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23eebc45' stroke-width='2.2' stroke-linecap='round'%3E%3Cline x1='18' y1='6' x2='6' y2='18'/%3E%3Cline x1='6' y1='6' x2='18' y2='18'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+  opacity: .78;
+  transition: opacity .2s ease, transform .2s ease;
+}
+input[type="search"]::-webkit-search-cancel-button:hover {
+  opacity: 1;
+  transform: scale(1.12);
+}
+
+/* Media & Brand Asset Protection (Prevent Image Drag & Long-Press Save) */
+img,
+picture,
+.car-media,
+.hero-media,
+.airline-logo,
+.ee-brand-logo {
+  -webkit-user-drag: none;
+  user-drag: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }

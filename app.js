@@ -9,6 +9,7 @@ const {
 const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const { isIP } = require('node:net');
 const configPath = path.join(__dirname, 'config.json');
 let startupConfig = { host: '127.0.0.1', port: 3000 };
@@ -34,6 +35,7 @@ const getGeminiApiKey = () => {
   return String(cfg.geminiApiKey || cfg.advisorApiKey || '').trim();
 };
 const getAviationstackApiKey = () => String(readServerConfig().aviationstackApiKey || '').trim();
+const getRapidApiKey = () => String(readServerConfig().rapidApiKey || '').trim();
 const getConfiguredAiModel = () => String(readServerConfig().aiModel || '').trim();
 
 const app = express();
@@ -57,7 +59,7 @@ app.use((_req, res, next) => {
       "script-src 'self' 'unsafe-inline' https://unpkg.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com",
       "font-src 'self' https://fonts.gstatic.com data:",
-      "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://flagcdn.com",
+      "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://flagcdn.com https://pics.avs.io https://images.kiwi.com",
       "connect-src 'self' https://router.project-osrm.org https://api.ipify.org https://open.er-api.com",
       "frame-ancestors 'none'",
       "object-src 'none'",
@@ -68,7 +70,7 @@ app.use((_req, res, next) => {
   next();
 });
 
-// 2. Block Dotfiles, Traversal & Internal Server Files
+// 2. Block Dotfiles, Traversal, Internal Server Files & Sensitive Extensions
 app.use((req, res, next) => {
   let decodedPath = '';
   try {
@@ -77,17 +79,43 @@ app.use((req, res, next) => {
     return res.status(400).json({ error: 'مسار غير صالح' });
   }
   const low = decodedPath.toLowerCase();
-  if (
+  const isApi = low.startsWith('/api/');
+  const blockedFile =
     low.includes('..') ||
+    low.includes('\\') ||
+    low.includes('\0') ||
     /(^|\/)\./.test(low) ||
     low === '/app.js' ||
+    low === '/flight-schedule.js' ||
+    low === '/booking-requests.js' ||
+    low === '/ui-translations.js' ||
     low === '/package.json' ||
     low === '/package-lock.json' ||
     low === '/config.json' ||
     low === '/config.example.json' ||
-    low.startsWith('/data/')
-  ) {
+    low === '/data' ||
+    low.startsWith('/data/') ||
+    low.startsWith('/node_modules/') ||
+    (!isApi && /\.(env|db|sqlite|sqlite3|log|bak|sql|map|pem|key|ini|json)$/i.test(low));
+
+  if (blockedFile) {
     return res.status(404).json({ error: 'غير موجود' });
+  }
+
+  // Hotlink protection for /assets/ media
+  if (low.startsWith('/assets/')) {
+    const ref = String(req.headers.referer || '').trim();
+    const hostHdr = String(req.headers.host || '').toLowerCase().replace(/^127\.0\.0\.1(?=:|$)/, 'localhost');
+    if (ref && hostHdr) {
+      try {
+        const refHost = new URL(ref).host.toLowerCase().replace(/^127\.0\.0\.1(?=:|$)/, 'localhost');
+        if (refHost !== hostHdr) {
+          return res.status(403).end();
+        }
+      } catch {
+        return res.status(403).end();
+      }
+    }
   }
   next();
 });
@@ -195,8 +223,48 @@ for (const [legacy, destination] of Object.entries(legacyPages)) {
   app.get(legacy, (req, res) => redirectPage(req, res, destination));
 }
 
+// Built-in Gzip/Brotli Compression for text/json/js/css/svg/html responses (>1KB)
+app.use((req, res, next) => {
+  const acceptEnc = String(req.headers['accept-encoding'] || '');
+  const useBr = acceptEnc.includes('br');
+  const useGzip = !useBr && acceptEnc.includes('gzip');
+  if (!useBr && !useGzip) return next();
+
+  const origSend = res.send.bind(res);
+  res.send = (body) => {
+    if (res.headersSent || res.getHeader('Content-Encoding')) return origSend(body);
+    const ctype = String(res.getHeader('Content-Type') || '');
+    const compressible = !ctype || /text\/|json|javascript|svg|xml/i.test(ctype);
+    if (!compressible || body == null) return origSend(body);
+    const buf = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
+    if (buf.length < 1024) return origSend(body);
+    try {
+      const compressed = useBr
+        ? zlib.brotliCompressSync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } })
+        : zlib.gzipSync(buf, { level: 4 });
+      res.setHeader('Content-Encoding', useBr ? 'br' : 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', compressed.length);
+      return origSend(compressed);
+    } catch {
+      return origSend(body);
+    }
+  };
+  next();
+});
+
 app.use('/api', apiLimiter);
-app.use(express.static(path.join(__dirname, 'public'), { dotfiles: 'deny' }));
+app.use(express.static(path.join(__dirname, 'public'), {
+  dotfiles: 'deny',
+  etag: true,
+  setHeaders(res, filePath) {
+    if (/[\\/](assets)[\\/]/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+    } else if (/\.(css|js)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=600, must-revalidate');
+    }
+  }
+}));
 
 function readJsonData(filename) {
   const safeName = path.basename(filename);
@@ -221,6 +289,7 @@ function redactSensitiveOutput(reply) {
   return String(reply || '')
     .replace(/AIza[0-9A-Za-z_-]{20,}/g, '[محجوب]')
     .replace(/sk-[0-9A-Za-z_-]{16,}/g, '[محجوب]')
+    .replace(/[0-9a-f]{10}msh[0-9A-Za-z_-]{20,}/gi, '[محجوب]')
     .replace(/\bgemini(?:\s*[-.\w]*(?:flash|pro|api|lite|latest))*\b/gi, 'مستشار EIGHTY EIGHT')
     .replace(/google\s+generative\s+ai/gi, 'EIGHTY EIGHT');
 }
@@ -232,6 +301,145 @@ require('./ui-translations')(app, getGeminiApiKey, getConfiguredAiModel);
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'EIGHTY EIGHT' });
+});
+
+const airlineLogoCache = new Map();
+
+app.get('/api/airline-logo/:code', async (req, res) => {
+  const code = String(req.params.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+  const srcOverride = String(req.query.src || '').toLowerCase().trim();
+  if (!code) return res.status(400).end();
+
+  const cacheKey = `${srcOverride || 'auto'}:${code}`;
+  const cached = airlineLogoCache.get(cacheKey);
+  if (cached) {
+    res.setHeader('Content-Type', cached.ctype);
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    return res.send(cached.buf);
+  }
+
+  if (!srcOverride) {
+    const assetsDir = path.join(__dirname, 'public', 'assets', 'airlines');
+    for (const ext of ['svg', 'png']) {
+      const localFile = path.join(assetsDir, `${code}.${ext}`);
+      if (fs.existsSync(localFile)) {
+        res.setHeader('Cache-Control', 'public, max-age=604800');
+        return res.sendFile(localFile);
+      }
+    }
+  }
+
+  const AIRLINE_DOMAINS = {
+    RX: 'riyadhair.com',
+    SM: 'aircairo.com',
+    NP: 'nileair.com',
+    NE: 'flynesma.com',
+    E5: 'airarabia.com',
+    G9: 'airarabia.com',
+    '3L': 'airarabia.com',
+    SV: 'saudia.com',
+    XY: 'flynas.com',
+    F3: 'flyadeal.com',
+    MS: 'egyptair.com',
+    EK: 'emirates.com',
+    EY: 'etihad.com',
+    FZ: 'flydubai.com',
+    QR: 'qatarairways.com',
+    KU: 'kuwaitairways.com',
+    J9: 'jazeeraairways.com',
+    WY: 'omanair.com',
+    GF: 'gulfair.com',
+    RJ: 'rj.com',
+    TK: 'turkishairlines.com',
+    PC: 'flypgs.com',
+    ET: 'ethiopianairlines.com',
+    ME: 'mea.com.lb',
+    LH: 'lufthansa.com',
+    BA: 'britishairways.com',
+    AF: 'airfrance.com',
+    KL: 'klm.com',
+    LX: 'swiss.com',
+    OS: 'austrian.com',
+    AZ: 'ita-airways.com',
+    IB: 'iberia.com',
+    AT: 'royalairmaroc.com',
+    TU: 'tunisair.com',
+    AH: 'airalgerie.dz',
+    KQ: 'kenya-airways.com',
+    SQ: 'singaporeair.com',
+    CX: 'cathaypacific.com',
+    AC: 'aircanada.com',
+    DL: 'delta.com',
+    UA: 'united.com',
+    SU: 'aeroflot.ru',
+    VY: 'vueling.com',
+    EW: 'eurowings.com',
+    HV: 'transavia.com',
+    TO: 'transavia.com',
+    XQ: 'sunexpress.com',
+    VF: 'ajet.com',
+    BJ: 'nouvelair.com',
+    RO: 'tarom.ro',
+    MU: 'ceair.com',
+    CA: 'airchina.com'
+  };
+
+  const domain = AIRLINE_DOMAINS[code];
+  const cEnc = encodeURIComponent(code);
+  const SOURCE_MAP = {
+    gstaticdark: `https://www.gstatic.com/flights/airline_logos/70px/dark/${cEnc}.png`,
+    gstatic70: `https://www.gstatic.com/flights/airline_logos/70px/${cEnc}.png`,
+    duffel: `https://assets.duffel.com/img/airlines/for-light-background/full-color-logo/${cEnc}.svg`,
+    kiwi128: `https://images.kiwi.com/airlines/128/${cEnc}.png`,
+    kiwi64: `https://images.kiwi.com/airlines/64/${cEnc}.png`,
+    kiwi64x64: `https://images.kiwi.com/airlines/64x64/${cEnc}.png`,
+    avssq: `https://pics.avs.io/al_square/120/120/${cEnc}.png`,
+    avs: `https://pics.avs.io/120/120/${cEnc}.png`,
+    avs200: `https://pics.avs.io/200/80/${cEnc}@2x.png`,
+    wway: `https://img.wway.io/pics/root/${cEnc}@png?exar=1&rs=fit:120:120`,
+    wego: `https://assets.wego.com/image/upload/h_120,c_fit,f_png,fl_lossy,q_auto:best/v20230601/flights/airlines_square/${cEnc}.png`,
+    wegorect: `https://assets.wego.com/image/upload/h_80,c_fit,f_png,fl_lossy,q_auto:best/v20230601/flights/airlines_rectangular/${cEnc}.png`,
+    skyscanner: `https://logos.skyscnr.com/images/airlines/favicon/${cEnc}.png`,
+    skyscannersm: `https://logos.skyscnr.com/images/airlines/small/${cEnc}.png`,
+    kayak: `https://www.kayak.com/rimg/provider-logos/airlines/v/${cEnc}.png?crop=false&width=108&height=92`,
+    r9cdn: `https://content.r9cdn.net/rimg/provider-logos/airlines/v/${cEnc}.png?crop=false&width=108&height=92`,
+    daisyw: `https://daisycon.io/images/airline/?width=160&height=64&color=ffffff&iata=${cEnc}`,
+    daisyg: `https://daisycon.io/images/airline/?width=160&height=64&color=eebc45&iata=${cEnc}`,
+    daisytr: `https://daisycon.io/images/airline/?width=120&height=120&color=transparent&iata=${cEnc}`,
+    favicon: domain ? `https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://${domain}&size=128` : null,
+    ddg: domain ? `https://icons.duckduckgo.com/ip3/${domain}.ico` : null,
+    iconhorse: domain ? `https://icon.horse/icon/${domain}` : null
+  };
+
+  let sources;
+  if (srcOverride && SOURCE_MAP[srcOverride]) {
+    sources = [SOURCE_MAP[srcOverride]];
+  } else if (srcOverride) {
+    sources = [];
+  } else {
+    sources = [
+      SOURCE_MAP.gstaticdark,
+      SOURCE_MAP.duffel,
+      SOURCE_MAP.avs,
+      SOURCE_MAP.kiwi64
+    ].filter(Boolean);
+  }
+
+  for (const url of sources) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (!r.ok) continue;
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length < 300) continue;
+      const ctype = r.headers.get('content-type') || 'image/png';
+      if (airlineLogoCache.size > 300) airlineLogoCache.clear();
+      airlineLogoCache.set(cacheKey, { buf, ctype });
+      res.setHeader('Content-Type', ctype);
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+      return res.send(buf);
+    } catch {}
+  }
+  res.status(404).end();
 });
 
 app.get('/api/fleet', (_req, res) => {
@@ -362,11 +570,12 @@ app.get('/api/flights/live', async (req, res) => {
     return res.status(400).json({ error: 'invalid_search', flights: [] });
   }
 
+  const rapidApiKey = getRapidApiKey();
   const apiKey = getAviationstackApiKey();
-  if (!apiKey) return res.status(503).json({ error: 'flight_data_unavailable', flights: [] });
+  if (!rapidApiKey && !apiKey) return res.status(503).json({ error: 'flight_data_unavailable', flights: [] });
 
   try {
-    res.json(await searchFlights(apiKey, origin, date, date > today));
+    res.json(await searchFlights({ rapidApiKey, aviationstackApiKey: apiKey }, origin, date, date > today));
   } catch {
     res.status(502).json({ error: 'flight_data_unavailable', flights: [] });
   }
@@ -948,5 +1157,8 @@ app.listen(listenPort, listenHost, (error) => {
   }
 
   console.log(`EightyEight is running at http://${listenHost}:${listenPort}`);
-  scheduleDailyNoonSync(getAviationstackApiKey);
+  scheduleDailyNoonSync(() => ({
+    rapidApiKey: getRapidApiKey(),
+    aviationstackApiKey: getAviationstackApiKey()
+  }));
 });

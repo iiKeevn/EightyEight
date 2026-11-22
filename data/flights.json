@@ -50,6 +50,26 @@
             { "flightCode": "SV 315", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Boeing 777-300ER", "type": "direct", "transitHub": null, "departTime": "02:10 م", "arriveTime": "03:10 م", "duration": "2س 00د", "durationMinutes": 120, "terminal": "صالة 2" },
             { "flightCode": "SV 321", "airline": "الخطوط السعودية", "airlineCode": "SV", "aircraft": "Airbus A321", "type": "direct", "transitHub": null, "departTime": "08:40 م", "arriveTime": "09:40 م", "duration": "2س 00د", "durationMinutes": 120, "terminal": "صالة 2" }
           ]
+        },
+        {
+          "name": "ينبع", "iata": "YNB", "lat": 24.1442, "lng": 38.0633,
+          "flights": []
+        },
+        {
+          "name": "الطائف", "iata": "TIF", "lat": 21.4834, "lng": 40.5443,
+          "flights": []
+        },
+        {
+          "name": "القصيم", "iata": "ELQ", "lat": 26.3028, "lng": 43.7744,
+          "flights": []
+        },
+        {
+          "name": "أبها", "iata": "AHB", "lat": 18.2404, "lng": 42.6566,
+          "flights": []
+        },
+        {
+          "name": "تبوك", "iata": "TUU", "lat": 28.3654, "lng": 36.6189,
+          "flights": []
         }
       ]
     },

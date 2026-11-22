@@ -108,7 +108,124 @@ async function loadFlights(apiKey, origin, date, future, entry) {
   };
 }
 
-function searchFlights(apiKey, origin, date, future) {
+const aeroDateCache = new Map();
+
+function formatHhMmAr(hhmm) {
+  if (!/^\d{2}:\d{2}$/.test(String(hhmm || ''))) return '—';
+  const [hStr, mStr] = hhmm.split(':');
+  const h24 = Number(hStr);
+  const period = h24 >= 12 ? 'م' : 'ص';
+  const h12 = h24 % 12 || 12;
+  return `${String(h12).padStart(2, '0')}:${mStr} ${period}`;
+}
+
+function normalizeAeroDataBoxRow(row) {
+  const rawNum = String(row?.number || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  const compact = rawNum.replace(/\s+/g, '');
+  const codeMatch = compact.match(/^([A-Z0-9]{2,3}?)(\d{1,5}[A-Z]?)$/);
+  const airlineCode = String(row?.airline?.iata || codeMatch?.[1] || '').toUpperCase().trim();
+  if (!/^[A-Z0-9]{2,3}$/.test(airlineCode) || !compact) return null;
+
+  const flightCode = rawNum.includes(' ') ? rawNum : `${airlineCode} ${codeMatch?.[2] || compact.slice(airlineCode.length)}`;
+  const depLocal = String(row?.departure?.scheduledTime?.local || '');
+  const arrLocal = String(row?.arrival?.scheduledTime?.local || '');
+  const depUtc = row?.departure?.scheduledTime?.utc ? new Date(row.departure.scheduledTime.utc.replace(' ', 'T') + (row.departure.scheduledTime.utc.endsWith('Z') ? '' : 'Z')).getTime() : NaN;
+  const arrUtc = row?.arrival?.scheduledTime?.utc ? new Date(row.arrival.scheduledTime.utc.replace(' ', 'T') + (row.arrival.scheduledTime.utc.endsWith('Z') ? '' : 'Z')).getTime() : NaN;
+
+  let durationMinutes = Number.isFinite(depUtc) && Number.isFinite(arrUtc) && arrUtc > depUtc
+    ? Math.round((arrUtc - depUtc) / 60000)
+    : null;
+  if (!durationMinutes || durationMinutes < 35 || durationMinutes > 1200) durationMinutes = null;
+  const duration = durationMinutes
+    ? `${Math.floor(durationMinutes / 60)}س ${String(durationMinutes % 60).padStart(2, '0')}د`
+    : '';
+
+  const reg = AIRLINE_REGISTRY[airlineCode];
+  const arrTerminal = String(row?.arrival?.terminal || reg?.terminal || '').replace(/^صالة\s*/i, '').trim();
+  const statusRaw = String(row?.status || '').toLowerCase();
+
+  return {
+    id: flightCode,
+    flightCode,
+    airlineCode,
+    airline: reg?.ar || String(row?.airline?.name || airlineCode),
+    aircraft: String(row?.aircraft?.model || reg?.aircraft || 'طائرة دولية'),
+    marketingCodes: [],
+    type: 'direct',
+    transitHub: null,
+    departTime: formatHhMmAr(depLocal.slice(11, 16)),
+    arriveTime: formatHhMmAr(arrLocal.slice(11, 16)),
+    arrivalDate: arrLocal.slice(0, 10),
+    duration,
+    durationMinutes,
+    terminal: arrTerminal ? `صالة ${arrTerminal}` : '—',
+    status: statusRaw === 'canceled' || statusRaw === 'cancelled' ? 'cancelled' : 'scheduled'
+  };
+}
+
+async function fetchAeroDataBoxCairoDay(rapidApiKey, dateStr) {
+  const cached = aeroDateCache.get(dateStr);
+  if (cached && cached.expires > Date.now()) return cached.byOrigin;
+
+  const windows = [
+    [`${dateStr}T00:00`, `${dateStr}T11:59`],
+    [`${dateStr}T12:00`, `${dateStr}T23:59`]
+  ];
+  const byOrigin = {};
+  let anySuccess = false;
+
+  for (const [fromIso, toIso] of windows) {
+    try {
+      const url = `https://aerodatabox.p.rapidapi.com/flights/airports/iata/CAI/${fromIso}/${toIso}?withLeg=true&direction=Arrival&withCancelled=false&withCodeshared=false&withCargo=false&withPrivate=false`;
+      const resp = await fetch(url, {
+        headers: {
+          'x-rapidapi-key': rapidApiKey,
+          'x-rapidapi-host': 'aerodatabox.p.rapidapi.com'
+        },
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!resp.ok) continue;
+      const json = await resp.json();
+      if (!Array.isArray(json?.arrivals)) continue;
+      anySuccess = true;
+      for (const row of json.arrivals) {
+        const depIata = String(row?.departure?.airport?.iata || '').toUpperCase().trim();
+        if (!/^[A-Z]{3}$/.test(depIata) || depIata === 'CAI') continue;
+        const f = normalizeAeroDataBoxRow(row);
+        if (!f || f.status === 'cancelled') continue;
+        byOrigin[depIata] ||= [];
+        if (!byOrigin[depIata].some((x) => x.flightCode === f.flightCode && x.departTime === f.departTime)) {
+          byOrigin[depIata].push(f);
+        }
+      }
+    } catch {}
+  }
+
+  if (!anySuccess) throw new Error('aerodatabox_unavailable');
+  aeroDateCache.set(dateStr, { expires: Date.now() + 60 * 60 * 1000, byOrigin });
+  return byOrigin;
+}
+
+async function searchFlights(apiKeyOrKeys, origin, date, future) {
+  const rapidApiKey = typeof apiKeyOrKeys === 'object' ? String(apiKeyOrKeys?.rapidApiKey || '').trim() : '';
+  const aviationstackKey = typeof apiKeyOrKeys === 'object' ? String(apiKeyOrKeys?.aviationstackApiKey || '').trim() : String(apiKeyOrKeys || '').trim();
+
+  if (rapidApiKey) {
+    try {
+      const byOrigin = await fetchAeroDataBoxCairoDay(rapidApiKey, date);
+      const flights = byOrigin[origin] || [];
+      return {
+        mode: future ? 'scheduled' : 'live',
+        source: 'aerodatabox-rapidapi',
+        date,
+        complete: true,
+        retryAfter: 0,
+        flights
+      };
+    } catch {}
+  }
+
+  if (!aviationstackKey) throw new Error('flight_data_unavailable');
   const key = origin + ':' + date + ':' + future;
   let entry = scheduleCache.get(key);
   if (!entry || entry.expires <= Date.now()) {
@@ -120,9 +237,9 @@ function searchFlights(apiKey, origin, date, future) {
     scheduleCache.set(key, entry);
   }
 
-  if (entry.complete) return Promise.resolve(entry.result);
+  if (entry.complete) return entry.result;
   if (entry.pending) return entry.pending;
-  entry.pending = loadFlights(apiKey, origin, date, future, entry)
+  entry.pending = loadFlights(aviationstackKey, origin, date, future, entry)
     .then(result => {
       entry.result = result;
       return result;
@@ -132,6 +249,7 @@ function searchFlights(apiKey, origin, date, future) {
 
 const AIRLINE_REGISTRY = {
   SV: { icao: 'SVA', ar: 'الخطوط السعودية', en: 'Saudia', terminal: 'صالة 2', countryId: 'sa', cityIata: 'RUH', aircraft: 'Boeing 777-300ER' },
+  RX: { icao: 'RXI', ar: 'طيران الرياض', en: 'Riyadh Air', terminal: 'صالة 2', countryId: 'sa', cityIata: 'RUH', aircraft: 'Boeing 787-9' },
   MS: { icao: 'MSR', ar: 'مصر للطيران', en: 'EgyptAir', terminal: 'صالة 3', countryId: 'sa', cityIata: 'RUH', aircraft: 'Boeing 737-800 / A321neo' },
   XY: { icao: 'KNE', ar: 'طيران ناس', en: 'flynas', terminal: 'صالة 2', countryId: 'sa', cityIata: 'RUH', aircraft: 'Airbus A320neo' },
   F3: { icao: 'FAD', ar: 'طيران أديل', en: 'flyadeal', terminal: 'صالة 2', countryId: 'sa', cityIata: 'JED', aircraft: 'Airbus A320' },
@@ -314,17 +432,38 @@ function writeDailyCache(payload) {
   }
 }
 
-async function syncCairoArrivalsCache(getApiKey, force = false) {
+async function syncCairoArrivalsCache(getKeys, force = false) {
   const today = todayInCairo();
   const existing = readDailyCache();
-  if (!force && existing.lastSyncDate === today && existing.flightsByOrigin && Object.keys(existing.flightsByOrigin).length) {
+  if (!force && existing.lastSyncDate === today && existing.source === 'aerodatabox-rapidapi' && existing.flightsByOrigin && Object.keys(existing.flightsByOrigin).length) {
     const originCount = Object.keys(existing.flightsByOrigin).length;
     const totalFlights = Object.values(existing.flightsByOrigin).reduce((s, arr) => s + (Array.isArray(arr) ? arr.length : 0), 0);
-    console.log(`[flights-cache] Using cached flights from data/flights-live-cache.json (date: ${today}, origins: ${originCount}, flights: ${totalFlights})`);
+    console.log(`[flights-cache] Using cached AeroDataBox flights from data/flights-live-cache.json (date: ${today}, origins: ${originCount}, flights: ${totalFlights})`);
     return existing;
   }
 
-  const apiKey = typeof getApiKey === 'function' ? getApiKey() : '';
+  const rawKeys = typeof getKeys === 'function' ? getKeys() : {};
+  const rapidApiKey = typeof rawKeys === 'object' ? String(rawKeys?.rapidApiKey || '').trim() : '';
+  const apiKey = typeof rawKeys === 'object' ? String(rawKeys?.aviationstackApiKey || '').trim() : String(rawKeys || '').trim();
+
+  if (rapidApiKey) {
+    try {
+      const flightsByOrigin = await fetchAeroDataBoxCairoDay(rapidApiKey, today);
+      if (Object.keys(flightsByOrigin).length) {
+        const payload = {
+          lastSyncedAt: new Date().toISOString(),
+          lastSyncDate: today,
+          source: 'aerodatabox-rapidapi',
+          flightsByOrigin
+        };
+        writeDailyCache(payload);
+        return payload;
+      }
+    } catch (err) {
+      console.warn('[flights-cache] AeroDataBox sync fallback:', err.message);
+    }
+  }
+
   if (!apiKey) {
     const localState = {
       lastSyncedAt: new Date().toISOString(),
@@ -373,6 +512,7 @@ function mergeFlightsWithCache(flightsData) {
   const cache = readDailyCache();
   const byOrigin = cache.flightsByOrigin || {};
   if (!Object.keys(byOrigin).length) return flightsData;
+  const isAero = cache.source === 'aerodatabox-rapidapi';
 
   return {
     ...flightsData,
@@ -382,6 +522,10 @@ function mergeFlightsWithCache(flightsData) {
         const curated = Array.isArray(city.flights) ? city.flights : [];
         const cachedExtra = Array.isArray(byOrigin[city.iata]) ? byOrigin[city.iata] : [];
         if (!cachedExtra.length) return city;
+        if (isAero) {
+          const curatedTransit = curated.filter((f) => f.type === 'transit');
+          return { ...city, flights: [...cachedExtra, ...curatedTransit] };
+        }
         const seen = new Set(curated.map((f) => String(f.flightCode).replace(/\s+/g, '').toUpperCase()));
         const merged = [...curated];
         for (const extra of cachedExtra) {
