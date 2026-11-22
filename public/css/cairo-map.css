@@ -97,7 +97,7 @@ body{
 /* Sticky Full-Height Map Stage */
 .map-stage{
   position:sticky;top:72px;height:calc(100dvh - 72px);min-height:360px;padding:0;
-  display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;isolation:isolate;
   background:#070708;overflow:hidden;
 }
 @media (max-width:900px){

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>الوصول إلى القاهرة جواً وبراً — EIGHTY EIGHT</title>
-  <meta name="description" content="استعرض رحلات الطيران المباشرة والترانزيت من جميع دول العالم إلى مطار القاهرة، ومسارات الوصول البري والدول العابرة حتى القاهرة.">
+  <meta name="description" content="ابحث عن جداول الرحلات المباشرة إلى مطار القاهرة الدولي حسب مطار المغادرة والتاريخ، واستعرض المسارات البرية إلى القاهرة.">
   <link rel="icon" type="image/png" href="/assets/logo.png">
   <link href="/assets/fonts.css" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -183,7 +183,7 @@
       <div class="page-hero-band ticks"><span class="tk" aria-hidden="true"></span>
         <div class="sec-kicker en" style="margin-bottom:8px;"><span class="no">03</span><i></i>AIR &amp; OVERLAND ARRIVAL TO CAIRO</div>
         <h1>الوصول إلى القاهرة جواً وبراً</h1>
-        <p>استعرض رحلات الطيران المباشرة والترانزيت والمسارات البرية إلى القاهرة.</p>
+        <p>ابحث عن الرحلات المباشرة حسب مطار المغادرة والتاريخ، واستعرض المسارات البرية إلى القاهرة.</p>
       </div>
     </div>
     <div class="fl-kpis" id="flightsKpis"></div>
@@ -217,7 +217,7 @@
           <div class="pnr-grid">
             <div class="field">
               <label for="flightCodeLookup">ابحث برمز الرحلة</label>
-              <input type="text" id="flightCodeLookup" class="ee-input" placeholder="مثال: SV 305 أو EK 927" dir="ltr" autocomplete="off">
+              <input type="text" id="flightCodeLookup" class="ee-input" placeholder="مثال: SV 301 أو EK 927" dir="ltr" autocomplete="off">
             </div>
             <div class="field">
               <label for="pnrInput">رقم الحجز (PNR)</label>
@@ -267,20 +267,19 @@
       <span class="tk" aria-hidden="true"></span>
       <div class="board-head">
         <h2 id="boardTitle">الرحلات المتوفرة</h2>
-        <div class="board-controls">
-          <button type="button" class="filter-btn active" data-ftype="all">الكل</button>
-          <button type="button" class="filter-btn" data-ftype="direct">مباشر فقط</button>
-          <button type="button" class="filter-btn" data-ftype="transit">ترانزيت فقط</button>
-          <div style="width:185px;">
-            <select id="flightSort">
-              <option value="fastest">الترتيب: الأسرع</option>
-              <option value="direct">الترتيب: المباشر أولاً</option>
-              <option value="airline">الترتيب: الناقل</option>
-            </select>
-          </div>
-        </div>
       </div>
-      <p class="flight-source">النتائج مرجعية. تحقق من المواعيد والتوفر لدى شركة الطيران.</p>
+      <form id="flightScheduleForm" class="flight-schedule-form" data-no-i18n>
+        <div class="field">
+          <label for="flightScheduleDate" id="flightScheduleDateLabel">تاريخ المغادرة</label>
+          <input type="date" class="ee-input" id="flightScheduleDate" required>
+        </div>
+        <button type="submit" class="btn btn-primary" id="flightScheduleSubmit">ابحث عن الرحلات</button>
+        <div class="field">
+          <label for="flightScheduleFilter" id="flightScheduleFilterLabel">تصفية بالناقل أو رقم الرحلة</label>
+          <input type="search" class="ee-input" id="flightScheduleFilter" disabled>
+        </div>
+      </form>
+      <p id="flightScheduleStatus" class="flight-source" role="status" data-no-i18n></p>
       <div class="flights-list" id="flightsList"></div>
     </section>
 

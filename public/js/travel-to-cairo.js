@@ -22,7 +22,15 @@
   const flightsBoardSection = document.getElementById('flightsBoardSection');
   const boardTitle = document.getElementById('boardTitle');
   const flightsListEl = document.getElementById('flightsList');
-  const sortSelect = document.getElementById('flightSort');
+  const scheduleForm = document.getElementById('flightScheduleForm');
+  const scheduleDate = document.getElementById('flightScheduleDate');
+  const scheduleSubmit = document.getElementById('flightScheduleSubmit');
+  const scheduleFilter = document.getElementById('flightScheduleFilter');
+  const scheduleStatus = document.getElementById('flightScheduleStatus');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+  scheduleDate.value = today;
+  scheduleDate.min = today;
+  let flightSearch = null;
   const regionFiltersEl = document.getElementById('regionFilters');
   const searchEl = document.getElementById('flightSearch');
   const directoryHint = document.getElementById('directoryHint');
@@ -37,6 +45,11 @@
     return `<img class="flag-img" src="https://flagcdn.com/w40/${iso}.png" srcset="https://flagcdn.com/w80/${iso}.png 2x" alt="${clean}" loading="lazy" onerror="this.outerHTML='<span class=\\'flag-code\\'>${clean}</span>'">`;
   }
 
+  function escapeHtml(value) {
+    const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return String(value ?? '').replace(/[&<>"']/g, char => entities[char]);
+  }
+
   function getAirlineLogo(code = 'MS', name = '') {
     const cleanCode = String(code || 'MS').toUpperCase().trim();
     const darkVectors = new Set(['SV', 'MS', 'LH', 'IA']);
@@ -44,154 +57,10 @@
     const svgSrc = `/assets/airlines/${encodeURIComponent(cleanCode)}.svg`;
     const pngFallback = `/assets/airlines/${encodeURIComponent(cleanCode)}.png`;
     return `
-      <div class="airline-logo ${glowCls}" title="${name || cleanCode}">
-        <img src="${svgSrc}" alt="${name || cleanCode}" loading="lazy" onerror="if(!this.dataset.png){this.dataset.png=1;this.src='${pngFallback}';}else{this.outerHTML='<span class=\\'airline-fallback\\'>${cleanCode}</span>';}">
+      <div class="airline-logo ${glowCls}" title="${escapeHtml(name || cleanCode)}">
+        <img src="${svgSrc}" alt="${escapeHtml(name || cleanCode)}" loading="lazy" onerror="if(!this.dataset.png){this.dataset.png=1;this.src='${pngFallback}';}else{this.outerHTML='<span class=\\'airline-fallback\\'>${cleanCode}</span>';}">
       </div>
     `;
-  }
-
-  function haversineKm(lat1, lng1, lat2, lng2) {
-    const R = 6371;
-    const toRad = (v) => (v * Math.PI) / 180;
-    const dLat = toRad(lat2 - lat1);
-    const dLng = toRad(lng2 - lng1);
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
-  const TRANSIT_HUBS = [
-    { city: 'جدة (JED)', iata: 'JED', lat: 21.6796, lng: 39.1565, airline: 'الخطوط السعودية', code: 'SV', layover: '1س 35د', layoverMins: 95 },
-    { city: 'الرياض (RUH)', iata: 'RUH', lat: 24.9576, lng: 46.6988, airline: 'الخطوط السعودية', code: 'SV', layover: '1س 40د', layoverMins: 100 },
-    { city: 'دبي (DXB)', iata: 'DXB', lat: 25.2532, lng: 55.3657, airline: 'طيران الإمارات', code: 'EK', layover: '1س 55د', layoverMins: 115 },
-    { city: 'الدوحة (DOH)', iata: 'DOH', lat: 25.2731, lng: 51.6081, airline: 'الخطوط القطرية', code: 'QR', layover: '1س 50د', layoverMins: 110 },
-    { city: 'عمّان (AMM)', iata: 'AMM', lat: 31.7226, lng: 35.9932, airline: 'الملكية الأردنية', code: 'RJ', layover: '1س 30د', layoverMins: 90 },
-    { city: 'إسطنبول (IST)', iata: 'IST', lat: 41.2753, lng: 28.7519, airline: 'الخطوط التركية', code: 'TK', layover: '1س 55د', layoverMins: 115 },
-    { city: 'فرانكفورت (FRA)', iata: 'FRA', lat: 50.0379, lng: 8.5622, airline: 'لوفتهانزا الألمانية', code: 'LH', layover: '1س 45د', layoverMins: 105 },
-    { city: 'لندن (LHR)', iata: 'LHR', lat: 51.4700, lng: -0.4543, airline: 'الخطوط البريطانية', code: 'BA', layover: '2س 10د', layoverMins: 130 },
-    { city: 'أثينا (ATH)', iata: 'ATH', lat: 37.9364, lng: 23.9445, airline: 'طيران إيجه + مصر للطيران', code: 'A3', layover: '1س 35د', layoverMins: 95 },
-    { city: 'أديس أبابا (ADD)', iata: 'ADD', lat: 8.9779, lng: 38.7993, airline: 'مصر للطيران وشركاؤها', code: 'MS', layover: '1س 50د', layoverMins: 110 },
-    { city: 'الدار البيضاء (CMN)', iata: 'CMN', lat: 33.3675, lng: -7.5899, airline: 'الخطوط الملكية المغربية', code: 'AT', layover: '1س 45د', layoverMins: 105 }
-  ];
-
-  function pickBestHubs(originLat, originLng, caiLat, caiLng, preferredCodes = [], allowedSet = null, maxDetour = 1.45) {
-    const directKm = Math.max(haversineKm(originLat, originLng, caiLat, caiLng), 1);
-    const prefSet = new Set(preferredCodes);
-    const candidates = TRANSIT_HUBS
-      .filter((h) => !allowedSet || allowedSet.has(h.iata))
-      .map((h) => {
-        const d1 = haversineKm(originLat, originLng, h.lat, h.lng);
-        const d2 = haversineKm(h.lat, h.lng, caiLat, caiLng);
-        const totalKm = d1 + d2;
-        const detourRatio = totalKm / directKm;
-        const isPref = prefSet.has(h.iata) && detourRatio <= 1.25;
-        return { hub: h, d1, d2, totalKm, detourRatio, score: isPref ? totalKm * 0.90 : totalKm };
-      })
-      .filter((item) => item.d1 >= 220 && item.d2 >= 220)
-      .sort((a, b) => a.score - b.score);
-
-    const strict = maxDetour ? candidates.filter((item) => item.detourRatio <= maxDetour) : candidates;
-    if (directKm > 2600 && strict.length < 2) {
-      return candidates;
-    }
-    return strict;
-  }
-
-  function buildSyntheticFlights(wc, caiLat, caiLng) {
-    const code = String(wc.code || 'XX').toUpperCase();
-    const region = wc.region || '';
-    const directKm = Math.max(haversineKm(wc.lat, wc.lng, caiLat, caiLng), 1);
-    const seed = (code.charCodeAt(0) || 65) + (code.charCodeAt(1) || 66) + Math.round(Math.abs(wc.lat || 0) * 10);
-    const fmt = (m) => `${Math.floor(m / 60)}س ${m % 60}د`;
-
-    const buildDirectFlight = (airline, airlineCode, numBase, departTime, terminal) => {
-      const durMins = Math.max(85, Math.round(directKm / 12.2) + 25);
-      return {
-        flightCode: `${airlineCode} ${numBase + (seed % 70)}`,
-        airline,
-        airlineCode,
-        aircraft: 'Airbus A320neo / Boeing 737 MAX',
-        type: 'direct',
-        transitHub: null,
-        departTime,
-        arriveTime: 'حسب التوقيت المحلي',
-        duration: fmt(durMins),
-        durationMinutes: durMins,
-        terminal
-      };
-    };
-
-    const buildTransitFlight = (entry, numBase, departTime, arriveTime, terminal, aircraft) => {
-      const h = entry.hub;
-      const durMins = Math.max(175, Math.round(entry.totalKm / 12.5) + h.layoverMins);
-      return {
-        flightCode: `${h.code} ${numBase + (seed % 85)}`,
-        airline: h.airline,
-        airlineCode: h.code,
-        aircraft: aircraft || 'Boeing 787 / Airbus A330',
-        type: 'transit',
-        transitHub: { city: h.city, iata: h.iata, lat: h.lat, lng: h.lng, layover: h.layover },
-        departTime,
-        arriveTime,
-        duration: fmt(durMins),
-        durationMinutes: durMins,
-        terminal
-      };
-    };
-
-    const isGulfRegional = ['AE', 'KW', 'QA', 'BH', 'OM'].includes(code);
-    const isLevant = ['JO', 'LB', 'IQ', 'SY', 'PS'].includes(code);
-    const isAfricaPriority = ['LY', 'TN', 'DZ', 'MA', 'SD', 'ET', 'KE', 'NG', 'ZA'].includes(code) || region === 'أفريقيا';
-
-    if (code === 'SA') {
-      const direct = buildDirectFlight('طيران ناس / مصر للطيران', 'XY', 560, '09:40 ص', 'صالة 2');
-      direct.durationMinutes = Math.max(95, Math.round(directKm / 12.2) + 25);
-      direct.duration = fmt(direct.durationMinutes);
-      const saudiHubs = pickBestHubs(wc.lat, wc.lng, caiLat, caiLng, ['JED', 'RUH'], new Set(['JED', 'RUH']), 1.45);
-      const transit = saudiHubs[0]
-        ? buildTransitFlight(saudiHubs[0], 310, '02:15 م', '07:10 م', 'صالة 2', 'Airbus A321neo / Boeing 777')
-        : buildDirectFlight('الخطوط السعودية', 'SV', 310, '02:15 م', 'صالة 2');
-      return [direct, transit];
-    }
-
-    if (isGulfRegional || isLevant) {
-      const direct = buildDirectFlight('مصر للطيران', 'MS', 610, '10:15 ص', 'صالة 3');
-      const hubs = pickBestHubs(wc.lat, wc.lng, caiLat, caiLng, ['JED', 'RUH', 'AMM', 'DXB', 'DOH']);
-      const transit = hubs[0]
-        ? buildTransitFlight(hubs[0], 420, '03:20 م', '08:45 م', 'صالة 2')
-        : buildDirectFlight('مصر للطيران (مسائي)', 'MS', 690, '07:45 م', 'صالة 3');
-      return [direct, transit];
-    }
-
-    if (isAfricaPriority || directKm <= 2600) {
-      const hubs = pickBestHubs(wc.lat, wc.lng, caiLat, caiLng, ['ADD', 'CMN', 'JED', 'ATH', 'IST']);
-      if (directKm <= 2400) {
-        const direct = buildDirectFlight('مصر للطيران', 'MS', 810, '11:00 ص', 'صالة 3');
-        const transit = hubs[0]
-          ? buildTransitFlight(hubs[0], 510, '04:30 م', '10:15 م', 'صالة 2')
-          : buildDirectFlight('مصر للطيران (رحلة ثانية)', 'MS', 840, '07:20 م', 'صالة 3');
-        return [direct, transit];
-      }
-      const first = hubs[0] ? buildTransitFlight(hubs[0], 510, '09:30 ص', '09:15 م', 'صالة 2') : buildDirectFlight('مصر للطيران', 'MS', 850, '11:00 ص', 'صالة 3');
-      const second = hubs[1] ? buildTransitFlight(hubs[1], 620, '06:15 م', '08:40 ص (+1)', 'صالة 3') : buildDirectFlight('مصر للطيران (مسائي)', 'MS', 860, '08:30 م', 'صالة 3');
-      return [first, second];
-    }
-
-    let preferred = ['IST', 'DXB', 'DOH', 'LHR'];
-    if (region === 'أوروبا') {
-      preferred = ['IST', 'ATH', 'FRA', 'LHR'];
-    } else if (region === 'آسيا' || region === 'أوقيانوسيا') {
-      preferred = ['DXB', 'DOH', 'RUH', 'IST'];
-    } else if (region.includes('أمريكا')) {
-      preferred = ['LHR', 'FRA', 'IST', 'CMN'];
-    }
-
-    const bestHubs = pickBestHubs(wc.lat, wc.lng, caiLat, caiLng, preferred);
-    const h1 = bestHubs[0];
-    const h2 = bestHubs[1] || bestHubs[0];
-    return [
-      buildTransitFlight(h1, 310, '09:30 ص', '09:15 م', 'صالة 2', 'Boeing 787 / Airbus A330'),
-      buildTransitFlight(h2, 600, '06:15 م', '08:40 ص (+1)', 'صالة 3', 'Airbus A350 / Boeing 777')
-    ];
   }
 
   let data = { airport: { name: 'مطار القاهرة الدولي (CAI)', lat: 30.1125, lng: 31.3996 }, countries: [], airportAccessRoutes: [], liveApiEnabled: false };
@@ -216,8 +85,6 @@
   const overlandByCode = new Map((overlandData.routes || []).map((r) => [String(r.countryCode).toUpperCase(), r]));
   const worldByCode = new Map((worldData.countries || []).map((w) => [String(w.code).toUpperCase(), w]));
   const popularSet = new Set(worldData.popularCodes || ['SA', 'AE', 'KW', 'QA', 'BH', 'OM', 'JO', 'GB', 'FR', 'DE', 'TR', 'US']);
-  const baseLat = data.airport?.lat || 30.1125;
-  const baseLng = data.airport?.lng || 31.3996;
 
   function appendExtraCities(citiesArr, wcMeta) {
     const extras = wcMeta?.extraCities || [];
@@ -225,18 +92,12 @@
     extras.forEach((ec) => {
       if (!ec.iata || seenIata.has(ec.iata)) return;
       seenIata.add(ec.iata);
-      const cityMeta = {
-        code: wcMeta.code,
-        region: wcMeta.region,
-        lat: ec.lat,
-        lng: ec.lng
-      };
       citiesArr.push({
         name: ec.name,
         iata: ec.iata,
         lat: ec.lat,
         lng: ec.lng,
-        flights: buildSyntheticFlights(cityMeta, baseLat, baseLng)
+        flights: []
       });
     });
     return citiesArr;
@@ -249,7 +110,7 @@
     const code = String(c.code || '').toUpperCase();
     seenCodes.add(code);
     const wcMeta = worldByCode.get(code);
-    const mergedCities = appendExtraCities([...(c.cities || [])], wcMeta);
+    const mergedCities = appendExtraCities((c.cities || []).map(city => ({ ...city, flights: [] })), wcMeta);
     allCountries.push({
       ...c,
       code,
@@ -271,7 +132,7 @@
         iata: wc.iata || code,
         lat: wc.lat,
         lng: wc.lng,
-        flights: buildSyntheticFlights(wc, baseLat, baseLng)
+        flights: []
       }
     ];
     allCountries.push({
@@ -291,14 +152,12 @@
   data.countries = allCountries;
 
   let activeMode = 'air';
-  let activeFlightType = 'all';
   let activeRegion = 'الأكثر طلباً';
   let searchQuery = '';
   let compareFlights = [];
   let activeFlightForMap = null;
 
   const totalCities = data.countries.reduce((sum, c) => sum + c.cities.length, 0);
-  const totalFlights = data.countries.reduce((sum, c) => sum + c.cities.reduce((s, ct) => s + ct.flights.length, 0), 0);
   const overlandCount = overlandByCode.size;
 
   function renderCoverage() {
@@ -306,7 +165,6 @@
     kpisEl.innerHTML = `
       <div class="fl-kpi"><small>${t('إجمالي الدول المغطاة', 'Countries covered', 'Pays couverts')}</small><strong>${data.countries.length}</strong></div>
       <div class="fl-kpi"><small>${t('المدن والمطارات الدولية', 'International cities and airports', 'Villes et aéroports internationaux')}</small><strong>${totalCities}</strong></div>
-      <div class="fl-kpi"><small>${t('الرحلات المجدولة والمربوطة', 'Flight options', 'Options de vol')}</small><strong>${totalFlights}</strong></div>
       <div class="fl-kpi"><small>${t('المسارات البرية لمصر', 'Overland routes to Egypt', 'Trajets terrestres vers l’Égypte')}</small><strong>${overlandCount}</strong></div>
     `;
   }
@@ -316,7 +174,6 @@
   // Custom Arabic Date Pickers & Sort Select (Image 1 fix)
   const arrPicker = window.EEUI?.enhanceDateInput(arrivalInput);
   const depPicker = window.EEUI?.enhanceDateInput(departureInput);
-  if (sortSelect) window.EEUI?.enhanceSelect(sortSelect);
 
   const language = () => window.EEI18N?.getLang() || 'ar';
   const preferredCityNames = {
@@ -336,17 +193,16 @@
     if (language() === 'ar') return city.name || city.city;
     return city.nameEn || preferredCityNames[city.iata] || city.iata;
   }
+  const arabicAirlineNames = { SV:'الخطوط السعودية', MS:'مصر للطيران', XY:'طيران ناس', F3:'طيران أديل', NE:'نسما للطيران', NP:'النيل للطيران', SM:'إير كايرو', E5:'العربية للطيران مصر' };
   function airlineName(flight) {
-    const code = flight.airlineCode || flight.flightCode.slice(0, 2);
-    return language() === 'ar' || !/[؀-ۿ]/.test(flight.airline) ? flight.airline : airlineNames[code] || code;
+    const code = flight.airlineCode;
+    return (language() === 'ar' ? arabicAirlineNames[code] : airlineNames[code]) || flight.airline;
   }
-  function duration(flight) {
-    if (language() === 'ar') return flight.duration;
-    return new Intl.NumberFormat(language(), { style: 'unit', unit: 'minute' }).format(flight.durationMinutes);
-  }
+
   function terminal(flight) {
-    return String(flight.terminal || '').replace('صالة', t('صالة','Terminal','Terminal'));
+    return escapeHtml(String(flight.terminal || '').replace('صالة', t('صالة','Terminal')));
   }
+
   function landRoute(route) {
     if (language() === 'ar') return route.countriesPassed.join(arrow());
     const aliases = { السعودية:'SA', المغرب:'MA', الإمارات:'AE' };
@@ -382,7 +238,6 @@
       const opt = document.createElement('option');
       opt.value = ct.iata;
       opt.textContent = `${cityName(ct)} (${ct.iata})`;
-      opt.dataset.badge = `${ct.flights.length} ${t('رحلات','flights','vols')}`;
       citySelect.appendChild(opt);
     });
     window.EEUI?.enhanceSelect(citySelect, { searchable: c.cities.length > 4, searchPlaceholder: 'ابحث باسم المدينة...' });
@@ -732,39 +587,63 @@
     if (!country || !city) return;
 
     if (stayDaysVal) stayDaysVal.textContent = days ? `${days} ${t('يوم','days','jours')}` : t('حدد التواريخ','Choose dates','Choisissez les dates');
-    if (routeFlightsCount) routeFlightsCount.textContent = `${city.flights.length} ${t('رحلات','flights','vols')}`;
+    if (routeFlightsCount) routeFlightsCount.textContent = flightSearch?.result ? city.flights.length : "—";
     if (boardTitle) {
-      const heading = t('الرحلات المتوفرة','Available flights','Vols disponibles');
+      const heading = t('جدول الرحلات المباشرة','Direct flight schedules');
       boardTitle.innerHTML = `${getCountryFlagHtml(country.code)}<span>${heading} · ${cityName(city)} (${city.iata})${arrow()}${cairo()} (CAI)</span>`;
     }
 
-    let flights = [...city.flights];
-    if (activeFlightType !== 'all') {
-      flights = flights.filter((f) => f.type === activeFlightType);
-    }
+    const validAirport = /^[A-Z]{3}$/.test(city.iata) && city.iata !== 'CAI';
+    const current = flightSearch?.city === city ? flightSearch : null;
+    document.getElementById('flightScheduleDateLabel').textContent = t('تاريخ المغادرة', 'Departure date');
+    document.getElementById('flightScheduleFilterLabel').textContent = t('تصفية بالناقل أو رقم الرحلة', 'Filter by airline or flight number');
+    scheduleSubmit.textContent = current?.result && !current.result.complete
+      ? t('أكمل البحث', 'Continue search') : t('ابحث عن الرحلات', 'Search flights');
+    scheduleSubmit.disabled = !validAirport || Boolean(current?.loading);
+    scheduleFilter.disabled = !city.flights.length;
 
-    const sortBy = sortSelect?.value || 'fastest';
-    if (sortBy === 'fastest') {
-      flights.sort((a, b) => a.durationMinutes - b.durationMinutes);
-    } else if (sortBy === 'direct') {
-      flights.sort((a, b) => (a.type === b.type ? a.durationMinutes - b.durationMinutes : a.type === 'direct' ? -1 : 1));
-    } else if (sortBy === 'airline') {
-      flights.sort((a, b) => a.airline.localeCompare(b.airline, 'ar'));
-    }
+    const query = scheduleFilter.value.trim().toLowerCase();
+    const compactQuery = query.replace(/\s+/g, '');
+    const flights = city.flights.filter(f => !query ||
+      [f.airline, airlineName(f)].some(name => name.toLowerCase().includes(query)) ||
+      [f.airlineCode, f.flightCode, ...f.marketingCodes].some(code => code.toLowerCase().includes(compactQuery)));
+    flights.sort((a, b) => a.departTime.localeCompare(b.departTime));
 
-    if (!activeFlightForMap || !flights.some((f) => f.flightCode === activeFlightForMap.flightCode)) {
+    if (!activeFlightForMap || !city.flights.some(f => f.id === activeFlightForMap.id)) {
       activeFlightForMap = flights[0] || city.flights[0];
     }
     drawFlightPath(country, city, activeFlightForMap);
 
-    if (!flights.length) {
-      flightsListEl.innerHTML = `<div class="flight-card" style="grid-column:1/-1;text-align:center;">${t('لا توجد رحلات مطابقة. اختر الكل.', 'No matching flights. Select All.', 'Aucun résultat. Sélectionnez Tous.')}</div>`;
-      return;
+    const groups = new Map();
+    for (const flight of flights) {
+      if (!groups.has(flight.airlineCode)) groups.set(flight.airlineCode, []);
+      groups.get(flight.airlineCode).push(flight);
+    }
+    if (!validAirport) {
+      scheduleStatus.textContent = t('اختر مدينة لها رمز مطار دولي من ثلاثة أحرف.', 'Choose a city with a three-letter airport code.');
+    } else if (current?.loading) {
+      scheduleStatus.textContent = t('جارٍ جلب جدول الرحلات…', 'Loading the flight schedule…');
+    } else if (current?.error) {
+      scheduleStatus.textContent = t('تعذر جلب الجدول من مزود البيانات. أعد المحاولة لاحقًا.', 'The flight data provider is unavailable. Try again later.');
+    } else if (!current?.result) {
+      scheduleStatus.textContent = t('اختر تاريخ المغادرة للبحث عن الرحلات المباشرة إلى مطار القاهرة الدولي.', 'Choose a departure date to find direct flights to Cairo International Airport.');
+    } else {
+      const count = t(
+        `${flights.length} رحلة لدى ${groups.size} ناقل · ${current.date}`,
+        `${flights.length} flights across ${groups.size} carriers · ${current.date}`
+      );
+      const details = !current.result.complete
+        ? (current.result.retryAfter > 0
+          ? t('النتائج جزئية. سيستأنف البحث تلقائيًا عند انتهاء مهلة مزود البيانات.', 'Partial results. Search will resume automatically after the provider’s rate-limit cooldown.')
+          : t('النتائج جزئية. اضغط أكمل البحث لجلب بقية الجدول.', 'Partial results. Choose Continue search to retrieve more flights.'))
+        : (flights.length ? t('المصدر Aviationstack. أوقات الجدول وطراز الطائرة قد تتغير.', 'Source: Aviationstack. Scheduled times and aircraft may change.')
+          : t('لم يُرجع المزود نتائج مطابقة.', 'The provider returned no matching flights.'));
+      scheduleStatus.textContent = count + ' · ' + details;
     }
 
-    flightsListEl.innerHTML = flights.map((f) => {
-      const isCmp = compareFlights.some((item) => item.flightCode === f.flightCode);
-      const isActiveMap = activeFlightForMap?.flightCode === f.flightCode;
+    function renderFlight(f) {
+      const isCmp = compareFlights.some((item) => item.id === f.id);
+      const isActiveMap = activeFlightForMap?.id === f.id;
       return `
         <article class="flight-card ticks ${isActiveMap ? 'selected' : ''}">
           <span class="tk" aria-hidden="true"></span>
@@ -772,8 +651,8 @@
             <div class="airline-badge-wrap">
               ${getAirlineLogo(f.airlineCode || f.flightCode.slice(0, 2), f.airline)}
               <div>
-                <div class="fc-airline">${airlineName(f)}</div>
-                <div class="fc-aircraft">${f.aircraft}</div>
+                <div class="fc-airline">${escapeHtml(airlineName(f))}</div>
+                <div class="fc-aircraft">${escapeHtml(f.aircraft || t("الطائرة غير محددة", "Aircraft not specified"))}</div>
               </div>
             </div>
             <bdi class="fc-code">${f.flightCode}</bdi>
@@ -783,60 +662,52 @@
             <span class="fc-terminal">${t('الوصول','Arrival')}: ${terminal(f)}</span>
           </div>
           <div class="fc-timeline">
-            <div class="fc-time"><strong>${t(f.departTime, f.departTime.replace('ص','AM').replace('م','PM'), f.departTime.replace(/[صم]/g,'').trim())}</strong><small>${city.iata}</small></div>
-            <div class="fc-line"><span>${duration(f)}</span><small>${f.type === 'direct' ? t('مباشر','Direct','Direct') : f.transitHub?.iata}</small></div>
-            <div class="fc-time"><strong>${t(f.arriveTime, f.arriveTime.replace('ص','AM').replace('م','PM'), f.arriveTime.replace(/[صم]/g,'').trim())}</strong><small>CAI</small></div>
+            <div class="fc-time"><strong>${escapeHtml(f.departTime)}</strong><small>${city.iata}</small></div>
+            <div class="fc-line"><span>${f.status === "cancelled" ? t("ملغاة", "Cancelled") : ""}</span><small>${f.type === 'direct' ? t('مباشر','Direct','Direct') : f.transitHub?.iata}</small></div>
+            <div class="fc-time"><strong>${escapeHtml(f.arriveTime)}</strong><small>CAI${f.arrivalDate && f.arrivalDate !== current?.date ? " · " + escapeHtml(f.arrivalDate) : ""}</small></div>
           </div>
           ${f.type === 'transit' && f.transitHub ? `<div class="fc-transit-note">${t('محطة الترانزيت','Connection','Correspondance')}: ${f.transitHub.iata} · ${t('مدة الانتظار','Layover','Escale')}: ${f.transitHub.layover}</div>` : ''}
           <div class="fc-actions">
-            <button type="button" class="car-book-btn" data-book-flight="${f.flightCode}">${t('احجز كمفورت + سيارة', 'Request Comfort + car', 'Demander Confort + voiture')}</button>
-            <button type="button" class="car-3d-btn" data-map-flight="${f.flightCode}">${t('عرض المسار', 'Show route', 'Afficher le trajet')}</button>
-            <button type="button" class="car-cmp-btn ${isCmp ? 'selected' : ''}" data-cmp-flight="${f.flightCode}" aria-pressed="${isCmp}">${isCmp ? t('بالمقارنة','Selected','Sélectionné') : t('قارن','Compare','Comparer')}</button>
+            <button type="button" class="car-book-btn" data-book-flight="${escapeHtml(f.id)}" ${f.status === "cancelled" ? "disabled" : ""}>${t('احجز كمفورت + سيارة', 'Request Comfort + car', 'Demander Confort + voiture')}</button>
+            <button type="button" class="car-3d-btn" data-map-flight="${escapeHtml(f.id)}">${t('عرض المسار', 'Show route', 'Afficher le trajet')}</button>
+            <button type="button" class="car-cmp-btn ${isCmp ? 'selected' : ''}" data-cmp-flight="${escapeHtml(f.id)}" aria-pressed="${isCmp}">${isCmp ? t('بالمقارنة','Selected','Sélectionné') : t('قارن','Compare','Comparer')}</button>
           </div>
         </article>
       `;
-    }).join('');
+    }
+
+    flightsListEl.classList.add('flight-schedule-results');
+    flightsListEl.innerHTML = [...groups.values()]
+      .sort((a, b) => airlineName(a[0]).localeCompare(airlineName(b[0]), language()))
+      .map(group => `
+        <section class="flight-carrier-group">
+          <h3>${escapeHtml(airlineName(group[0]))} · <bdi>${group[0].airlineCode}</bdi> · ${group.length} ${t('رحلة', 'flights')}</h3>
+          <div class="flights-list">${group.map(renderFlight).join('')}</div>
+        </section>
+      `).join('');
   }
 
   function renderSmartAdvice(country, city) {
     if (!adviceEl || !country) return;
-    const allFlights = (country.cities || []).flatMap((ct) => ct.flights || []);
-    const directFlights = allFlights.filter((f) => f.type === 'direct').sort((a, b) => a.durationMinutes - b.durationMinutes);
-    const transitFlights = allFlights.filter((f) => f.type === 'transit').sort((a, b) => a.durationMinutes - b.durationMinutes);
-    const cityFlights = city?.flights || [];
-    const bestCityDirect = [...cityFlights].filter((f) => f.type === 'direct').sort((a, b) => a.durationMinutes - b.durationMinutes)[0] || null;
-    const bestCityTransit = [...cityFlights].filter((f) => f.type === 'transit').sort((a, b) => a.durationMinutes - b.durationMinutes)[0] || null;
-    const fastestTransit = bestCityTransit || transitFlights[0];
+    const directFlights = (city?.flights || []).filter(flight => flight.status !== 'cancelled');
+    const bestCityDirect = directFlights.find(flight => flight.id === activeFlightForMap?.id) || directFlights[0];
     const ov = country.overland;
     const originName = city ? cityName(city) : countryName(country);
-    const bestFlight = bestCityDirect || fastestTransit;
-    let recommendationText = t('اختر مدينة المغادرة لعرض الخيارات المتوفرة.', 'Choose your departure city to see available routes.', 'Choisissez votre ville de départ pour afficher les itinéraires.');
-    if (bestFlight) {
-      const type = bestCityDirect ? t('رحلة مباشرة','Direct flight','Vol direct') : t('رحلة مع توقف','Connecting flight','Vol avec escale');
-      recommendationText = `${type}: ${airlineName(bestFlight)} · ${duration(bestFlight)} · ${terminal(bestFlight)}.`;
-    }
+    let recommendationText = bestCityDirect
+      ? t('قارن الرحلات المباشرة في الجدول حسب الناقل ووقت المغادرة.', 'Compare direct flights by carrier and departure time in the schedule.')
+      : t('اختر مطار المغادرة والتاريخ للبحث عن الرحلات.', 'Choose a departure airport and date to look up flights.');
     if (ov) {
       recommendationText += ` ${t('المسار البري','Overland route','Itinéraire terrestre')}: ${landRoute(ov)} (${landEstimate(ov.estimatedHours, t('ساعة','h','h'))}).`;
     }
 
     const routeCards = [];
     if (bestCityDirect) {
-      const isActive = activeMode === 'air' && activeFlightForMap?.flightCode === bestCityDirect.flightCode;
+      const isActive = activeMode === 'air' && activeFlightForMap?.id === bestCityDirect.id;
       routeCards.push(`
-        <button type="button" class="smart-route-opt ${isActive ? 'active' : ''}" data-pick-route="direct" data-flight-code="${bestCityDirect.flightCode}">
-          <span class="sr-badge gold">${t('الأسرع · مباشر','Fastest · Direct','Le plus rapide · Direct')}</span>
+        <button type="button" class="smart-route-opt ${isActive ? 'active' : ''}" data-pick-route="direct" data-flight-code="${bestCityDirect.id}">
+          <span class="sr-badge gold">${t('رحلة مباشرة','Direct flight')}</span>
           <strong>${originName}${arrow()}${cairo()} (CAI)</strong>
-          <small>${airlineName(bestCityDirect)} · ${duration(bestCityDirect)} · ${terminal(bestCityDirect)}</small>
-        </button>
-      `);
-    }
-    if (bestCityTransit) {
-      const isActive = activeMode === 'air' && activeFlightForMap?.flightCode === bestCityTransit.flightCode;
-      routeCards.push(`
-        <button type="button" class="smart-route-opt ${isActive ? 'active' : ''}" data-pick-route="transit" data-flight-code="${bestCityTransit.flightCode}">
-          <span class="sr-badge sky">${t('مسار ترانزيت منطقي','Connecting route','Itinéraire avec escale')}</span>
-          <strong>${[originName, cityName(bestCityTransit.transitHub), cairo()].filter(Boolean).join(arrow())}</strong>
-          <small>${airlineName(bestCityTransit)} · ${duration(bestCityTransit)}</small>
+          <small>${escapeHtml(airlineName(bestCityDirect))} · ${terminal(bestCityDirect)}</small>
         </button>
       `);
     }
@@ -860,7 +731,6 @@
           <h2>${getCountryFlagHtml(country.code)} <span>${t('خيارات الوصول من', 'Travel options from', 'Options de voyage depuis')} ${originName}</span></h2>
           <div class="advice-badges">
             ${directFlights.length ? `<span class="advice-pill">${directFlights.length} ${t('رحلة مباشرة','direct flights','vols directs')}</span>` : ''}
-            ${transitFlights.length ? `<span class="advice-pill sky">${transitFlights.length} ${t('خيار ترانزيت','connections','correspondances')}</span>` : ''}
             ${ov ? `<span class="advice-pill">${t('متاح برياً','Overland available','Trajet terrestre disponible')} (${ov.countriesPassed.length} ${t('دول','countries','pays')})</span>` : `<span class="advice-pill dim">${t('وصول جوي فقط','Air travel only','Avion uniquement')}</span>`}
           </div>
         </div>
@@ -881,10 +751,8 @@
           return;
         }
         const fCode = btn.dataset.flightCode;
-        const foundFlight = (city?.flights || []).find((f) => f.flightCode === fCode);
+        const foundFlight = (city?.flights || []).find((f) => f.id === fCode);
         if (foundFlight) activeFlightForMap = foundFlight;
-        activeFlightType = 'all';
-        document.querySelectorAll('[data-ftype]').forEach((b) => b.classList.toggle('active', b.dataset.ftype === 'all'));
         switchMode('air');
       });
     });
@@ -901,8 +769,63 @@
     });
   }
 
+  function clearFlightSearch() {
+    if (flightSearch) {
+      clearTimeout(flightSearch.timer);
+      flightSearch.city.flights = [];
+    }
+    flightSearch = null;
+    activeFlightForMap = null;
+    scheduleFilter.value = '';
+    compareFlights = [];
+    updateCompareBar();
+  }
+
+  scheduleDate.addEventListener('change', () => {
+    clearFlightSearch();
+    renderCurrentMode();
+  });
+  scheduleFilter.addEventListener('input', renderAirMode);
+  scheduleForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const { city } = getSelectedContext();
+    if (!city) return;
+    if (flightSearch?.city === city && flightSearch.date === scheduleDate.value && !flightSearch.result?.complete) {
+      clearTimeout(flightSearch.timer);
+    } else {
+      clearFlightSearch();
+      flightSearch = { city, date: scheduleDate.value };
+    }
+    await fetchSchedule(flightSearch);
+  });
+
+  async function fetchSchedule(search) {
+    const { city } = search;
+    search.loading = true;
+    search.error = false;
+    renderCurrentMode();
+    try {
+      const params = new URLSearchParams({ dep_iata: city.iata, date: search.date });
+      const response = await fetch('/api/flights/live?' + params);
+      if (!response.ok) throw new Error('Schedule unavailable');
+      const result = await response.json();
+      if (flightSearch !== search) return;
+      city.flights = result.flights.map(flight => ({ ...flight, id: flight.flightCode + ':' + flight.departTime }));
+      search.result = result;
+      if (!result.complete && result.retryAfter > 0) {
+        search.timer = setTimeout(() => fetchSchedule(search), result.retryAfter * 1000);
+      }
+    } catch {
+      if (flightSearch !== search) return;
+      search.error = true;
+    }
+    search.loading = false;
+    renderCurrentMode();
+  }
+
   function renderCurrentMode() {
     const { country, city } = getSelectedContext();
+    if (flightSearch && flightSearch.city !== city) clearFlightSearch();
     if (activeMode === 'overland') {
       renderOverlandMode();
     } else {
@@ -940,7 +863,7 @@
       let matched = null;
       for (const c of data.countries) {
         for (const ct of c.cities) {
-          const f = ct.flights.find((item) => item.flightCode.toUpperCase().replace(/\s+/g, '').includes(q));
+          const f = ct.flights.find((item) => item.flightCode.toUpperCase().replace(/\s+/g, '') === q);
           if (f) { matched = { c, ct, f }; break; }
         }
         if (matched) break;
@@ -954,10 +877,10 @@
         activeFlightForMap = matched.f;
         switchMode('air');
         if (pnrStatus) {
-          pnrStatus.innerHTML = `<span style="color:#4ade80;font-weight:700;">تم العثور على الرحلة ${matched.f.flightCode} (${matched.f.airline})</span> — ${matched.ct.name} ← مطار القاهرة (${matched.f.terminal}).`;
+          pnrStatus.innerHTML = `<span style="color:#4ade80;font-weight:700;">تم العثور على الرحلة ${matched.f.flightCode} (${escapeHtml(matched.f.airline)})</span> — ${matched.ct.name} ← مطار القاهرة (${terminal(matched.f)}).`;
         }
       } else if (pnrStatus) {
-        pnrStatus.textContent = 'لم يتم العثور على الرمز في الجداول المرجعية — يمكنك متابعة الحجز وسيتحقق فريق المطار من رقم الرحلة والـ PNR مباشرة.';
+        pnrStatus.textContent = 'ابحث أولًا عن جدول مدينة المغادرة وتاريخ الرحلة، أو أرفق رمز الرحلة ورقم الحجز لفريق المطار.';
       }
     });
   }
@@ -971,16 +894,6 @@
     });
   }
 
-  document.querySelectorAll('[data-ftype]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeFlightType = btn.dataset.ftype;
-      document.querySelectorAll('[data-ftype]').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      renderCurrentMode();
-    });
-  });
-
-  if (sortSelect) sortSelect.addEventListener('change', renderCurrentMode);
   if (countrySelect) {
     countrySelect.addEventListener('change', () => {
       populateCities(countrySelect.value);
@@ -1016,7 +929,7 @@
 
   function syncCompareButtons() {
     flightsListEl.querySelectorAll('[data-cmp-flight]').forEach(button => {
-      const selected = compareFlights.some(flight => flight.flightCode === button.dataset.cmpFlight);
+      const selected = compareFlights.some(flight => flight.id === button.dataset.cmpFlight);
       button.classList.toggle('selected', selected);
       button.setAttribute('aria-pressed', String(selected));
       button.textContent = selected ? t('بالمقارنة','Selected','Sélectionné') : t('قارن','Compare','Comparer');
@@ -1027,7 +940,7 @@
     const { country, city, arrDate, depDate, days, pnr } = getSelectedContext();
     const mapBtn = e.target.closest('[data-map-flight]');
     if (mapBtn) {
-      activeFlightForMap = city.flights.find((f) => f.flightCode === mapBtn.dataset.mapFlight);
+      activeFlightForMap = city.flights.find((f) => f.id === mapBtn.dataset.mapFlight);
       renderCurrentMode();
       const mapRegion = document.querySelector('.fl-map-wrap');
       mapRegion?.focus({ preventScroll: true });
@@ -1037,7 +950,7 @@
 
     const bookBtn = e.target.closest('[data-book-flight]');
     if (bookBtn) {
-      const f = city.flights.find((x) => x.flightCode === bookBtn.dataset.bookFlight);
+      const f = city.flights.find((x) => x.id === bookBtn.dataset.bookFlight);
       const q = new URLSearchParams({
         service: 'both',
         country: `${country.name} (${city.name})`,
@@ -1054,9 +967,9 @@
 
     const cmpBtn = e.target.closest('[data-cmp-flight]');
     if (cmpBtn) {
-      const f = city.flights.find((x) => x.flightCode === cmpBtn.dataset.cmpFlight);
+      const f = city.flights.find((x) => x.id === cmpBtn.dataset.cmpFlight);
       if (!f) return;
-      const idx = compareFlights.findIndex((x) => x.flightCode === f.flightCode);
+      const idx = compareFlights.findIndex((x) => x.id === f.id);
       if (idx >= 0) compareFlights.splice(idx, 1);
       else if (compareFlights.length < 2) compareFlights.push(f);
       else {
@@ -1088,11 +1001,10 @@
           ${[a, b].map((f) => `
             <div style="padding:14px;border-radius:var(--radius-btn);background:rgba(255,255,255,.03);border:1px solid var(--line);display:grid;gap:8px;">
               <strong style="color:var(--ice);font-size:17px;">${f.flightCode}</strong>
-              <span style="color:var(--white);font-weight:700;">${f.airline}</span>
+              <span style="color:var(--white);font-weight:700;">${escapeHtml(f.airline)}</span>
               <span style="color:var(--titanium-dim);font-size:13px;">${t('النوع','Type','Type')}: ${f.type === 'direct' ? t('مباشر','Direct','Direct') : t('ترانزيت','Connection','Correspondance') + ' (' + (f.transitHub?.iata || '') + ')'}</span>
-              <span style="color:var(--titanium);font-size:13px;"> ${t('الإقلاع ← الوصول','Departure → arrival','Départ → arrivée')}: ${f.departTime} ← ${f.arriveTime}</span>
-              <span style="color:var(--titanium);font-size:13px;">${t('المدة','Duration','Durée')}: ${t(f.duration, f.durationMinutes + ' min', f.durationMinutes + ' min')}</span>
-              <span style="color:var(--titanium);font-size:13px;">${t('صالة الوصول','Arrival terminal','Terminal d’arrivée')}: ${String(f.terminal || '').replace('صالة', t('صالة','Terminal','Terminal'))}</span>
+              <span style="color:var(--titanium);font-size:13px;"> ${t('الإقلاع ← الوصول','Departure → arrival','Départ → arrivée')}: ${escapeHtml(f.departTime)} ← ${escapeHtml(f.arriveTime)}</span>
+              <span style="color:var(--titanium);font-size:13px;">${t('صالة الوصول','Arrival terminal','Terminal d’arrivée')}: ${terminal(f)}</span>
             </div>
           `).join('')}
         </div>
@@ -1244,7 +1156,7 @@
     }
 
     gridEl.innerHTML = list.map((c) => {
-      const count = c.cities.reduce((s, ct) => s + ct.flights.length, 0);
+      const count = c.cities.length;
       const topCities = c.cities.slice(0, 3);
       const fillerRows = [];
       if (topCities.length < 3) {
@@ -1281,7 +1193,6 @@
             ${topCities.map((ct) => `
               <div class="city-row" data-pick-country="${c.id}" data-pick-city="${ct.iata}">
                 <strong>${cityName(ct)} <bdi class="city-iata">${ct.iata}</bdi></strong>
-                <span class="city-flight-codes" dir="ltr">${ct.flights.slice(0, 2).map((f) => f.flightCode).join(' · ')}</span>
               </div>
             `).join('')}
             ${fillerRows.join('')}
@@ -1347,7 +1258,7 @@
   const initial = getSelectedContext();
   const location = await window.EEI18N?.locationDefaults;
   const current = getSelectedContext();
-  if (current.country === initial.country && current.city === initial.city && location?.countryCode && location.countryCode !== 'EG') {
+  if (!flightSearch && current.country === initial.country && current.city === initial.city && location?.countryCode && location.countryCode !== 'EG') {
     selectCountryByCode(location?.countryCode);
   }
 })();

@@ -1,3 +1,4 @@
+const { searchFlights, todayInCairo } = require('./flight-schedule');
 const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -255,6 +256,10 @@ app.get('/api/flights', (_req, res) => {
     const data = readJsonData('flights.json');
     res.json({
       ...data,
+      countries: data.countries.map(country => ({
+        ...country,
+        cities: country.cities.map(({ flights, ...city }) => city)
+      })),
       liveApiEnabled: Boolean(getAviationstackApiKey())
     });
   } catch {
@@ -313,39 +318,25 @@ app.get('/api/geo', async (req, res) => {
 });
 
 app.get('/api/flights/live', async (req, res) => {
-  const apiKey = getAviationstackApiKey();
-  if (!apiKey) {
-    return res.json({
-      mode: 'reference',
-      message: 'الوضع المرجعي مفعّل — يتوفر جدول الرحلات العالمي المعتمد.',
-      flights: []
-    });
+  const origin = String(req.query.dep_iata || '').trim().toUpperCase();
+  const today = todayInCairo();
+  const date = String(req.query.date || today);
+  const parsed = new Date(date + 'T00:00:00Z');
+  const lastDate = new Date(today + 'T00:00:00Z');
+  lastDate.setUTCFullYear(lastDate.getUTCFullYear() + 1);
+  if (!/^[A-Z]{3}$/.test(origin) || origin === 'CAI' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date ||
+      date < today || parsed > lastDate) {
+    return res.status(400).json({ error: 'invalid_search', flights: [] });
   }
 
+  const apiKey = getAviationstackApiKey();
+  if (!apiKey) return res.status(503).json({ error: 'flight_data_unavailable', flights: [] });
+
   try {
-    const depIata = String(req.query.dep_iata || '').replace(/[^A-Z]/gi, '').toUpperCase().slice(0, 3);
-    const params = new URLSearchParams({ access_key: apiKey, arr_iata: 'CAI', limit: '25' });
-    if (depIata) params.set('dep_iata', depIata);
-    const resp = await fetch(`http://api.aviationstack.com/v1/flights?${params.toString()}`, {
-      signal: AbortSignal.timeout(5000)
-    });
-    const json = await resp.json();
-    const flights = (json.data || []).map((f) => ({
-      flightCode: f.flight?.iata || f.flight?.number || '—',
-      airline: f.airline?.name || '—',
-      aircraft: f.aircraft?.iata || '—',
-      type: 'direct',
-      transitHub: null,
-      departTime: f.departure?.scheduled ? f.departure.scheduled.slice(11, 16) : '—',
-      arriveTime: f.arrival?.scheduled ? f.arrival.scheduled.slice(11, 16) : '—',
-      duration: 'مباشر',
-      durationMinutes: 0,
-      terminal: f.arrival?.terminal ? `صالة ${f.arrival.terminal}` : 'مطار القاهرة',
-      status: f.flight_status || 'scheduled'
-    }));
-    res.json({ mode: 'live', flights });
+    res.json(await searchFlights(apiKey, origin, date, date > today));
   } catch {
-    res.status(502).json({ mode: 'reference', error: 'تعذر الاتصال بخدمة الطيران الحية حالياً', flights: [] });
+    res.status(502).json({ error: 'flight_data_unavailable', flights: [] });
   }
 });
 

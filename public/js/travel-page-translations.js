@@ -2,7 +2,7 @@ window.EEPageTranslations = {
   "en": {
     "الوصول إلى القاهرة جواً وبراً — EIGHTY EIGHT": "Arriving in Cairo by air and land — EIGHTY EIGHT",
     "الوصول إلى القاهرة جواً وبراً": "Arriving in Cairo by air and land",
-    "استعرض رحلات الطيران المباشرة والترانزيت والمسارات البرية إلى القاهرة.": "Browse direct flights, transit, and land routes to Cairo.",
+    "ابحث عن الرحلات المباشرة حسب مطار المغادرة والتاريخ، واستعرض المسارات البرية إلى القاهرة.": "Find direct flights by departure airport and date, and explore overland routes to Cairo.",
     "حدد دولتك وتواريخ السفر": "Select your country and travel dates",
     "الدولة": "Country",
     "مدينة المغادرة (IATA)": "Departure city (IATA)",

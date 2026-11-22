@@ -7,6 +7,20 @@
 .package-grid p { margin-block: 6px 12px; }
 .package-grid .comfort-card { display: grid; align-content: start; }
 .package-grid .btn-copy { align-self: end; }
+.flight-schedule-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.flight-schedule-form .field { min-width: 0; }
+.flight-schedule-form input { min-width: 0; }
+.fl-main .flights-list.flight-schedule-results { display: grid; grid-template-columns: minmax(0, 1fr); }
+.flight-carrier-group { display: grid; gap: 10px; min-width: 0; }
+.flight-carrier-group h3 { font-size: 16px; color: var(--ice); }
+.flight-carrier-group .flights-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+}
 .flight-source { color: var(--titanium-dim); display: block; margin-block: 8px; }
 .fl-planner, .fl-hub > *, .fl-planner .field, .advisor-input-row > textarea { min-width: 0; }
 .fl-planner .ee-select, .pnr-lookup-box input { max-width: 100%; }
