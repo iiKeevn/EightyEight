@@ -8,6 +8,7 @@
     "dev": "node --watch app.js"
   },
   "dependencies": {
-    "express": "^5.2.1"
+    "express": "^5.2.1",
+    "terser": "^5.51.4"
   }
 }

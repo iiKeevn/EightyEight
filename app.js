@@ -254,6 +254,38 @@ app.use((req, res, next) => {
 });
 
 app.use('/api', apiLimiter);
+if (process.env.NODE_ENV === 'production') {
+  const { minify_sync: minify } = require('terser');
+  const scriptsDir = path.join(__dirname, 'public', 'js');
+  const scripts = new Map();
+  for (const file of fs.readdirSync(scriptsDir, { withFileTypes: true })) {
+    if (!file.isFile() || !file.name.endsWith('.js')) continue;
+    const source = fs.readFileSync(path.join(scriptsDir, file.name), 'utf8');
+    const { code } = minify({ [file.name]: source }, {
+      compress: false,
+      mangle: true,
+      format: { comments: false }
+    });
+    scripts.set(file.name, code);
+  }
+
+  app.use((req, res, next) => {
+    let scriptPath;
+    try {
+      scriptPath = path.posix.normalize(decodeURIComponent(req.path).replace(/\\/g, '/'));
+    } catch {
+      return res.sendStatus(400);
+    }
+    if (!/^\/js(?:\/|$)/i.test(scriptPath)) return next();
+    if (req.method !== 'GET' && req.method !== 'HEAD') return res.sendStatus(405);
+    const script = scripts.get(scriptPath.slice('/js/'.length));
+    if (script === undefined) return res.sendStatus(404);
+    res.vary('Accept-Encoding');
+    res.set('Cache-Control', 'public, max-age=600, must-revalidate');
+    return res.type('text/javascript').send(script);
+  });
+}
+
 app.use(express.static(path.join(__dirname, 'public'), {
   dotfiles: 'deny',
   etag: true,
