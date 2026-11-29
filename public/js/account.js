@@ -378,19 +378,18 @@
         </div>
 
         <section class="acc-list-card">
-          <h3 style="margin:0 0 16px;color:var(--ice);">إعدادات الحساب والدولة والأمان (OTP)</h3>
-          <div id="profMsg" class="acc-msg" role="status"></div>
-          <form id="custProfileForm" style="display:grid;gap:16px;min-width:0;">
+          <form id="custProfileForm" class="acc-settings-form">
+            <h3 class="acc-settings-title">إعدادات الحساب</h3>
             <div class="acc-profile-fields">
               <div class="field">
                 <label for="pfName">الاسم الكامل</label>
                 <input type="text" id="pfName" class="ee-input" value="${esc(customer.name)}" required>
               </div>
               <div class="field">
-                <label>دولتك</label>
+                <label id="pfCountryLabel">الدولة</label>
                 <div class="acc-country-wrap" id="accCountryWrap">
                   <input type="hidden" id="pfCountry" value="${esc(countryObj.iso.toUpperCase())}">
-                  <button type="button" class="acc-country-btn" id="accCountryBtn" aria-haspopup="listbox" aria-expanded="false">
+                  <button type="button" class="acc-country-btn" id="accCountryBtn" aria-labelledby="pfCountryLabel accCountryLabel" aria-haspopup="listbox" aria-expanded="false">
                     <span class="acc-country-val">
                       <img class="acc-country-flag" id="accCountryFlag" src="https://flagcdn.com/w40/${esc(countryObj.iso)}.png" alt="${esc(countryObj.iso.toUpperCase())}">
                       <span id="accCountryLabel">${esc(countryObj.name)}</span>
@@ -404,38 +403,43 @@
                 </div>
               </div>
               <div class="field acc-profile-phone">
-                <label for="pfPhone">رقم الجوال (مع رمز الدولة للتعبئة التلقائية)</label>
+                <label for="pfPhone">رقم الجوال</label>
                 <input type="tel" id="pfPhone" data-ee-phone data-dial-code="${esc(dial)}" data-iso="${esc(iso)}" class="ee-input" dir="ltr" value="${esc(localNum)}" placeholder="114 200 9426">
               </div>
             </div>
-            <div style="display:grid;grid-template-columns:1fr;gap:10px;">
+            <h4 class="acc-security-title">الأمان</h4>
+            <div class="acc-security-row">
               <label class="acc-toggle-card">
-                <span><strong style="display:block;font-size:13.5px;">التحقق برمز OTP عند تسجيل الدخول</strong><small style="color:var(--titanium-dim);">عند التفعيل يُطلب رمز OTP بعد إدخال كلمة المرور، وعند الإيقاف تدخل مباشرة</small></span>
+                <span><strong style="display:block;font-size:13.5px;">التحقق عند تسجيل الدخول</strong><small style="color:var(--titanium-dim);">اطلب رمز تحقق بعد إدخال كلمة المرور.</small></span>
                 <span class="acc-switch">
                   <input type="checkbox" id="pfOtpEnabled" ${customer.otpEnabled !== false ? 'checked' : ''}>
                   <span class="acc-switch-track" aria-hidden="true"></span>
                 </span>
               </label>
+              <button type="submit" class="btn btn-primary">حفظ الإعدادات</button>
             </div>
-            <div><button type="submit" class="btn btn-primary">حفظ بيانات الحساب والدولة والأمان</button></div>
+            <div id="profMsg" class="acc-msg" role="status"></div>
           </form>
 
-          <hr style="border:0;border-top:1px solid rgba(255,255,255,.08);margin:20px 0;">
-          <h4 style="margin:0 0 10px;color:var(--white);font-size:15px;">${customer.hasPassword ? 'تغيير كلمة المرور' : 'تعيين كلمة مرور للحساب'}</h4>
-          <div id="passMsg" class="acc-msg" role="status"></div>
-          <form id="custPassForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px;align-items:end;min-width:0;">
-            ${customer.hasPassword ? `
-              <div class="field" style="margin:0;">
-                <label for="pfCurrPass">كلمة المرور الحالية</label>
-                <input type="password" id="pfCurrPass" class="ee-input" dir="ltr" required>
+          <div class="acc-password-section">
+            <h4>${customer.hasPassword ? 'تغيير كلمة المرور' : 'تعيين كلمة مرور للحساب'}</h4>
+            <form id="custPassForm" class="acc-settings-form">
+              <div class="acc-password-fields">
+                ${customer.hasPassword ? `
+                  <div class="field">
+                    <label for="pfCurrPass">كلمة المرور الحالية</label>
+                    <input type="password" id="pfCurrPass" class="ee-input" dir="ltr" autocomplete="current-password" required>
+                  </div>
+                ` : ''}
+                <div class="field">
+                  <label for="pfNewPass">كلمة المرور الجديدة (8 أحرف على الأقل)</label>
+                  <input type="password" id="pfNewPass" class="ee-input" dir="ltr" autocomplete="new-password" required>
+                </div>
               </div>
-            ` : ''}
-            <div class="field" style="margin:0;">
-              <label for="pfNewPass">كلمة المرور الجديدة (8 أحرف على الأقل)</label>
-              <input type="password" id="pfNewPass" class="ee-input" dir="ltr" required>
-            </div>
-            <button type="submit" class="btn-copy" style="height:48px;">${customer.hasPassword ? 'تحديث كلمة المرور' : 'حفظ كلمة المرور'}</button>
-          </form>
+              <button type="submit" class="btn-copy acc-password-submit">${customer.hasPassword ? 'تحديث كلمة المرور' : 'حفظ كلمة المرور'}</button>
+              <div id="passMsg" class="acc-msg" role="status"></div>
+            </form>
+          </div>
         </section>
 
         <section class="acc-list-card">
