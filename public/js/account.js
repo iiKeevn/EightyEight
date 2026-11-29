@@ -332,22 +332,22 @@
 
         <section class="acc-profile-card ticks">
           <span class="tk" aria-hidden="true"></span>
-          <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
-            <div style="display:flex;flex-direction:column;align-items:center;">
+          <div class="acc-profile-identity">
+            <div class="acc-profile-avatar">
               <div class="acc-avatar" id="custAvatarPreview">${avatarHtml}</div>
               <button type="button" id="custAvatarEditBtn" class="acc-avatar-edit">
                 <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
                 <span>تخصيص الأفتار</span>
               </button>
             </div>
-            <div>
+            <div class="acc-profile-details">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <h2 style="margin:0;font-size:21px;color:var(--white);">${esc(customer.name)}</h2>
                 <span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(52,211,153,.14);color:#34d399;border:1px solid rgba(52,211,153,.3);">موثّق</span>
                 ${customer.hasGoogle ? '<span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(238,188,69,.14);color:var(--ice);border:1px solid rgba(238,188,69,.3);">Google</span>' : ''}
                 ${customer.isAdmin ? `<span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(238,188,69,.18);color:var(--ice);border:1px solid rgba(238,188,69,.42);">${esc(customer.adminRoleLabel || 'مشرف')}</span>` : ''}
               </div>
-              <div style="font-size:13.5px;color:var(--titanium-dim);margin-top:4px;" dir="ltr">${esc(customer.email)}</div>
+              <div class="acc-profile-email"><bdi dir="ltr">${esc(customer.email)}</bdi></div>
               <div style="margin-top:7px;font-size:12px;color:var(--ice);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span>الجوال المحفوظ: <bdi dir="ltr">${esc(customer.phone || 'غير مضاف')}</bdi></span>
                 <span style="display:inline-flex;align-items:center;gap:5px;">· <img src="https://flagcdn.com/w40/${esc(countryObj.iso)}.png" alt="" style="width:18px;height:13px;border-radius:2px;object-fit:cover;"> ${esc(countryObj.name)}</span>
@@ -355,7 +355,7 @@
               </div>
             </div>
           </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <div class="acc-profile-actions">
             ${customer.isAdmin ? `<a href="/admin" class="btn btn-primary" style="text-decoration:none;">${customer.adminRole === 'driver' ? 'مهام السائق وجدولي' : 'لوحة الإدارة'}</a>` : ''}
             <a href="/booking" class="btn ${customer.isAdmin ? 'btn-copy' : 'btn-primary'}" style="text-decoration:none;">حجز جديد</a>
             <button type="button" id="custLogoutBtn" class="btn-copy">تسجيل الخروج</button>
@@ -381,12 +381,12 @@
           <h3 style="margin:0 0 16px;color:var(--ice);">إعدادات الحساب والدولة والأمان (OTP)</h3>
           <div id="profMsg" class="acc-msg" role="status"></div>
           <form id="custProfileForm" style="display:grid;gap:16px;min-width:0;">
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px;min-width:0;">
-              <div class="field" style="margin:0;">
+            <div class="acc-profile-fields">
+              <div class="field">
                 <label for="pfName">الاسم الكامل</label>
                 <input type="text" id="pfName" class="ee-input" value="${esc(customer.name)}" required>
               </div>
-              <div class="field" style="margin:0;">
+              <div class="field">
                 <label>دولتك</label>
                 <div class="acc-country-wrap" id="accCountryWrap">
                   <input type="hidden" id="pfCountry" value="${esc(countryObj.iso.toUpperCase())}">
@@ -403,7 +403,7 @@
                   </div>
                 </div>
               </div>
-              <div class="field" style="margin:0;grid-column:1 / -1;">
+              <div class="field acc-profile-phone">
                 <label for="pfPhone">رقم الجوال (مع رمز الدولة للتعبئة التلقائية)</label>
                 <input type="tel" id="pfPhone" data-ee-phone data-dial-code="${esc(dial)}" data-iso="${esc(iso)}" class="ee-input" dir="ltr" value="${esc(localNum)}" placeholder="114 200 9426">
               </div>
