@@ -4,19 +4,131 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <title>تسجيل الدخول — EIGHTY EIGHT</title>
+  <title>Eighty Eight</title>
+  <link rel="icon" type="image/png" href="/assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/admin.css?v=20261126-11">
+  <style>
+    @keyframes loginCardIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+    body{background:#070707;color:#f8f9fb;overflow-x:hidden}
+    .adm-login-wrap{
+      position:relative;min-height:100dvh;display:flex;flex-direction:column;
+      justify-content:center;align-items:center;padding:86px 20px 36px;
+      background:
+        radial-gradient(65% 45% at 50% 0%,rgba(238,188,69,.11),transparent 65%),
+        linear-gradient(180deg,#070707 0%,#0a0a0a 100%);
+    }
+    .adm-login-grid-bg{
+      position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.22;
+      background-image:
+        linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
+      background-size:48px 48px;
+    }
+    .adm-login-top{
+      position:fixed;top:0;inset-inline:0;z-index:20;
+      display:flex;align-items:center;justify-content:space-between;gap:12px;
+      padding:14px clamp(16px,4vw,42px);
+      background:rgba(7,7,7,.88);backdrop-filter:blur(12px);
+      border-bottom:1px solid rgba(255,255,255,.08);
+    }
+    .adm-login-top-badge{
+      display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:4px;
+      background:#0a0a0a;border:1px solid rgba(238,188,69,.32);
+      color:#eebc45;font-size:11px;font-weight:800;letter-spacing:.12em;direction:ltr;
+    }
+    .adm-login-top-badge i{width:6px;height:6px;border-radius:50%;background:#34d399;box-shadow:0 0 8px rgba(52,211,153,.7)}
+    .adm-login-card{
+      position:relative;z-index:2;width:min(460px,100%);
+      background:#0a0a0a;border:1px solid rgba(238,188,69,.38);border-radius:5px;
+      padding:32px 28px;
+      box-shadow:0 30px 90px rgba(0,0,0,.88),inset 0 1px 0 rgba(255,255,255,.06);
+      animation:loginCardIn .4s cubic-bezier(.22,1,.36,1) both;
+    }
+    .adm-login-brand{text-align:center;margin-bottom:22px}
+    .adm-login-brand img{height:46px;width:auto;filter:drop-shadow(0 0 14px rgba(238,188,69,.22))}
+    .adm-login-brand h1{margin:14px 0 6px;font-size:21px;font-weight:800;color:#fff}
+    .adm-login-brand p{margin:0;font-size:13px;color:#9aa1ac;line-height:1.7}
+    .adm-login-notice{
+      display:none;margin-bottom:16px;padding:10px 12px;border-radius:4px;
+      background:rgba(238,188,69,.09);border:1px solid rgba(238,188,69,.34);
+      color:#eebc45;font-size:12.5px;line-height:1.65;text-align:center;font-weight:700;
+    }
+    .adm-login-notice.show{display:block}
+    .adm-google-btn{
+      width:100%;height:46px;border-radius:4px;border:1px solid rgba(255,255,255,.14);
+      background:#121212;color:#f8f9fb;font-size:13.5px;font-weight:700;
+      display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;
+      transition:border-color .18s ease,background .18s ease;
+    }
+    .adm-google-btn:hover{border-color:#eebc45;background:#171717}
+    .adm-div{display:flex;align-items:center;gap:10px;margin:16px 0;color:#9aa1ac;font-size:12px}
+    .adm-div::before,.adm-div::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.1)}
+    .adm-tabs{
+      display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:16px;
+      background:#070707;padding:4px;border-radius:4px;border:1px solid rgba(255,255,255,.08);
+    }
+    .adm-tab{
+      padding:9px;border:1px solid transparent;border-radius:4px;background:transparent;
+      color:#9aa1ac;font-size:13px;font-weight:800;cursor:pointer;transition:all .16s ease;
+    }
+    .adm-tab:hover{color:#fff}
+    .adm-tab.active{background:rgba(238,188,69,.15);border-color:rgba(238,188,69,.42);color:#eebc45}
+    .adm-otp-boxes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;direction:ltr;margin-top:6px}
+    .adm-otp-box{
+      width:100%;min-width:0;height:50px;padding:0;text-align:center;font-size:20px;font-weight:800;
+      border-radius:4px;background:#070707;border:1px solid rgba(255,255,255,.12);color:#eebc45;outline:none;
+      transition:border-color .18s ease,background .18s ease;
+    }
+    .adm-otp-box:focus{border-color:#eebc45;background:#101010}
+    .adm-otp-box.filled{border-color:rgba(238,188,69,.7);background:rgba(238,188,69,.08)}
+    .adm-btn{border-radius:4px}
+    .adm-btn-primary{
+      background:linear-gradient(135deg,#ffd36a 0%,#eebc45 55%,#d69a10 100%);
+      color:#171003;border:1px solid rgba(255,211,106,.5);
+      box-shadow:0 10px 24px rgba(214,154,16,.22),inset 0 1px 0 rgba(255,255,255,.38);
+    }
+    .adm-login-foot{
+      margin-top:20px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);
+      text-align:center;font-size:11.5px;color:#828893;
+    }
+    @media (max-width:520px){.adm-login-card{padding:24px 18px}.adm-otp-box{height:44px;font-size:17px}}
+  </style>
 </head>
 <body>
-  <main class="login-shell">
-    <section class="login-card" aria-label="تسجيل دخول الإدارة">
-      <div class="login-brand">
+  <div class="adm-login-grid-bg" aria-hidden="true"></div>
+
+  <header class="adm-login-top">
+    <a href="/" class="adm-btn adm-btn-ghost adm-btn-sm">
+      <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      <span>العودة للموقع</span>
+    </a>
+    <span class="adm-login-top-badge"><i aria-hidden="true"></i>EXECUTIVE ACCESS</span>
+  </header>
+
+  <main class="adm-login-wrap">
+    <section class="adm-login-card" aria-label="تسجيل دخول الإدارة">
+      <div class="adm-login-brand">
         <img src="/assets/logo.png" alt="EIGHTY EIGHT">
-        <h1>بوابة الإدارة والتحكم</h1>
-        <p>أدخل البريد الإلكتروني وكلمة المرور للمتابعة</p>
+        <h1 id="loginTitle">بوابة الإدارة والتحكم</h1>
+        <p id="loginSubtitle">دخول المشرفين وفريق التشغيل عبر Google أو البريد الإلكتروني</p>
+      </div>
+
+      <div id="loginNotice" class="adm-login-notice"></div>
+
+      <div id="googleBox" style="display:none;">
+        <a href="/api/auth/google" class="adm-google-btn">
+          <svg width="19" height="19" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.2-1.4 3.6-5.4 3.6-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.1 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"/></svg>
+          المتابعة عبر Google (للمشرفين)
+        </a>
+        <div class="adm-div" id="methodsDiv">أو عبر البريد الإلكتروني</div>
+      </div>
+
+      <div class="adm-tabs" id="authMethodTabs">
+        <button type="button" class="adm-tab active" id="tabPassBtn">كلمة المرور</button>
+        <button type="button" class="adm-tab" id="tabOtpBtn">رمز OTP</button>
       </div>
 
       <div id="loginError" class="adm-error" role="alert"></div>
@@ -30,7 +142,7 @@
         <div class="adm-field">
           <label for="loginPassword">كلمة المرور</label>
           <div class="adm-input-wrap">
-            <input type="password" id="loginPassword" class="adm-input" autocomplete="current-password" dir="ltr" placeholder="••••••••" required style="padding-inline-end:40px;">
+            <input type="password" id="loginPassword" class="adm-input" autocomplete="current-password" dir="ltr" placeholder="••••••••" required style="padding-left:44px;padding-right:13px;">
             <button type="button" id="togglePassBtn" class="adm-pass-toggle" aria-label="إظهار كلمة المرور">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -44,30 +156,144 @@
           تسجيل الدخول
         </button>
       </form>
+
+      <form id="otpForm" style="display:none;" novalidate>
+        <div class="adm-field">
+          <label for="otpEmail">البريد الإلكتروني للمشرف</label>
+          <input type="email" id="otpEmail" class="adm-input" autocomplete="email" dir="ltr" placeholder="name@88eg.xyz" required>
+        </div>
+        <div id="otpCodeStep" style="display:none;">
+          <div class="adm-field">
+            <label>رمز التحقق (6 أرقام)</label>
+            <div class="adm-otp-boxes" id="otpBoxes">
+              <input type="text" class="adm-otp-box" maxlength="1" inputmode="numeric" aria-label="رقم 1">
+              <input type="text" class="adm-otp-box" maxlength="1" inputmode="numeric" aria-label="رقم 2">
+              <input type="text" class="adm-otp-box" maxlength="1" inputmode="numeric" aria-label="رقم 3">
+              <input type="text" class="adm-otp-box" maxlength="1" inputmode="numeric" aria-label="رقم 4">
+              <input type="text" class="adm-otp-box" maxlength="1" inputmode="numeric" aria-label="رقم 5">
+              <input type="text" class="adm-otp-box" maxlength="1" inputmode="numeric" aria-label="رقم 6">
+            </div>
+          </div>
+        </div>
+        <button type="submit" id="otpSubmitBtn" class="adm-btn adm-btn-primary" style="width:100%;margin-top:6px;">
+          إرسال رمز الدخول (OTP)
+        </button>
+      </form>
+
+      <div class="adm-login-foot">EIGHTY EIGHT · القاهرة · بوابة إدارية محمية</div>
     </section>
   </main>
 
   <script>
     (function () {
-      const form = document.getElementById('loginForm');
+      const loginForm = document.getElementById('loginForm');
+      const otpForm = document.getElementById('otpForm');
+      const tabsEl = document.getElementById('authMethodTabs');
+      const tabPassBtn = document.getElementById('tabPassBtn');
+      const tabOtpBtn = document.getElementById('tabOtpBtn');
       const emailEl = document.getElementById('loginEmail');
       const passEl = document.getElementById('loginPassword');
       const errEl = document.getElementById('loginError');
       const btn = document.getElementById('loginSubmitBtn');
       const toggleBtn = document.getElementById('togglePassBtn');
-
-      toggleBtn.addEventListener('click', () => {
-        passEl.type = passEl.type === 'password' ? 'text' : 'password';
-      });
+      const otpEmailEl = document.getElementById('otpEmail');
+      const otpCodeStep = document.getElementById('otpCodeStep');
+      const otpBoxes = Array.from(document.querySelectorAll('.adm-otp-box'));
+      const otpBtn = document.getElementById('otpSubmitBtn');
+      const titleEl = document.getElementById('loginTitle');
+      const subtitleEl = document.getElementById('loginSubtitle');
+      const noticeEl = document.getElementById('loginNotice');
+      const googleBox = document.getElementById('googleBox');
+      const methodsDiv = document.getElementById('methodsDiv');
+      let otpSent = false;
 
       function showError(msg) {
         errEl.textContent = msg;
         errEl.classList.add('show');
       }
-
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
+      function clearError() {
         errEl.classList.remove('show');
+      }
+
+      const urlErr = new URLSearchParams(window.location.search).get('error');
+      if (urlErr === 'not_admin') showError('هذا البريد غير مصرّح له بالدخول إلى لوحة الإدارة.');
+      else if (urlErr === 'method_disabled') showError('طريقة تسجيل الدخول هذه معطّلة حالياً من الإدارة.');
+      else if (urlErr) showError('تعذر إتمام تسجيل الدخول عبر Google، يرجى المحاولة مرة أخرى.');
+
+      function switchMode(mode) {
+        clearError();
+        if (mode === 'otp') {
+          tabOtpBtn.classList.add('active');
+          tabPassBtn.classList.remove('active');
+          loginForm.style.display = 'none';
+          otpForm.style.display = 'block';
+        } else {
+          tabPassBtn.classList.add('active');
+          tabOtpBtn.classList.remove('active');
+          loginForm.style.display = 'block';
+          otpForm.style.display = 'none';
+        }
+      }
+
+      fetch('/api/auth/providers', { cache: 'no-store' })
+        .then((r) => r.ok ? r.json() : null)
+        .then((d) => {
+          if (!d) return;
+          if (d.title) titleEl.textContent = d.title;
+          if (d.subtitle) subtitleEl.textContent = d.subtitle;
+          if (d.notice) {
+            noticeEl.textContent = d.notice;
+            noticeEl.classList.add('show');
+          }
+          const gOn = Boolean(d.googleEnabled);
+          const pOn = d.passwordEnabled !== false;
+          const oOn = d.otpEnabled !== false;
+          googleBox.style.display = gOn ? 'block' : 'none';
+          methodsDiv.style.display = (pOn || oOn) ? 'flex' : 'none';
+          tabsEl.style.display = (pOn && oOn) ? 'grid' : 'none';
+          if (pOn) switchMode('pass');
+          else if (oOn) switchMode('otp');
+          else {
+            loginForm.style.display = 'none';
+            otpForm.style.display = 'none';
+            if (!gOn) showError('جميع طرق تسجيل الدخول معطّلة حالياً من إعدادات الإدارة.');
+          }
+        })
+        .catch(() => {});
+
+      tabPassBtn.addEventListener('click', () => switchMode('pass'));
+      tabOtpBtn.addEventListener('click', () => switchMode('otp'));
+
+      toggleBtn.addEventListener('click', () => {
+        passEl.type = passEl.type === 'password' ? 'text' : 'password';
+      });
+
+      otpBoxes.forEach((box, idx) => {
+        box.addEventListener('input', () => {
+          box.value = box.value.replace(/\D/g, '').slice(-1);
+          box.classList.toggle('filled', Boolean(box.value));
+          if (box.value && otpBoxes[idx + 1]) otpBoxes[idx + 1].focus();
+        });
+        box.addEventListener('keydown', (e) => {
+          if (e.key === 'Backspace' && !box.value && otpBoxes[idx - 1]) otpBoxes[idx - 1].focus();
+        });
+        box.addEventListener('paste', (e) => {
+          const digits = (e.clipboardData?.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+          if (!digits) return;
+          e.preventDefault();
+          digits.split('').forEach((ch, j) => {
+            if (otpBoxes[j]) {
+              otpBoxes[j].value = ch;
+              otpBoxes[j].classList.add('filled');
+            }
+          });
+          otpBoxes[Math.min(5, digits.length - 1)]?.focus();
+        });
+      });
+
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
         const email = emailEl.value.trim();
         const password = passEl.value;
         if (!email || !password) {
@@ -93,6 +319,43 @@
         } finally {
           btn.disabled = false;
           btn.textContent = 'تسجيل الدخول';
+        }
+      });
+
+      otpForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
+        const email = otpEmailEl.value.trim();
+        if (!email) { showError('يرجى إدخال البريد الإلكتروني.'); return; }
+        otpBtn.disabled = true;
+        try {
+          if (!otpSent) {
+            const res = await fetch('/api/auth/request-otp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) { showError(data.error || 'تعذر إرسال الرمز.'); return; }
+            otpSent = true;
+            otpCodeStep.style.display = 'block';
+            otpBtn.textContent = 'تأكيد الرمز والدخول';
+            otpBoxes[0]?.focus();
+          } else {
+            const code = otpBoxes.map((b) => b.value).join('');
+            const res = await fetch('/api/auth/verify-otp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email, code })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) { showError(data.error || 'رمز التحقق غير صحيح.'); return; }
+            window.location.replace('/admin');
+          }
+        } catch {
+          showError('حدث خطأ في الاتصال بالخادم.');
+        } finally {
+          otpBtn.disabled = false;
         }
       });
     })();

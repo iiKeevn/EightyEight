@@ -868,11 +868,13 @@
         void pathEl.getBoundingClientRect();
         pathEl.style.transition = `stroke-dashoffset .52s ${idx * 110}ms cubic-bezier(.16, 1, .3, 1)`;
         pathEl.style.strokeDashoffset = '0';
-        pathEl.addEventListener('transitionend', () => {
+        const restoreDash = () => {
           pathEl.style.transition = '';
           pathEl.style.strokeDasharray = '';
           pathEl.style.strokeDashoffset = '';
-        }, { once: true });
+        };
+        pathEl.addEventListener('transitionend', restoreDash, { once: true });
+        setTimeout(restoreDash, 620 + idx * 110);
       });
     });
   }

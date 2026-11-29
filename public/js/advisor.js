@@ -6,11 +6,14 @@
   const sendBtn = document.getElementById('advisorSendBtn');
   const chipsWrap = document.getElementById('advisorQuickChips');
   const resetBtn = document.getElementById('advisorResetBtn');
+  const newChatBtn = document.getElementById('advisorNewChatBtn');
+  const chatsListEl = document.getElementById('advisorChatsList');
   const summaryRowsEl = document.getElementById('tripSummaryRows');
   const summaryCtaEl = document.getElementById('advisorSummaryCta');
   if (!form || !msgsEl || !input) return;
 
   let history = [];
+  let activeChatId = null;
   let busy = false;
   const defaultChipsHtml = chipsWrap ? chipsWrap.innerHTML : '';
 
@@ -305,7 +308,7 @@
       const res = await fetch('/api/advisor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: clean, history, lang, currency })
+        body: JSON.stringify({ message: clean, history, lang, currency, chatId: activeChatId })
       });
       const json = await res.json();
       typingEl.remove();
@@ -315,6 +318,7 @@
       } else if (!res.ok || !json.reply) {
         appendMessage('assistant', formatReplyText(json.error || 'تعذر الحصول على رد حالياً، يرجى المحاولة مجدداً.'));
       } else {
+        if (json.chatId) activeChatId = json.chatId;
         appendMessage(
           'assistant',
           formatReplyText(json.reply),
@@ -328,6 +332,7 @@
         history.push({ role: 'user', text: clean });
         history.push({ role: 'assistant', text: json.reply });
         if (history.length > 12) history = history.slice(-12);
+        loadChatsList();
       }
     } catch (_) {
       typingEl.remove();
@@ -362,27 +367,99 @@
     });
   }
 
-  if (resetBtn) {
-    resetBtn.addEventListener('click', () => {
-      if (busy) return;
-      history = [];
-      updateTripSummary(null, [], '/booking');
-      updateQuickChips([]);
-      msgsEl.replaceChildren();
-      welcome();
-      input.focus();
-    });
+  async function loadChatsList() {
+    if (!chatsListEl) return [];
+    try {
+      const res = await fetch('/api/advisor/chats', { cache: 'no-store' });
+      const data = await res.json();
+      const chats = data.chats || [];
+      chatsListEl.innerHTML = chats.length ? chats.map((c) => `
+        <div class="advisor-chat-nav-wrap ${c.id === activeChatId ? 'active' : ''}">
+          <button type="button" class="advisor-chat-nav-item" data-open-chat="${escapeHtml(c.id)}">
+            <strong>${escapeHtml(c.title)}</strong>
+            <span>${escapeHtml(c.recommendedCar || `${c.messageCount || 0} رسالة`)}</span>
+          </button>
+          <button type="button" class="advisor-chat-del" data-del-chat="${escapeHtml(c.id)}" aria-label="حذف المحادثة">
+            <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+      `).join('') : '<div style="font-size:12px;color:var(--titanium-dim);text-align:center;padding:18px 8px;">لا توجد محادثات سابقة بعد.</div>';
+
+      chatsListEl.querySelectorAll('[data-open-chat]').forEach((b) => {
+        b.addEventListener('click', () => openSavedChat(b.dataset.openChat));
+      });
+      chatsListEl.querySelectorAll('[data-del-chat]').forEach((b) => {
+        b.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const id = b.dataset.delChat;
+          await fetch(`/api/advisor/chats/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          if (activeChatId === id) {
+            startNewChat(false);
+          }
+          loadChatsList();
+        });
+      });
+      return chats;
+    } catch {
+      return [];
+    }
   }
+
+  async function openSavedChat(id) {
+    if (busy || !id) return;
+    try {
+      const res = await fetch(`/api/advisor/chats/${encodeURIComponent(id)}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      activeChatId = id;
+      history = [];
+      msgsEl.replaceChildren();
+      const list = data.messages || [];
+      if (!list.length) {
+        welcome();
+      } else {
+        list.forEach((m) => {
+          if (m.role === 'user') {
+            appendMessage('user', `<p>${escapeHtml(m.text)}</p>`);
+          } else {
+            appendMessage('assistant', formatReplyText(m.text), m.cars || [], 'car');
+          }
+          history.push({ role: m.role, text: m.text });
+        });
+        if (history.length > 12) history = history.slice(-12);
+      }
+      loadChatsList();
+    } catch {}
+  }
+
+  function startNewChat(refreshList = true) {
+    if (busy) return;
+    activeChatId = null;
+    history = [];
+    updateTripSummary(null, [], '/booking');
+    updateQuickChips([]);
+    msgsEl.replaceChildren();
+    welcome();
+    if (refreshList) loadChatsList();
+    input.focus();
+  }
+
+  if (resetBtn) resetBtn.addEventListener('click', () => startNewChat(true));
+  if (newChatBtn) newChatBtn.addEventListener('click', () => startNewChat(true));
 
   document.addEventListener('ee:lang-change', () => {
     window.EEI18N?.applyPageLanguage();
   });
 
-  welcome();
   await refreshStatus();
-
+  const existingChats = await loadChatsList();
   const initialQ = new URLSearchParams(window.location.search).get('q');
   if (initialQ && initialQ.trim()) {
+    welcome();
     await askAdvisor(initialQ.trim());
+  } else if (existingChats.length > 0) {
+    await openSavedChat(existingChats[0].id);
+  } else {
+    welcome();
   }
 })();

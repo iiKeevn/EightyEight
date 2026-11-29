@@ -60,7 +60,7 @@ app.use((_req, res, next) => {
       "script-src 'self' 'unsafe-inline' https://unpkg.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com",
       "font-src 'self' https://fonts.gstatic.com data:",
-      "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://flagcdn.com https://pics.avs.io https://images.kiwi.com",
+      "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://flagcdn.com https://pics.avs.io https://images.kiwi.com https://*.googleusercontent.com https://lh3.googleusercontent.com",
       "connect-src 'self' https://router.project-osrm.org https://api.ipify.org https://open.er-api.com",
       "frame-ancestors 'none'",
       "object-src 'none'",
@@ -88,8 +88,10 @@ app.use((req, res, next) => {
     /(^|\/)\./.test(low) ||
     low === '/app.js' ||
     low === '/admin-system.js' ||
+    low === '/customer-auth.js' ||
     low === '/flight-schedule.js' ||
     low === '/booking-requests.js' ||
+    low === '/support-chats.js' ||
     low === '/ui-translations.js' ||
     low === '/package.json' ||
     low === '/package-lock.json' ||
@@ -161,7 +163,8 @@ const apiLimiter = createRateLimiter(120, 60 * 1000, 'تم تجاوز الحد �
 const advisorMinuteLimiter = createRateLimiter(12, 60 * 1000, 'يرجى التمهل قليلاً قبل إرسال استشارة جديدة.');
 const advisorHourLimiter = createRateLimiter(60, 60 * 60 * 1000, 'تم الوصول إلى الحد الأقصى للاستشارات في هذه الساعة.');
 
-// 4. Tight JSON Body Limit + Malformed JSON Handler
+// 4. Tight JSON Body Limit (with dedicated 512kb limit for avatar uploads) + Malformed JSON Handler
+app.use('/api/customer/avatar', express.json({ limit: '512kb' }));
 app.use(express.json({ limit: '16kb' }));
 app.use((err, _req, res, next) => {
   if (err && (err.type === 'entity.parse.failed' || err instanceof SyntaxError)) {
@@ -203,8 +206,19 @@ function verifySameOrigin(req, res, next) {
   next();
 }
 
+// Analytics & System Feature Gate Pre-Route Hook
+app.use((req, res, next) => {
+  if (typeof app.locals.eeTrackVisit === 'function') {
+    app.locals.eeTrackVisit(req);
+  }
+  if (typeof app.locals.eeCheckFeatureGate === 'function') {
+    return app.locals.eeCheckFeatureGate(req, res, next);
+  }
+  next();
+});
+
 // Legacy flight guide redirect
-const pageRoutes = ['fleet', 'comfort', 'travel-to-cairo', 'cairo-map', 'advisor', 'booking', 'staff-bookings', 'refund-policy'];
+const pageRoutes = ['fleet', 'comfort', 'travel-to-cairo', 'cairo-map', 'advisor', 'booking', 'staff-bookings', 'refund-policy', 'account'];
 const legacyPages = { '/index.html': '/', '/flights.html': '/travel-to-cairo', '/flights': '/travel-to-cairo', '/login.html': '/login', '/admin.html': '/admin' };
 
 for (const page of pageRoutes) {
@@ -333,9 +347,6 @@ function redactSensitiveOutput(reply) {
     .replace(/google\s+generative\s+ai/gi, 'EIGHTY EIGHT');
 }
 
-require('./booking-requests')(app, verifySameOrigin,
-  createRateLimiter(8, 60 * 1000, 'يرجى الانتظار قبل إعادة إرسال الطلب.'), startupConfig.bookingStaffToken);
-
 require('./admin-system')(app, {
   dataDir: DATA_DIR,
   publicDir: path.join(__dirname, 'public'),
@@ -344,6 +355,23 @@ require('./admin-system')(app, {
   getClientIp,
   getFlightSyncStatus,
   clearFlightCache
+});
+
+require('./customer-auth')(app, {
+  readServerConfig,
+  verifySameOrigin,
+  createRateLimiter,
+  getClientIp,
+  publicDir: path.join(__dirname, 'public')
+});
+
+require('./booking-requests')(app, verifySameOrigin,
+  createRateLimiter(8, 60 * 1000, 'يرجى الانتظار قبل إعادة إرسال الطلب.'), startupConfig.bookingStaffToken);
+
+require('./support-chats')(app, {
+  verifySameOrigin,
+  createRateLimiter,
+  getClientIp
 });
 
 require('./ui-translations')(app, getGeminiApiKey, getConfiguredAiModel);
@@ -491,9 +519,61 @@ app.get('/api/airline-logo/:code', async (req, res) => {
   res.status(404).end();
 });
 
+const GALLERY_LABEL_MAP = [
+  { key: 'angle', label: 'زاوية 3/4 جانبية' },
+  { key: 'rear', label: 'الإطلالة الخلفية' },
+  { key: 'interior', label: 'المقصورة الداخلية VIP' }
+];
+const fleetGalleryDir = path.join(__dirname, 'public', 'assets', 'fleet', 'gallery');
+
 app.get('/api/fleet', (_req, res) => {
   try {
-    res.json(readJsonData('fleet.json'));
+    const data = readJsonData('fleet.json');
+    let galleryFiles = [];
+    try {
+      if (fs.existsSync(fleetGalleryDir)) {
+        galleryFiles = fs.readdirSync(fleetGalleryDir);
+      }
+    } catch {}
+    const fileSet = new Set(galleryFiles);
+    const cars = (data.cars || [])
+      .filter((c) => c && c.hidden !== true)
+      .map((car) => {
+        const gallery = [
+          { key: 'exterior', label: 'المظهر الخارجي', src: car.image }
+        ];
+        const seenSrc = new Set([car.image]);
+        const galleryUrl = (fname) => {
+          let v = '';
+          try { v = `?v=${Math.floor(fs.statSync(path.join(fleetGalleryDir, fname)).mtimeMs)}`; } catch {}
+          return `/assets/fleet/gallery/${fname}${v}`;
+        };
+        for (const item of GALLERY_LABEL_MAP) {
+          for (const ext of ['jpg', 'jpeg', 'png', 'webp']) {
+            const fname = `${car.id}-${item.key}.${ext}`;
+            if (fileSet.has(fname)) {
+              const baseKey = `/assets/fleet/gallery/${fname}`;
+              if (!seenSrc.has(baseKey)) {
+                seenSrc.add(baseKey);
+                gallery.push({ key: item.key, label: item.label, src: galleryUrl(fname) });
+              }
+              break;
+            }
+          }
+        }
+        for (const fname of galleryFiles) {
+          if (fname.startsWith(`${car.id}-`) && /\.(jpg|jpeg|png|webp)$/i.test(fname)) {
+            const baseKey = `/assets/fleet/gallery/${fname}`;
+            if (!seenSrc.has(baseKey)) {
+              seenSrc.add(baseKey);
+              gallery.push({ key: 'extra', label: 'زاوية إضافية', src: galleryUrl(fname) });
+            }
+          }
+        }
+        return { ...car, gallery };
+      });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ categories: data.categories || [], cars });
   } catch {
     res.status(500).json({ error: 'تعذر تحميل بيانات الأسطول' });
   }
@@ -1061,15 +1141,29 @@ app.post('/api/advisor', verifySameOrigin, advisorMinuteLimiter, advisorHourLimi
       : 'أجب باللغة العربية مع الإبقاء على مفاتيح JSON.';
 
     const ctx = extractTripContext(safeHistory, message, fleetData, comfortData, currency);
+    const requestedChatId = String(req.body?.chatId || '').trim();
+    const persistTurn = (assistantReply, recommendedCars = []) => {
+      if (typeof app.locals.eeSaveAdvisorTurn !== 'function') return requestedChatId || null;
+      return app.locals.eeSaveAdvisorTurn(req, res, {
+        chatId: requestedChatId,
+        userText: message,
+        assistantReply,
+        cars: recommendedCars
+      });
+    };
+
     const greeting = message.trim().toLowerCase().replace(/[!?.؟،]+$/u, '').trim();
     if (/^(السلام عليكم(?: ورحمة الله(?: وبركاته)?)?|وعليكم السلام|هلا|مرحبا|مرحباً|أهلًا|أهلا|اهلا|hello|hi|hey|bonjour|salut|bonsoir)$/u.test(greeting)) {
       const greetingReplies = {
         ar: 'أهلاً وسهلاً بك في **EIGHTY EIGHT** بالقاهرة.\n\nيسعدني مساعدتك في اختيار **سيارة فاخرة بالسائق** أو ترتيب **خدمة كمفورت بالمطار**. كم عدد المسافرين، ومن أي مدينة قادمون؟',
         en: 'Welcome to **EIGHTY EIGHT** in Cairo.\n\nI can help you select a **chauffeur-driven vehicle** or arrange **Airport Comfort** meet & assist. How many travelers are in your party, and where are you flying from?',
       };
+      const replyText = greetingReplies[lang] || greetingReplies.en;
+      const savedChatId = persistTurn(replyText, []);
       return res.json({
         ok: true,
-        reply: greetingReplies[lang] || greetingReplies.en,
+        chatId: savedChatId,
+        reply: replyText,
         recommendedCars: [],
         followUps: buildContextualFollowUps(ctx, false, lang),
         tripContext: ctx,
@@ -1160,9 +1254,12 @@ ${fleetSummary}
             ? parsed.followUps.map((f) => redactSensitiveOutput(sanitizeText(f, 90))).filter(Boolean).slice(0, 3)
             : [];
           const followUps = parsedFollowUps.length ? parsedFollowUps : buildContextualFollowUps(ctx, safeHistory.length > 0, lang);
+          const finalReply = redactSensitiveOutput(parsed.reply);
+          const savedChatId = persistTurn(finalReply, selectedCars);
           return res.json({
             ok: true,
-            reply: redactSensitiveOutput(parsed.reply),
+            chatId: savedChatId,
+            reply: finalReply,
             recommendedCars: selectedCars,
             recommendedService: service,
             ctaUrl: `/booking?service=${service}${firstCar ? `&car=${encodeURIComponent(firstCar.name)}` : ''}`,
@@ -1176,9 +1273,12 @@ ${fleetSummary}
     }
 
     const local = buildLocalAdvisorReply(message, safeHistory, fleetData, comfortData, ['ar','en','fr'].includes(lang) ? lang : 'en', currency);
+    const finalReply = redactSensitiveOutput(local.reply);
+    const savedChatId = persistTurn(finalReply, local.recommendedCars);
     return res.json({
       ok: true,
-      reply: redactSensitiveOutput(local.reply),
+      chatId: savedChatId,
+      reply: finalReply,
       recommendedCars: local.recommendedCars,
       recommendedService: local.recommendedService,
       ctaUrl: local.ctaUrl,

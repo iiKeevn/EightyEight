@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>EightyEight</title>
-<meta name="description" content="استعرض أسطول سيارات EIGHTY EIGHT الفاخرة بالسائق في القاهرة: سيدان رجال الأعمال، SUV عائلية، وفانات VIP مع مقارنة المواصفات والحجز الفوري.">
-<meta name="keywords" content="أسطول سيارات القاهرة, مرسيدس بسائق القاهرة, سيارة عائلية بالسائق مصر, EIGHTY EIGHT">
+<title>Eighty Eight</title>
+<meta name="description" content="استعرض أسطول سيارات Eighty Eight (ايتي ايت) الفاخرة بالسائق في القاهرة: سيدان رجال الأعمال، SUV عائلية، وفانات VIP مع مقارنة المواصفات والحجز الفوري.">
+<meta name="keywords" content="ايتي ايت, إيتي إيت, ايتي ايت سيارات, ايتي ايت القاهرة, أسطول سيارات القاهرة, مرسيدس بسائق القاهرة, سيارة عائلية بالسائق مصر, جيب وفانات VIP القاهرة, Eighty Eight, EightyEight, 88eg, 88eg.xyz">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <meta property="og:site_name" content="EIGHTY EIGHT">
 <meta property="og:locale" content="ar_EG">
@@ -21,9 +21,9 @@
 <link rel="icon" type="image/png" href="/assets/logo.png">
 <link rel="apple-touch-icon" href="/assets/logo.png">
 <link href="/assets/fonts.css" rel="stylesheet">
-<link rel="stylesheet" href="/css/style.css">
-<link rel="stylesheet" href="/css/sections.css">
-<link rel="stylesheet" href="/css/interface.css">
+<link rel="stylesheet" href="/css/style.css?v=20261126-12">
+<link rel="stylesheet" href="/css/sections.css?v=20261126-12">
+<link rel="stylesheet" href="/css/interface.css?v=20261126-14">
 </head>
 <body>
 
@@ -106,9 +106,38 @@
   </div>
 </div>
 
+<div class="ee-modal-backdrop car-showcase-backdrop" id="carShowcaseModal" role="dialog" aria-modal="true" aria-hidden="true" aria-label="عرض السيارة الكامل">
+  <div class="ee-modal-card car-showcase-modal">
+    <div class="ee-modal-head">
+      <div class="cs-head-title-wrap">
+        <h3 id="carShowcaseTitle" style="margin:0;">تفاصيل السيارة</h3>
+        <span class="cs-head-badge" id="carShowcaseBadge" hidden></span>
+      </div>
+      <div class="cs-head-actions">
+        <button type="button" class="cs-head-btn" id="csShareBtn" aria-label="نسخ رابط السيارة">
+          <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+          <span>مشاركة</span>
+        </button>
+        <button type="button" class="ee-modal-close" data-modal-close aria-label="إغلاق">
+          <svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+    </div>
+    <div class="ee-modal-body" id="carShowcaseBody"></div>
+  </div>
+</div>
+
+<div class="cs-lightbox" id="csLightbox" role="dialog" aria-modal="true" aria-hidden="true" aria-label="تكبير الصورة">
+  <img id="csLightboxImg" src="" alt="">
+  <div class="cs-lightbox-bar">
+    <span id="csLightboxCap"></span>
+    <button type="button" class="cs-head-btn" id="csLightboxClose">إغلاق العرض المكبر</button>
+  </div>
+</div>
+
 <script src="/js/fleet-page-translations.js" defer></script>
 <script src="/js/i18n-currency.js" defer></script>
 <script src="/js/trip.js" defer></script>
-<script src="/js/ui-components.js" defer></script>
-<script src="/js/fleet.js" defer></script>
+<script src="/js/ui-components.js?v=20261126-12" defer></script>
+<script src="/js/fleet.js?v=20261126-12" defer></script>
 </body></html>

@@ -330,12 +330,45 @@
   }
 
   // Silent Auto-Location & GPS Trigger
-  function selectCountryByCode(isoCode) {
+  function pickNearestCity(cities, geo) {
+    if (!Array.isArray(cities) || !cities.length || !geo) return null;
+    const gCity = String(geo.city || '').trim().toLowerCase();
+    if (gCity) {
+      const byName = cities.find((ct) => {
+        const names = [ct.name, ct.nameEn, ct.iata].filter(Boolean).map((s) => String(s).toLowerCase());
+        return names.some((n) => n === gCity || n.includes(gCity) || gCity.includes(n));
+      });
+      if (byName) return byName;
+    }
+    if (Number.isFinite(geo.lat) && Number.isFinite(geo.lng)) {
+      let best = null;
+      let bestDist = Infinity;
+      for (const ct of cities) {
+        if (!Number.isFinite(ct.lat) || !Number.isFinite(ct.lng)) continue;
+        const dLat = ct.lat - geo.lat;
+        const dLng = ct.lng - geo.lng;
+        const d = dLat * dLat + dLng * dLng;
+        if (d < bestDist) {
+          bestDist = d;
+          best = ct;
+        }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+
+  function selectCountryByCode(isoCode, detectedGeo) {
     const found = data.countries.find((c) => c.code === String(isoCode).toUpperCase());
     if (!found) return false;
     countrySelect.value = found.id;
     window.EEUI?.refreshSelect(countrySelect);
     populateCities(found.id);
+    const matchedCity = pickNearestCity(found.cities, detectedGeo);
+    if (matchedCity && citySelect) {
+      citySelect.value = matchedCity.iata;
+      window.EEUI?.refreshSelect(citySelect);
+    }
     activeFlightForMap = null;
     renderCurrentMode();
     return true;
@@ -405,16 +438,16 @@
     map = L.map('flightMap', {
       zoomControl: false,
       fadeAnimation: !motionPreference.matches,
-      markerZoomAnimation: !motionPreference.matches,
-      zoomAnimation: !motionPreference.matches,
+      markerZoomAnimation: false,
+      zoomAnimation: false,
       inertia: true,
       inertiaDeceleration: 1700,
       inertiaMaxSpeed: 1600,
       easeLinearity: 0.12,
       wheelDebounceTime: 15,
       wheelPxPerZoomLevel: 70,
-      zoomSnap: 0.25,
-      zoomDelta: 0.5,
+      zoomSnap: 1,
+      zoomDelta: 1,
       minZoom: 2,
       maxBounds: [[-72, -180], [82, 180]],
       maxBoundsViscosity: 1.0
@@ -503,32 +536,28 @@
     });
 
     const durationMs = segments.length > 1 ? 5200 : 3800;
+    const pauseMs = 900;
+    const cycleMs = durationMs + pauseMs;
     const startTime = performance.now();
     const step = (now) => {
       if (!routeLayers.hasLayer(marker)) return;
-      const elapsed = now - startTime;
-      const progress = Math.min(1, elapsed / durationMs);
+      const elapsed = Math.max(0, now - startTime) % cycleMs;
+      const progress = Math.max(0, Math.min(1, elapsed / durationMs));
       const eased = 1 - Math.pow(1 - progress, 2);
-      const idx = Math.min(totalPts.length - 2, Math.floor(eased * (totalPts.length - 1)));
+      const idx = Math.max(0, Math.min(totalPts.length - 2, Math.floor(eased * (totalPts.length - 1))));
       const cur = totalPts[idx];
       const next = totalPts[idx + 1] || cur;
-      marker.setLatLng(cur);
-      const svgEl = marker.getElement()?.querySelector('svg');
+      if (cur && Number.isFinite(cur[0]) && Number.isFinite(cur[1])) {
+        marker.setLatLng(cur);
+      }
+      const el = marker.getElement();
+      if (el) el.style.opacity = elapsed > durationMs ? '0.25' : '1';
+      const svgEl = el?.querySelector('svg');
       if (svgEl && (next[0] !== cur[0] || next[1] !== cur[1])) {
         const angle = (Math.atan2(next[1] - cur[1], next[0] - cur[0]) * 180) / Math.PI;
         svgEl.style.transform = `rotate(${angle.toFixed(1)}deg)`;
       }
-      if (progress < 1) {
-        planeAnimId = requestAnimationFrame(step);
-      } else {
-        planeAnimId = null;
-        const el = marker.getElement();
-        if (el) {
-          el.style.transition = 'opacity .6s ease';
-          el.style.opacity = '0';
-          setTimeout(() => { if (routeLayers.hasLayer(marker)) routeLayers.removeLayer(marker); }, 650);
-        }
-      }
+      planeAnimId = requestAnimationFrame(step);
     };
     planeAnimId = requestAnimationFrame(step);
   }
@@ -538,6 +567,7 @@
     const routeKey = ['air', country.id, city.iata, flight?.transitHub?.iata, flight?.flightCode, language()].join(':');
     if (renderedRouteKey === routeKey) return;
     renderedRouteKey = routeKey;
+    lastPlaneDestKey = '';
     if (planeAnimId) { cancelAnimationFrame(planeAnimId); planeAnimId = null; }
     map.stop();
     routeLayers.clearLayers();
@@ -1659,6 +1689,6 @@
   const location = await window.EEI18N?.locationDefaults;
   const current = getSelectedContext();
   if (current.country === initial.country && current.city === initial.city && location?.countryCode && location.countryCode !== 'EG') {
-    selectCountryByCode(location?.countryCode);
+    selectCountryByCode(location?.countryCode, location);
   }
 })();

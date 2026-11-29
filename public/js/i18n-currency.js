@@ -399,9 +399,15 @@
     try {
       const response = await fetch('/api/geo?' + query, { signal: AbortSignal.timeout(5000) });
       if (!response.ok) return null;
-      const { detected, countryCode, currencyCode } = await response.json();
+      const { detected, countryCode, currencyCode, city, lat, lng } = await response.json();
       if (!detected || !/^[A-Z]{2}$/.test(countryCode)) return null;
-      const region = { countryCode, currencyCode };
+      const region = {
+        countryCode,
+        currencyCode,
+        city: typeof city === 'string' ? city : '',
+        lat: Number.isFinite(Number(lat)) ? Number(lat) : null,
+        lng: Number.isFinite(Number(lng)) ? Number(lng) : null
+      };
       try { sessionStorage.setItem('ee_geo_defaults', JSON.stringify(region)); } catch {}
       return region;
     } catch { return null; }
@@ -451,6 +457,17 @@
 
   Object.assign(DICT.en, {
     "الكل": "All",
+    "حسابي": "My Account",
+    "المسار السريع": "Fast Track",
+    "سياسة الاسترجاع": "Refund Policy",
+    "تفاصيل الرحلة والإقامة": "Trip & Stay Details",
+    "عدد الأشخاص": "Passengers",
+    "عدد الشنط": "Luggage",
+    "عنوان موقع السكن": "Accommodation Address",
+    "تذكرة الطيران / رقم الرحلة": "Flight Ticket / Number",
+    "عدد الأشخاص / الشنط": "Passengers / Luggage",
+    "عنوان السكن": "Accommodation",
+    "تذكرة الطيران": "Flight Ticket",
     "فخامة VIP": "VIP Luxury",
     "فان عائلي VIP": "VIP Family Van",
     "دفع رباعي SUV": "SUV",

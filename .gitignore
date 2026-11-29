@@ -7,3 +7,4 @@ data/flights-live-cache.json
 admin.sqlite*
 .admin-bootstrap
 site-data/
+customers.sqlite*

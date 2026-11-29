@@ -496,12 +496,12 @@
   }
 
   const NAV_ITEMS = [
-    { href: '/', label: 'الرئيسية', match: (p) => p === '/' },
-    { href: '/fleet', label: 'الأسطول', match: (p) => p.includes('fleet') },
-    { href: '/comfort', label: 'المسار السريع', match: (p) => p.includes('comfort') },
-    { href: '/travel-to-cairo', label: 'الوصول للقاهرة', match: (p) => p.includes('travel-to-cairo') || p.includes('flights') },
-    { href: '/cairo-map', label: 'خريطة القاهرة', match: (p) => p.includes('cairo-map') },
-    { href: '/advisor', label: 'المستشار الذكي', match: (p) => p.includes('advisor') }
+    { href: '/', label: 'الرئيسية', match: (p) => p === '/', navKey: 'navShowHome' },
+    { href: '/fleet', label: 'الأسطول', match: (p) => p.includes('fleet'), navKey: 'navShowFleet', pageKey: 'fleetPageEnabled' },
+    { href: '/comfort', label: 'المسار السريع', match: (p) => p.includes('comfort'), navKey: 'navShowComfort', pageKey: 'comfortPageEnabled' },
+    { href: '/travel-to-cairo', label: 'الوصول للقاهرة', match: (p) => p.includes('travel-to-cairo') || p.includes('flights'), navKey: 'navShowTravel', pageKey: 'travelPageEnabled' },
+    { href: '/cairo-map', label: 'خريطة القاهرة', match: (p) => p.includes('cairo-map'), navKey: 'navShowMap', pageKey: 'cairoMapEnabled' },
+    { href: '/advisor', label: 'المستشار الذكي', match: (p) => p.includes('advisor'), navKey: 'navShowAdvisor', pageKey: 'advisorEnabled' }
   ];
 
   function closeMobileDrawer() {
@@ -546,7 +546,7 @@
     const langObj = langs[curLang] || langs.ar;
     return `
       <div class="ee-switchers" data-no-i18n>
-        <div class="ee-sw-wrap">
+        <div class="ee-sw-wrap" data-sw="lang">
           <button type="button" class="ee-sw-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Language">
             <svg class="ee-sw-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13.5 13.5 0 0 0 0 18M12 3a13.5 13.5 0 0 1 0 18"></path></svg>
             <span class="en">${langObj.label}</span>
@@ -560,7 +560,7 @@
             `).join('')}
           </div>
         </div>
-        <div class="ee-sw-wrap">
+        <div class="ee-sw-wrap" data-sw="currency">
           <button type="button" class="ee-sw-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Currency" data-currency-trigger>
             <svg class="ee-sw-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1M12 6v2m0 8v2"></path></svg>
             <span class="en">${curCode}</span>
@@ -572,6 +572,142 @@
         </div>
       </div>
     `;
+  }
+
+  let authMePromise = null;
+  function fetchAuthStatus(force = false) {
+    if (!authMePromise || force) {
+      authMePromise = fetch('/api/customer/auth/me', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+    }
+    return authMePromise;
+  }
+
+  let featureControlsPromise = null;
+  function fetchFeatureControls(force = false) {
+    if (!featureControlsPromise || force) {
+      featureControlsPromise = fetch('/api/feature-controls', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : {}))
+        .catch(() => ({}));
+    }
+    return featureControlsPromise;
+  }
+
+  function applyControlsToNavbar(header, drawer) {
+    fetchFeatureControls().then((ctrl) => {
+      if (!ctrl || typeof ctrl !== 'object') return;
+      [header, drawer].filter(Boolean).forEach((scope) => {
+        scope.querySelectorAll('[data-nav-key]').forEach((el) => {
+          const navOff = el.dataset.navKey && ctrl[el.dataset.navKey] === false;
+          const pageOff = el.dataset.pageKey && ctrl[el.dataset.pageKey] === false;
+          el.hidden = Boolean(navOff || pageOff);
+        });
+        scope.querySelectorAll('[data-sw="lang"]').forEach((el) => {
+          el.hidden = ctrl.navShowLang === false;
+        });
+        scope.querySelectorAll('[data-sw="currency"]').forEach((el) => {
+          el.hidden = ctrl.navShowCurrency === false;
+        });
+        scope.querySelectorAll('.header-cta, .ee-drawer-cta').forEach((el) => {
+          el.hidden = ctrl.navShowBookBtn === false;
+        });
+      });
+
+      const showAcc = ctrl.customerAuthEnabled !== false && ctrl.navShowAccount !== false;
+      const accBtn = header.querySelector('#eeNavAccountBtn');
+      if (accBtn) accBtn.hidden = !showAcc;
+      const drawerAcc = drawer?.querySelector('.ee-drawer-links a[href="/account"]');
+      if (drawerAcc) drawerAcc.hidden = !showAcc;
+
+      const existingBar = document.getElementById('eeAnnounceBar');
+      const announceText = String(ctrl.announcement || '').trim();
+      const dismissKey = announceText ? `ee_announce_dismissed_${announceText}` : '';
+      let isDismissed = false;
+      try {
+        isDismissed = Boolean(dismissKey && sessionStorage.getItem(dismissKey) === '1');
+      } catch {}
+
+      if (ctrl.announcementBannerEnabled === true && announceText && !isDismissed) {
+        if (!existingBar && header) {
+          const bar = document.createElement('div');
+          bar.id = 'eeAnnounceBar';
+          bar.className = 'ee-announce-bar';
+          bar.setAttribute('role', 'region');
+          bar.setAttribute('aria-label', 'تنويه إداري');
+          const txt = document.createElement('span');
+          txt.textContent = announceText;
+          const closeBtn = document.createElement('button');
+          closeBtn.type = 'button';
+          closeBtn.className = 'ee-announce-close';
+          closeBtn.setAttribute('aria-label', 'إغلاق التنويه');
+          closeBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+          closeBtn.addEventListener('click', () => {
+            try { sessionStorage.setItem(dismissKey, '1'); } catch {}
+            bar.remove();
+          });
+          bar.append(txt, closeBtn);
+          header.insertAdjacentElement('afterend', bar);
+        }
+      } else if (existingBar) {
+        existingBar.remove();
+      }
+    });
+  }
+
+  function applyAuthToNavbar(header, drawer, pathNow, tr) {
+    fetchAuthStatus().then((data) => {
+      if (!data) return;
+      const c = data.authenticated ? data.customer : null;
+      if (c) {
+        const accBtn = header.querySelector('#eeNavAccountBtn');
+        if (accBtn) {
+          const lbl = accBtn.querySelector('.ee-acc-nav-lbl');
+          if (lbl && c.name) {
+            lbl.textContent = c.name.split(/\s+/)[0].slice(0, 14);
+          }
+          if (c.avatarUrl && !accBtn.querySelector('.ee-nav-avatar')) {
+            const ico = accBtn.querySelector('svg');
+            if (ico) ico.style.display = 'none';
+            const img = document.createElement('img');
+            img.className = 'ee-nav-avatar';
+            img.src = c.avatarUrl;
+            img.alt = '';
+            img.onerror = () => {
+              img.remove();
+              if (ico) ico.style.display = '';
+            };
+            accBtn.prepend(img);
+          }
+        }
+      }
+
+      const isAdmin = Boolean(c?.isAdmin || data.isAdmin);
+      const adminRole = c?.adminRole || data.adminRole || '';
+      if (isAdmin) {
+        const label = tr(adminRole === 'driver' ? 'مهام السائق' : 'الإدارة');
+        const desktopNav = header.querySelector('.nav-links');
+        if (desktopNav && !desktopNav.querySelector('[data-ee-admin-link]')) {
+          const a = document.createElement('a');
+          a.href = '/admin';
+          a.dataset.eeAdminLink = '1';
+          if (pathNow.startsWith('/admin')) a.className = 'active';
+          a.textContent = label;
+          desktopNav.appendChild(a);
+        }
+        const drawerNav = drawer?.querySelector('.ee-drawer-links');
+        if (drawerNav && !drawerNav.querySelector('[data-ee-admin-link]')) {
+          const a = document.createElement('a');
+          a.href = '/admin';
+          a.dataset.eeAdminLink = '1';
+          if (pathNow.startsWith('/admin')) a.className = 'active';
+          a.textContent = label;
+          const accLink = drawerNav.querySelector('a[href="/account"]');
+          if (accLink) accLink.after(a);
+          else drawerNav.prepend(a);
+        }
+      }
+    });
   }
 
   function initNavbar() {
@@ -587,11 +723,15 @@
       </a>
       <nav class="nav-links" aria-label="التنقل الرئيسي">
         ${NAV_ITEMS.map((item) => `
-          <a href="${item.href}" class="${item.match(pathNow) ? 'active' : ''}">${tr(item.label)}</a>
+          <a href="${item.href}" data-nav-key="${item.navKey}" data-page-key="${item.pageKey || ''}" class="${item.match(pathNow) ? 'active' : ''}">${tr(item.label)}</a>
         `).join('')}
       </nav>
       <div class="topbar-actions">
         ${buildSwitchersHtml()}
+        <a class="ee-sw-btn" id="eeNavAccountBtn" href="/account" style="text-decoration:none;" aria-label="${tr('حسابي')}">
+          <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+          <span class="ee-acc-nav-lbl">${tr('حسابي')}</span>
+        </a>
         <a class="header-cta ${pathNow.includes('booking') ? 'active' : ''}" href="/booking"${pathNow === '/booking' ? ' aria-current="page"' : ''}>
           <span>${tr('احجز الآن')}</span>
         </a>
@@ -629,12 +769,16 @@
       </div>
       <nav class="ee-drawer-links">
         ${NAV_ITEMS.map((item) => `
-          <a href="${item.href}" class="${item.match(pathNow) ? 'active' : ''}">${tr(item.label)}</a>
+          <a href="${item.href}" data-nav-key="${item.navKey}" data-page-key="${item.pageKey || ''}" class="${item.match(pathNow) ? 'active' : ''}">${tr(item.label)}</a>
         `).join('')}
+        <a href="/account" class="${pathNow.includes('account') ? 'active' : ''}">${tr('حسابي')}</a>
         <a href="/booking" class="ee-drawer-cta ${pathNow.includes('booking') ? 'active' : ''}">${tr('احجز الآن')}</a>
         <div class="ee-drawer-switchers">${buildSwitchersHtml()}</div>
       </nav>
     `;
+
+    applyControlsToNavbar(header, drawer);
+    applyAuthToNavbar(header, drawer, pathNow, tr);
 
     const menuBtn = document.getElementById('eeMenuBtn');
     const closeBtn = document.getElementById('eeDrawerClose');
@@ -1192,6 +1336,10 @@
       if (input.dataset.eePhoneReady) return;
       input.dataset.eePhoneReady = '1';
       input.dataset.dialCode = input.dataset.dialCode || '+20';
+      const initialCountry = PHONE_COUNTRIES.find((c) => c.code === input.dataset.dialCode && (!input.dataset.iso || c.iso === input.dataset.iso))
+        || PHONE_COUNTRIES.find((c) => c.code === input.dataset.dialCode)
+        || PHONE_COUNTRIES[0];
+      input.dataset.iso = initialCountry.iso;
 
       const oldWrap = input.closest('.ee-input-wrap, .ee-input-icon-wrap');
       const group = document.createElement('div');
@@ -1201,8 +1349,8 @@
       ccWrap.className = 'ee-cc-wrap';
       ccWrap.innerHTML = `
         <button type="button" class="ee-cc-btn" aria-haspopup="listbox" aria-expanded="false">
-          <img class="ee-cc-flag" src="https://flagcdn.com/w40/eg.png" alt="EG">
-          <span class="en" dir="ltr">+20</span>
+          <img class="ee-cc-flag" src="https://flagcdn.com/w40/${initialCountry.iso}.png" alt="${initialCountry.iso.toUpperCase()}">
+          <span class="en" dir="ltr">${initialCountry.code}</span>
           <svg class="ee-cc-chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
         <div class="ee-cc-menu" role="listbox">
@@ -1230,17 +1378,19 @@
       const listEl = ccWrap.querySelector('.ee-cc-list');
 
       function renderList(q = '') {
+        const isEn = window.EEI18N?.getLang?.() === 'en';
+        searchEl.placeholder = isEn ? 'Search country or code (+966)...' : 'ابحث عن الدولة أو الرمز (+966)...';
         const term = q.trim().toLowerCase();
         const items = PHONE_COUNTRIES.filter((c) => !term || `${c.name} ${c.en} ${c.code} ${c.iso}`.toLowerCase().includes(term));
         listEl.innerHTML = items.map((c) => `
           <button type="button" class="ee-cc-opt ${input.dataset.dialCode === c.code && c.iso === (input.dataset.iso || 'eg') ? 'active' : ''}" data-iso="${c.iso}" data-code="${c.code}">
             <span class="ee-cc-opt-main">
               <img class="ee-cc-flag" src="https://flagcdn.com/w40/${c.iso}.png" alt="${c.iso.toUpperCase()}">
-              <span>${c.name}</span>
+              <span>${isEn ? c.en : c.name}</span>
             </span>
             <span class="en" dir="ltr" style="color:var(--ice);font-weight:700;">${c.code}</span>
           </button>
-        `).join('') || '<div style="padding:10px;font-size:12px;color:var(--titanium-dim);text-align:center;">لا توجد نتائج</div>';
+        `).join('') || `<div style="padding:10px;font-size:12px;color:var(--titanium-dim);text-align:center;">${isEn ? 'No results' : 'لا توجد نتائج'}</div>`;
 
         listEl.querySelectorAll('.ee-cc-opt').forEach((opt) => {
           opt.addEventListener('click', () => {
@@ -1340,11 +1490,283 @@
     });
   }
 
+  function escSup(val) {
+    return String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  async function initSupportWidget() {
+    const p = window.location.pathname || '/';
+    if (p.startsWith('/admin') || p.startsWith('/login')) return;
+    const [controls, auth] = await Promise.all([fetchFeatureControls(), fetchAuthStatus()]);
+    const allowed = controls?.supportEnabled !== false
+      && controls?.customerAuthEnabled !== false
+      && Boolean(auth?.authenticated && auth?.customer);
+    if (!allowed) {
+      document.getElementById('eeSupportBtn')?.remove();
+      document.getElementById('eeSupportPopover')?.remove();
+      return;
+    }
+    if (document.getElementById('eeSupportBtn')) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'eeSupportBtn';
+    btn.className = 'ee-support-fab';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-label', 'محادثات الدعم والسائقين');
+    btn.innerHTML = `
+      <span class="ee-sup-live" aria-hidden="true"></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
+      <span>الدعم</span>
+      <i class="ee-sup-badge" id="eeSupportBadge" hidden>0</i>
+    `;
+
+    const pop = document.createElement('div');
+    pop.id = 'eeSupportPopover';
+    pop.className = 'ee-support-pop';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'الدعم المباشر والسائقين');
+    pop.innerHTML = `
+      <div class="ee-sup-head">
+        <div class="ee-sup-head-info">
+          <span class="ee-sup-head-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg></span>
+          <div>
+            <strong>مركز الدعم والسائقين</strong>
+            <small class="ee-sup-live-txt"><i aria-hidden="true"></i>متاح للتنسيق على مدار 24/7</small>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button type="button" class="ee-sup-new-btn" id="eeSupNewBtn">+ جديدة</button>
+          <button type="button" class="ee-sup-close" id="eeSupCloseBtn" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+      </div>
+      <div class="ee-sup-body" id="eeSupBody"></div>
+    `;
+
+    document.body.append(btn, pop);
+
+    const bodyEl = pop.querySelector('#eeSupBody');
+    const badgeEl = btn.querySelector('#eeSupportBadge');
+    let supView = 'list';
+    let activeThreadId = null;
+    let pollTimer = null;
+    let isOpen = false;
+    let cachedCustomerName = '';
+
+    const CAT_LABELS = { general: 'دعم عام', driver: 'تنسيق مع السائق', booking: 'متابعة حجز', vip: 'خدمة VIP' };
+    const ST_LABELS = { open: 'مفتوحة', resolved: 'تم الحل', closed: 'مغلقة' };
+
+    async function loadThreads() {
+      try {
+        const res = await fetch('/api/support/threads', { cache: 'no-store' });
+        if (res.status === 401 || res.status === 403 || res.status === 503) {
+          clearInterval(pollTimer);
+          setOpen(false);
+          btn.remove();
+          pop.remove();
+          return;
+        }
+        const data = await res.json();
+        cachedCustomerName = data.customerName || '';
+        const unread = Number(data.unreadCount) || 0;
+        badgeEl.textContent = unread;
+        badgeEl.hidden = unread === 0;
+
+        if (!isOpen || supView !== 'list') return;
+        const threads = data.threads || [];
+        bodyEl.innerHTML = threads.length ? `
+          <div class="ee-sup-list">
+            ${threads.map((th) => {
+              const dt = th.updatedAt ? new Date(th.updatedAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '';
+              return `
+                <button type="button" class="ee-sup-thread" data-th-id="${escSup(th.id)}">
+                  <div class="ee-sup-th-top">
+                    <strong>${escSup(th.subject)}</strong>
+                    <span class="ee-sup-st is-${escSup(th.status)}">${escSup(ST_LABELS[th.status] || th.status)}</span>
+                  </div>
+                  <div class="ee-sup-th-meta">
+                    <span class="ee-sup-cat-tag">${escSup(CAT_LABELS[th.category] || th.category)}</span>
+                    ${th.assignedDriverName ? `<span class="ee-sup-drv-tag">السائق: ${escSup(th.assignedDriverName)}</span>` : ''}
+                    ${dt ? `<span style="margin-inline-start:auto;">${escSup(dt)}</span>` : ''}
+                    ${th.unreadCustomer ? `<span class="ee-sup-unread">${escSup(th.unreadCustomer)} جديد</span>` : ''}
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div class="ee-sup-empty">
+            <span class="ee-sup-empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></span>
+            <strong style="display:block;color:var(--white);font-size:14px;margin-bottom:4px;">أهلاً بك في الدعم المباشر</strong>
+            <p style="margin:0 0 14px;">تواصل فوراً مع خدمة العملاء أو نسّق مباشرة مع السائق المسؤول عن رحلتك.</p>
+            <button type="button" class="btn btn-primary" id="eeSupEmptyStart" style="min-height:42px;padding:0 22px;font-size:13px;width:100%;">ابدأ محادثة جديدة</button>
+          </div>
+        `;
+        bodyEl.querySelector('#eeSupEmptyStart')?.addEventListener('click', openNewForm);
+        bodyEl.querySelectorAll('[data-th-id]').forEach((el) => {
+          el.addEventListener('click', () => openThread(el.dataset.thId));
+        });
+      } catch {}
+    }
+
+    async function openThread(id) {
+      supView = 'thread';
+      activeThreadId = id;
+      try {
+        const res = await fetch(`/api/support/threads/${encodeURIComponent(id)}/messages`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const th = data.thread;
+        const msgs = data.messages || [];
+        badgeEl.hidden = true;
+        bodyEl.innerHTML = `
+          <div class="ee-sup-th-bar">
+            <button type="button" class="ee-sup-back" id="eeSupBackBtn">← المحادثات</button>
+            <div style="text-align:end;">
+              <strong style="font-size:12.5px;color:#fff;">${escSup(th.subject)}</strong>
+              ${th.assignedDriverName ? `<div style="font-size:11px;color:var(--ice);">السائق: ${escSup(th.assignedDriverName)}</div>` : ''}
+            </div>
+          </div>
+          <div class="ee-sup-msgs" id="eeSupMsgs">
+            ${msgs.map((m) => `
+              <div class="ee-sup-msg is-${escSup(m.senderRole)}">
+                <div class="ee-sup-msg-who">${m.senderRole === 'customer' ? 'أنت' : m.senderRole === 'driver' ? `السائق · ${escSup(m.senderName)}` : `الدعم · ${escSup(m.senderName)}`}</div>
+                <div>${escSup(m.body)}</div>
+              </div>
+            `).join('')}
+          </div>
+          <form class="ee-sup-reply" id="eeSupReplyForm">
+            <input id="eeSupReplyInput" class="ee-input" placeholder="اكتب رسالتك..." maxlength="2000" required>
+            <button type="submit" class="btn btn-primary" style="min-height:38px;padding:0 14px;font-size:12.5px;">إرسال</button>
+          </form>
+        `;
+        const msgWrap = bodyEl.querySelector('#eeSupMsgs');
+        msgWrap.scrollTop = msgWrap.scrollHeight;
+        bodyEl.querySelector('#eeSupBackBtn').addEventListener('click', () => {
+          supView = 'list';
+          activeThreadId = null;
+          loadThreads();
+        });
+        bodyEl.querySelector('#eeSupReplyForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const inp = bodyEl.querySelector('#eeSupReplyInput');
+          const message = inp.value.trim();
+          if (!message) return;
+          inp.disabled = true;
+          const r = await fetch(`/api/support/threads/${encodeURIComponent(id)}/messages`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message })
+          });
+          if (r.ok) openThread(id);
+          else inp.disabled = false;
+        });
+      } catch {}
+    }
+
+    function openNewForm() {
+      supView = 'new';
+      activeThreadId = null;
+      bodyEl.innerHTML = `
+        <div class="ee-sup-th-bar">
+          <button type="button" class="ee-sup-back" id="eeSupCancelNew">← رجوع</button>
+          <strong style="font-size:13px;color:var(--ice);">محادثة دعم جديدة</strong>
+        </div>
+        <form id="eeSupCreateForm" class="ee-sup-form">
+          <div class="ee-sup-cats" id="eeSupCats">
+            <button type="button" class="ee-sup-cat active" data-cat="general">دعم عام</button>
+            <button type="button" class="ee-sup-cat" data-cat="driver">تنسيق السائق</button>
+            <button type="button" class="ee-sup-cat" data-cat="booking">حجز حالي</button>
+            <button type="button" class="ee-sup-cat" data-cat="vip">خدمة VIP</button>
+          </div>
+          <input id="eeSupSubject" class="ee-input" placeholder="موضوع المحادثة (مثال: تعديل موعد الاستقبال)" maxlength="140" required>
+          <textarea id="eeSupMsg" class="ee-textarea" rows="3" placeholder="اكتب رسالتك أو استفسارك..." maxlength="2000" required></textarea>
+          <button type="submit" class="btn btn-primary" style="width:100%;min-height:40px;font-size:13px;">إرسال وفتح المحادثة</button>
+        </form>
+      `;
+      let selectedCat = 'general';
+      bodyEl.querySelectorAll('.ee-sup-cat').forEach((b) => {
+        b.addEventListener('click', () => {
+          selectedCat = b.dataset.cat;
+          bodyEl.querySelectorAll('.ee-sup-cat').forEach((x) => x.classList.remove('active'));
+          b.classList.add('active');
+        });
+      });
+      bodyEl.querySelector('#eeSupCancelNew').addEventListener('click', () => {
+        supView = 'list';
+        loadThreads();
+      });
+      bodyEl.querySelector('#eeSupCreateForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await fetch('/api/support/threads', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            category: selectedCat,
+            subject: bodyEl.querySelector('#eeSupSubject').value,
+            message: bodyEl.querySelector('#eeSupMsg').value
+          })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.id) {
+          openThread(d.id);
+        }
+      });
+    }
+
+    function setOpen(next) {
+      isOpen = next;
+      pop.classList.toggle('open', isOpen);
+      btn.setAttribute('aria-expanded', String(isOpen));
+      clearInterval(pollTimer);
+      if (isOpen) {
+        if (supView === 'thread' && activeThreadId) openThread(activeThreadId);
+        else {
+          supView = 'list';
+          loadThreads();
+        }
+        pollTimer = setInterval(() => {
+          if (!isOpen) return;
+          if (supView === 'thread' && activeThreadId) openThread(activeThreadId);
+          else if (supView === 'list') loadThreads();
+        }, 5500);
+      }
+    }
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setOpen(!isOpen);
+    });
+    pop.querySelector('#eeSupCloseBtn').addEventListener('click', () => setOpen(false));
+    pop.querySelector('#eeSupNewBtn').addEventListener('click', () => {
+      if (!isOpen) setOpen(true);
+      openNewForm();
+    });
+    document.addEventListener('click', (e) => {
+      if (isOpen && !pop.contains(e.target) && !btn.contains(e.target)) setOpen(false);
+    });
+
+    loadThreads();
+  }
+
   window.EEUI = {
+    PHONE_COUNTRIES,
     enhanceSelect,
     refreshSelect,
     enhanceDateInput,
     initNavbar,
+    refreshAuthNav: () => {
+      Promise.all([fetchFeatureControls(true), fetchAuthStatus(true)]).then(() => {
+        initNavbar();
+        initSupportWidget();
+      });
+    },
     initAnimations,
     initPhonePickers,
     initCustomSelects,
@@ -1374,11 +1796,13 @@
       initAnimations();
       initPhonePickers();
       initCustomSelects();
+      initSupportWidget();
     });
   } else {
     initNavbar();
     initAnimations();
     initPhonePickers();
     initCustomSelects();
+    initSupportWidget();
   }
 })();

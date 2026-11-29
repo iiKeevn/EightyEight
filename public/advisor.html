@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>EightyEight</title>
-<meta name="description" content="استشر مستشار EIGHTY EIGHT الذكي لاختيار أنسب سيارة بالسائق، برنامج جولات القاهرة، وخدمة استقبال كمفورت بمطار القاهرة على مدار 24 ساعة.">
-<meta name="keywords" content="مستشار السفر القاهرة, توصيات سياحية القاهرة, حجز سيارة بالسائق القاهرة, EIGHTY EIGHT">
+<title>Eighty Eight</title>
+<meta name="description" content="استشر مستشار Eighty Eight (ايتي ايت) الذكي لاختيار أنسب سيارة بالسائق، برنامج جولات القاهرة، وخدمة استقبال كمفورت بمطار القاهرة على مدار 24 ساعة.">
+<meta name="keywords" content="ايتي ايت, إيتي إيت, مستشار ايتي ايت الذكي, مستشار السفر القاهرة, توصيات سياحية القاهرة, حجز سيارة بالسائق القاهرة, برنامج سياحي القاهرة, Eighty Eight, EightyEight, 88eg, 88eg.xyz">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <meta property="og:site_name" content="EIGHTY EIGHT">
 <meta property="og:locale" content="ar_EG">
@@ -21,9 +21,9 @@
 <link rel="icon" type="image/png" href="/assets/logo.png">
 <link rel="apple-touch-icon" href="/assets/logo.png">
 <link href="/assets/fonts.css" rel="stylesheet">
-<link rel="stylesheet" href="/css/style.css">
-<link rel="stylesheet" href="/css/sections.css">
-<link rel="stylesheet" href="/css/interface.css">
+<link rel="stylesheet" href="/css/style.css?v=20261126-13">
+<link rel="stylesheet" href="/css/sections.css?v=20261126-13">
+<link rel="stylesheet" href="/css/interface.css?v=20261126-14">
 </head>
 <body data-page="advisor">
 
@@ -41,39 +41,71 @@
     </div>
 
     <div class="advisor-shell">
-      <section class="advisor-chat-card ticks" aria-label="محادثة المستشار الذكي">
-        <span class="tk" aria-hidden="true"></span>
+      <aside class="advisor-history-card" id="advisorHistoryPanel" aria-label="سجل محادثاتك">
+        <div class="advisor-hist-head">
+          <strong style="color:var(--ice);font-size:14.5px;">محادثاتك</strong>
+          <button type="button" class="car-book-btn" id="advisorNewChatBtn" style="min-height:32px;padding:4px 12px;font-size:12px;">+ جديدة</button>
+        </div>
+        <div class="advisor-chats-list" id="advisorChatsList">
+          <div style="font-size:12px;color:var(--titanium-dim);text-align:center;padding:18px 8px;">لا توجد محادثات سابقة بعد.</div>
+        </div>
+      </aside>
+
+      <section class="advisor-chat-card" aria-label="محادثة المستشار الذكي">
         <div class="advisor-chat-head">
           <div class="advisor-chat-title">
-            <span class="advisor-status-dot" aria-hidden="true"></span>
-            <div>
-              <strong style="color:var(--ice);font-size:16px;display:block;">استشارة وحوار تفاعلي مباشر</strong>
-              <span style="font-size:12px;color:var(--titanium-dim);">محادثة متصلة لتخطيط السيارة، المطار، والبرنامج اليومي</span>
+            <div class="advisor-head-avatar" aria-hidden="true">
+              <img src="/assets/advisor-bot.png" width="40" height="40" alt="">
+              <span class="advisor-status-dot"></span>
+            </div>
+            <div class="advisor-head-meta">
+              <div class="advisor-head-row">
+                <strong>استشارة وحوار تفاعلي مباشر</strong>
+                <span class="advisor-live-badge">متصل الآن</span>
+              </div>
+              <span class="advisor-head-sub">محادثة متصلة لتخطيط السيارة، المطار، والبرنامج اليومي</span>
             </div>
           </div>
-          <button type="button" class="car-cmp-btn" id="advisorResetBtn" style="min-height:36px;padding:6px 14px;">محادثة جديدة</button>
+          <button type="button" class="advisor-new-btn" id="advisorResetBtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            <span>محادثة جديدة</span>
+          </button>
         </div>
 
         <div class="advisor-messages" id="advisorMessages" role="log" aria-live="polite" aria-relevant="additions"></div>
 
-        <div class="advisor-chips" id="advisorQuickChips">
-          <button type="button" class="chip-btn" data-prompt="نحن عائلة من 6 أفراد ومعنا 6 حقائب سفر، نحتاج سيارة مريحة ومناسبة مع استقبال مطار القاهرة.">عائلة 6 أفراد مع شنط</button>
-          <button type="button" class="chip-btn" data-prompt="أبحث عن سيارة VIP فاخرة لاستقبال رجل أعمال في المطار مع مرسيدس S500 وخدمة كمفورت شاملة الفيزا.">استقبال VIP + مرسيدس S500</button>
-          <button type="button" class="chip-btn" data-prompt="لدينا برنامج سياحي 3 أيام في القاهرة: المتحف المصري الكبير، الأهرامات، والزمالك. رتب لنا الخطة والسيارة.">برنامج سياحي 3 أيام</button>
-          <button type="button" class="chip-btn" data-prompt="أخطط للسفر من السعودية إلى القاهرة، ما أفضل طريقة للوصول جواً أو براً وما السيارة المناسبة؟">السفر من السعودية جواً أو براً</button>
-        </div>
+        <div class="advisor-composer-dock">
+          <div class="advisor-chips-label">اقتراحات سريعة للبدء</div>
+          <div class="advisor-chips" id="advisorQuickChips">
+            <button type="button" class="chip-btn" data-prompt="نحن عائلة من 6 أفراد ومعنا 6 حقائب سفر، نحتاج سيارة مريحة ومناسبة مع استقبال مطار القاهرة.">
+              <svg class="chip-ico" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+              <span>عائلة 6 أفراد مع شنط</span>
+            </button>
+            <button type="button" class="chip-btn" data-prompt="أبحث عن سيارة VIP فاخرة لاستقبال رجل أعمال في المطار مع مرسيدس S500 وخدمة كمفورت شاملة الفيزا.">
+              <svg class="chip-ico" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+              <span>استقبال VIP + مرسيدس S500</span>
+            </button>
+            <button type="button" class="chip-btn" data-prompt="لدينا برنامج سياحي 3 أيام في القاهرة: المتحف المصري الكبير، الأهرامات، والزمالك. رتب لنا الخطة والسيارة.">
+              <svg class="chip-ico" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+              <span>برنامج سياحي 3 أيام</span>
+            </button>
+            <button type="button" class="chip-btn" data-prompt="أخطط للسفر من السعودية إلى القاهرة، ما أفضل طريقة للوصول جواً أو براً وما السيارة المناسبة؟">
+              <svg class="chip-ico" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"></path></svg>
+              <span>السفر من السعودية جواً أو براً</span>
+            </button>
+          </div>
 
-        <form id="advisorForm" class="advisor-input-row">
-          <textarea id="advisorInput" aria-label="رسالتك للمستشار" class="ee-textarea advisor-textarea" rows="1" maxlength="500" placeholder="اكتب سؤالك عن رحلتك إلى القاهرة…" required></textarea>
-          <button type="submit" class="btn btn-primary advisor-send-btn" id="advisorSendBtn">
-            <svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-            <span>إرسال</span>
-          </button>
-        </form>
+          <form id="advisorForm" class="advisor-input-row">
+            <textarea id="advisorInput" aria-label="رسالتك للمستشار" class="ee-textarea advisor-textarea" rows="1" maxlength="500" placeholder="اكتب سؤالك عن رحلتك إلى القاهرة…" required></textarea>
+            <button type="submit" class="btn btn-primary advisor-send-btn" id="advisorSendBtn">
+              <svg viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+              <span>إرسال</span>
+            </button>
+          </form>
+        </div>
       </section>
 
-      <aside class="advisor-side-card ticks" aria-label="ملخص الرحلة وخدمات المستشار">
-        <span class="tk" aria-hidden="true"></span>
+      <aside class="advisor-side-card" aria-label="ملخص الرحلة وخدمات المستشار">
         <div>
           <div class="trip-summary-box" id="advisorTripSummary">
             <div class="ts-head">
@@ -122,6 +154,6 @@
 <script src="/js/advisor-page-translations.js" defer></script>
 <script src="/js/i18n-currency.js" defer></script>
 <script src="/js/trip.js" defer></script>
-<script src="/js/ui-components.js" defer></script>
-<script src="/js/advisor.js" defer></script>
+<script src="/js/ui-components.js?v=20261126-11" defer></script>
+<script src="/js/advisor.js?v=20261126-5" defer></script>
 </body></html>

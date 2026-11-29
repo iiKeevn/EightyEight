@@ -1,7 +1,7 @@
 :root{
-  --bg:#070708;
-  --surface:#0e0e11;
-  --surface-2:#141418;
+  --bg:#070707;
+  --surface:#0c0c0c;
+  --surface-2:#121212;
   --border:rgba(238,188,69,.2);
   --border-soft:rgba(255,255,255,.08);
   --gold:#eebc45;
@@ -12,8 +12,8 @@
   --warn:#fbbf24;
   --danger:#f87171;
   --info:#38bdf8;
-  --radius:14px;
-  --radius-sm:9px;
+  --radius:5px;
+  --radius-sm:4px;
 }
 *{box-sizing:border-box}
 html,body{
@@ -33,9 +33,9 @@ button,input,select,textarea{font-family:inherit}
 }
 .login-card{
   width:min(430px,100%);
-  background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(14,14,17,.96));
+  background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(15, 15, 15,.96));
   border:1px solid var(--border);
-  border-radius:18px;
+  border-radius: 5px;
   padding:34px 28px;
   box-shadow:0 28px 70px rgba(0,0,0,.75);
 }
@@ -49,7 +49,7 @@ button,input,select,textarea{font-family:inherit}
 .adm-input-wrap{position:relative;display:flex;align-items:center}
 .adm-input,.adm-select,.adm-textarea{
   width:100%;
-  background:#09090b;color:var(--white);
+  background:#0a0a0a;color:var(--white);
   border:1px solid var(--border-soft);border-radius:var(--radius-sm);
   padding:11px 13px;font-size:14px;outline:none;
   transition:border-color .2s ease,box-shadow .2s ease;
@@ -59,9 +59,9 @@ button,input,select,textarea{font-family:inherit}
   box-shadow:0 0 0 3px rgba(238,188,69,.14);
 }
 .adm-pass-toggle{
-  position:absolute;inset-inline-end:10px;
+  position:absolute;left:10px;right:auto;
   background:transparent;border:0;color:var(--muted);
-  cursor:pointer;padding:4px;display:flex;align-items:center;
+  cursor:pointer;padding:6px;display:flex;align-items:center;
 }
 .adm-pass-toggle:hover{color:var(--gold)}
 
@@ -102,7 +102,7 @@ button,input,select,textarea{font-family:inherit}
   min-height:100dvh;
 }
 .adm-sidebar{
-  background:#0a0a0d;
+  background:#0b0b0b;
   border-inline-end:1px solid var(--border);
   padding:20px 14px;
   display:flex;flex-direction:column;gap:18px;
@@ -131,7 +131,7 @@ button,input,select,textarea{font-family:inherit}
 .adm-main{display:flex;flex-direction:column;min-width:0}
 .adm-topbar{
   position:sticky;top:0;z-index:20;
-  background:rgba(7,7,8,.88);backdrop-filter:blur(14px);
+  background:rgba(7, 7, 7,.88);backdrop-filter:blur(14px);
   border-bottom:1px solid var(--border-soft);
   padding:14px 24px;
   display:flex;align-items:center;justify-content:space-between;gap:12px;
@@ -141,7 +141,7 @@ button,input,select,textarea{font-family:inherit}
 .adm-mobile-menu{display:none}
 .adm-user-bar{display:flex;align-items:center;gap:10px}
 .adm-role-pill{
-  padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;
+  padding:4px 10px;border-radius: 4px;font-size:11.5px;font-weight:800;
   background:rgba(238,188,69,.14);color:var(--gold);
   border:1px solid rgba(238,188,69,.35);
 }
@@ -185,7 +185,7 @@ button,input,select,textarea{font-family:inherit}
 .adm-table tr:hover td{background:rgba(255,255,255,.02)}
 
 .badge{
-  display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;
+  display:inline-flex;align-items:center;padding:3px 9px;border-radius: 4px;
   font-size:11.5px;font-weight:800;white-space:nowrap;
 }
 .badge-pending{background:rgba(251,191,36,.14);color:var(--warn)}
@@ -202,7 +202,7 @@ button,input,select,textarea{font-family:inherit}
 .adm-modal{
   width:min(600px,100%);max-height:90dvh;overflow-y:auto;
   background:var(--surface-2);border:1px solid var(--border);
-  border-radius:16px;padding:22px;
+  border-radius: 5px;padding:22px;
 }
 .adm-modal-head{
   display:flex;align-items:center;justify-content:space-between;
@@ -214,8 +214,8 @@ button,input,select,textarea{font-family:inherit}
 }
 .adm-toast{
   position:fixed;bottom:22px;inset-inline-end:22px;z-index:200;
-  background:#141418;border:1px solid var(--gold);color:var(--white);
-  padding:11px 16px;border-radius:10px;font-size:13px;font-weight:700;
+  background:#151515;border:1px solid var(--gold);color:var(--white);
+  padding:11px 16px;border-radius: 4px;font-size:13px;font-weight:700;
   box-shadow:0 16px 40px rgba(0,0,0,.6);
   opacity:0;transform:translateY(10px);pointer-events:none;transition:all .22s ease;
 }
@@ -230,4 +230,471 @@ button,input,select,textarea{font-family:inherit}
   .adm-sidebar.open{transform:translateX(0)}
   .adm-mobile-menu{display:inline-flex}
   .adm-form-grid{grid-template-columns:1fr}
+}
+
+/* ===== Executive Dashboard & Analytics Upgrades ===== */
+@keyframes admFadeUp{
+  from{opacity:0;transform:translate3d(0,14px,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
+}
+@keyframes admGrowBar{
+  from{transform:scaleY(0)}
+  to{transform:scaleY(1)}
+}
+.login-card{
+  position:relative;overflow:hidden;
+  animation:admFadeUp .5s cubic-bezier(.22,1,.36,1) both;
+}
+.login-card::before{
+  content:"";position:absolute;top:0;left:15%;right:15%;height:1px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);
+}
+.adm-panel,.kpi-card{
+  position:relative;
+  animation:admFadeUp .42s cubic-bezier(.22,1,.36,1) both;
+}
+.kpi-card{
+  background:linear-gradient(180deg,rgba(238,188,69,.045),var(--surface));
+  border:1px solid rgba(238,188,69,.18);
+  transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;
+}
+.kpi-card:hover{
+  transform:translateY(-3px);
+  border-color:rgba(238,188,69,.48);
+  box-shadow:0 16px 36px rgba(0,0,0,.45);
+}
+.kpi-card::before{
+  content:"";position:absolute;top:0;inset-inline:20%;height:2px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);
+  opacity:.7;
+}
+.adm-analytics-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:18px;
+}
+@media (max-width:960px){.adm-analytics-grid{grid-template-columns:1fr}}
+.adm-chart{
+  display:flex;align-items:flex-end;gap:8px;height:180px;padding:18px 8px 6px;
+  border-bottom:1px solid var(--border-soft);
+}
+.adm-bar-col{
+  flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;
+}
+.adm-bar-fill{
+  width:100%;max-width:26px;border-radius:6px 6px 2px 2px;
+  background:linear-gradient(180deg,var(--gold-strong),rgba(238,188,69,.32));
+  transform-origin:bottom;animation:admGrowBar .55s cubic-bezier(.22,1,.36,1) both;
+  position:relative;min-height:4px;
+}
+.adm-bar-val{font-size:10.5px;font-weight:800;color:var(--gold)}
+.adm-bar-lbl{font-size:10px;color:var(--muted);white-space:nowrap}
+.adm-rank-list{display:grid;gap:11px}
+.adm-rank-item{display:grid;gap:6px}
+.adm-rank-top{display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:8px}
+.adm-rank-name{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.adm-rank-flag{width:20px;height:14px;border-radius:3px;object-fit:cover;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
+.adm-progress{height:7px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden}
+.adm-progress > i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--gold),var(--gold-strong))}
+.adm-dev-pills{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.adm-dev-box{
+  padding:14px 10px;border-radius: 4px;background:#0a0a0a;border:1px solid var(--border-soft);text-align:center;
+  transition:border-color .2s ease,transform .2s ease;
+}
+.adm-dev-box:hover{border-color:rgba(238,188,69,.38);transform:translateY(-2px)}
+.adm-dev-box strong{display:block;font-size:20px;color:var(--gold);font-variant-numeric:tabular-nums}
+.adm-dev-box span{font-size:12px;color:var(--muted)}
+
+/* ===== Flagship Micro-Interactions, Sheen Buttons & Toggle Switches ===== */
+@keyframes admModalPop{
+  from{opacity:0;transform:translateY(12px) scale(.97)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes admPulseDot{
+  0%,100%{box-shadow:0 0 0 0 rgba(52,211,153,.55)}
+  60%{box-shadow:0 0 0 6px rgba(52,211,153,0)}
+}
+.adm-sidebar{
+  background:linear-gradient(180deg,#0d0d0d 0%,#090909 100%);
+  box-shadow:inset -1px 0 0 rgba(238,188,69,.12);
+}
+.adm-nav-btn{
+  position:relative;overflow:hidden;
+}
+.adm-nav-btn.active::before{
+  content:"";position:absolute;inset-inline-start:0;top:18%;bottom:18%;width:3px;
+  border-radius: 4px;background:linear-gradient(180deg,var(--gold-strong),var(--gold));
+  box-shadow:0 0 10px rgba(238,188,69,.7);
+}
+.adm-nav-btn:hover svg{transform:scale(1.1);stroke:var(--gold);transition:transform .2s ease,stroke .2s ease}
+.adm-topbar{
+  background:rgba(7, 7, 7,.84);
+  border-bottom:1px solid rgba(238,188,69,.14);
+  box-shadow:0 8px 30px rgba(0,0,0,.35);
+}
+.adm-live-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius: 4px;
+  background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.28);
+  color:#6ee7b7;font-size:11px;font-weight:800;letter-spacing:.04em;
+}
+.adm-live-dot{
+  width:7px;height:7px;border-radius:50%;background:var(--ok);
+  animation:admPulseDot 2.2s ease-in-out infinite;
+}
+.adm-btn{
+  position:relative;overflow:hidden;
+}
+.adm-btn-primary{
+  background:linear-gradient(135deg,var(--gold-strong) 0%,var(--gold) 55%,#d49b1a 100%);
+  box-shadow:0 8px 24px rgba(238,188,69,.24),inset 0 1px 0 rgba(255,255,255,.45);
+}
+.adm-btn-primary::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(110deg,transparent 25%,rgba(255,255,255,.38) 50%,transparent 75%);
+  transform:translateX(-120%);transition:transform .55s cubic-bezier(.22,1,.36,1);
+  pointer-events:none;
+}
+.adm-btn-primary:hover{
+  transform:translateY(-2px);
+  box-shadow:0 14px 32px rgba(238,188,69,.36),inset 0 1px 0 rgba(255,255,255,.55);
+}
+.adm-btn-primary:hover::after{transform:translateX(120%)}
+.adm-btn-ghost{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+}
+.adm-btn-ghost:hover{
+  background:rgba(238,188,69,.08);
+  transform:translateY(-1px);
+}
+.adm-btn-danger:hover{
+  background:rgba(248,113,113,.2);
+  border-color:rgba(248,113,113,.55);
+  transform:translateY(-1px);
+}
+.adm-modal-backdrop.open .adm-modal{
+  animation:admModalPop .26s cubic-bezier(.22,1,.36,1) both;
+  box-shadow:0 30px 80px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.06);
+}
+.kpi-val{font-variant-numeric:tabular-nums}
+.adm-table tbody tr{transition:background .16s ease}
+.adm-table tbody tr:hover td{background:rgba(238,188,69,.035)}
+
+/* Luxury Executive Toggle Switch */
+.adm-switch{
+  position:relative;display:inline-flex;align-items:center;flex-shrink:0;cursor:pointer;
+}
+.adm-switch input{
+  position:absolute;opacity:0;width:0;height:0;
+}
+.adm-switch-track{
+  width:46px;height:26px;border-radius: 4px;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);
+  position:relative;transition:background .22s ease,border-color .22s ease,box-shadow .22s ease;
+}
+.adm-switch-track::after{
+  content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
+  background:#d2d7e0;box-shadow:0 2px 6px rgba(0,0,0,.45);
+  transition:transform .24s cubic-bezier(.22,1,.36,1),background .22s ease;
+}
+.adm-switch input:checked + .adm-switch-track{
+  background:linear-gradient(135deg,var(--gold-strong),var(--gold));
+  border-color:rgba(255,211,106,.75);
+  box-shadow:0 0 14px rgba(238,188,69,.32);
+}
+.adm-switch input:checked + .adm-switch-track::after{
+  transform:translateX(20px);
+  background:#150f03;
+}
+.adm-switch input:disabled + .adm-switch-track{
+  opacity:.5;cursor:not-allowed;
+}
+.adm-toggle-card{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:13px 15px;background:#0a0a0a;border:1px solid var(--border-soft);
+  border-radius: 4px;cursor:pointer;transition:border-color .2s ease,background .2s ease;
+}
+.adm-toggle-card:hover{
+  border-color:rgba(238,188,69,.36);background:#0e0e0e;
+}
+
+/* Remove Native Browser Number Spinners Globally */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button{
+  -webkit-appearance:none;margin:0;
+}
+input[type="number"]{-moz-appearance:textfield;appearance:textfield}
+
+/* Better Spacious Breathing Room */
+.adm-content{padding:26px;display:flex;flex-direction:column;gap:20px}
+.adm-panel{margin-bottom:0;padding:22px}
+.adm-form-grid{gap:16px}
+.adm-field{margin-bottom:16px}
+
+/* Custom Number Stepper */
+.adm-stepper{
+  display:flex;align-items:center;gap:6px;width:100%;
+  background:#0a0a0a;border:1px solid var(--border-soft);border-radius: 4px;padding:4px;
+  transition:border-color .2s ease,box-shadow .2s ease;
+}
+.adm-stepper:focus-within{
+  border-color:var(--gold);box-shadow:0 0 0 3px rgba(238,188,69,.12);
+}
+.adm-stepper input{
+  flex:1;min-width:0;border:0!important;background:transparent!important;
+  box-shadow:none!important;text-align:center;font-weight:800;font-variant-numeric:tabular-nums;
+  padding:6px 4px!important;
+}
+.adm-stepper-btn{
+  width:34px;height:34px;flex-shrink:0;border-radius:8px;border:1px solid rgba(238,188,69,.22);
+  background:rgba(238,188,69,.08);color:var(--gold);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:background .16s ease,border-color .16s ease,transform .14s ease;
+}
+.adm-stepper-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.3;stroke-linecap:round}
+.adm-stepper-btn:hover:not(:disabled){background:rgba(238,188,69,.2);border-color:var(--gold);transform:translateY(-1px)}
+.adm-stepper-btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* Custom Dark-Gold Select */
+.adm-native-hidden{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important}
+.adm-cselect{position:relative;width:100%;min-width:130px}
+.adm-cselect-btn{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 13px;border-radius: 4px;background:#0a0a0a;border:1px solid var(--border-soft);
+  color:var(--text);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;text-align:start;
+  transition:border-color .2s ease,background .2s ease;
+}
+.adm-cselect-btn:hover:not(:disabled){border-color:rgba(238,188,69,.42)}
+.adm-cselect.open .adm-cselect-btn{border-color:var(--gold);box-shadow:0 0 0 3px rgba(238,188,69,.12)}
+.adm-cselect-btn:disabled{opacity:.5;cursor:not-allowed}
+.adm-cselect-val{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adm-cselect-chev{width:15px;height:15px;stroke:var(--gold);fill:none;stroke-width:2.2;flex-shrink:0;transition:transform .2s ease}
+.adm-cselect.open .adm-cselect-chev{transform:rotate(180deg)}
+.adm-cselect-menu{
+  position:absolute;top:calc(100% + 6px);inset-inline-start:0;min-width:100%;max-height:240px;overflow-y:auto;
+  background:#131313;border:1px solid rgba(238,188,69,.32);border-radius: 4px;padding:6px;
+  box-shadow:0 20px 50px rgba(0,0,0,.85);z-index:180;display:none;flex-direction:column;gap:3px;
+}
+.adm-cselect.open .adm-cselect-menu{display:flex}
+.adm-cselect-opt{
+  width:100%;border:0;background:transparent;color:var(--text);font:inherit;font-size:13px;font-weight:700;
+  padding:9px 11px;border-radius:8px;cursor:pointer;text-align:start;transition:background .14s ease,color .14s ease;
+}
+.adm-cselect-opt:hover{background:rgba(255,255,255,.06)}
+.adm-cselect-opt.active{background:rgba(238,188,69,.15);color:var(--gold)}
+
+/* Custom Alerts Stack */
+.adm-alerts-stack{
+  position:fixed;bottom:22px;left:22px;z-index:260;display:flex;flex-direction:column;gap:10px;
+  width:min(360px,calc(100vw - 32px));pointer-events:none;
+}
+.adm-alert-card{
+  position:relative;overflow:hidden;pointer-events:auto;
+  display:flex;align-items:flex-start;gap:11px;padding:13px 14px;border-radius: 5px;
+  background:rgba(17, 17, 17,.96);backdrop-filter:blur(14px);
+  border:1px solid rgba(238,188,69,.32);box-shadow:0 18px 46px rgba(0,0,0,.78);
+  animation:admModalPop .24s cubic-bezier(.22,1,.36,1) both;
+}
+.adm-alert-card.leaving{opacity:0;transform:translateY(8px);transition:opacity .2s ease,transform .2s ease}
+.adm-alert-card.is-success{border-color:rgba(52,211,153,.42)}
+.adm-alert-card.is-error{border-color:rgba(248,113,113,.5)}
+.adm-alert-card.is-warning{border-color:rgba(251,191,36,.45)}
+.adm-alert-ico{
+  width:32px;height:32px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+  background:rgba(238,188,69,.14);color:var(--gold);
+}
+.adm-alert-card.is-success .adm-alert-ico{background:rgba(52,211,153,.14);color:#6ee7b7}
+.adm-alert-card.is-error .adm-alert-ico{background:rgba(248,113,113,.15);color:#fca5a5}
+.adm-alert-ico svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2.1}
+.adm-alert-body{flex:1;min-width:0}
+.adm-alert-title{font-size:13px;font-weight:800;color:#fff}
+.adm-alert-msg{font-size:12.5px;color:var(--muted);line-height:1.55;margin-top:2px}
+.adm-alert-close{
+  background:transparent;border:0;color:var(--muted);cursor:pointer;padding:4px;border-radius:6px;
+}
+.adm-alert-close:hover{color:#fff;background:rgba(255,255,255,.08)}
+.adm-alert-close svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.2}
+@keyframes admBarShrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.adm-alert-bar{
+  position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--gold);
+  transform-origin:right;animation:admBarShrink linear forwards;
+}
+.adm-alert-card.is-success .adm-alert-bar{background:#34d399}
+.adm-alert-card.is-error .adm-alert-bar{background:#f87171}
+
+/* Confirm & Choice Menu Dialogs */
+.adm-dialog-backdrop{
+  position:fixed;inset:0;background:rgba(0,0,0,.78);backdrop-filter:blur(8px);
+  display:flex;align-items:center;justify-content:center;padding:20px;z-index:250;
+}
+.adm-dialog-card{
+  width:min(460px,100%);background:var(--surface);border:1px solid var(--border);border-radius: 5px;
+  padding:24px;box-shadow:0 30px 90px rgba(0,0,0,.9);animation:admModalPop .22s cubic-bezier(.22,1,.36,1) both;
+}
+.adm-confirm-card{text-align:center}
+.adm-dialog-ico{
+  width:52px;height:52px;border-radius: 5px;margin:0 auto 14px;
+  display:flex;align-items:center;justify-content:center;
+}
+.adm-dialog-ico.is-gold{background:rgba(238,188,69,.14);border:1px solid rgba(238,188,69,.32);color:var(--gold)}
+.adm-dialog-ico.is-danger{background:rgba(248,113,113,.14);border:1px solid rgba(248,113,113,.35);color:#fca5a5}
+.adm-dialog-ico svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2}
+.adm-dialog-title{margin:0 0 8px;font-size:18px;color:#fff}
+.adm-dialog-msg{margin:0 0 20px;font-size:13.5px;color:var(--muted);line-height:1.7}
+.adm-dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.adm-choice-card{width:min(520px,100%)}
+.adm-choice-list{display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;padding-inline-end:2px}
+.adm-choice-item{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 14px;border-radius: 4px;background:#0a0a0a;border:1px solid var(--border-soft);
+  color:var(--text);font:inherit;cursor:pointer;text-align:start;
+  transition:border-color .18s ease,background .18s ease,transform .14s ease;
+}
+.adm-choice-item:hover{border-color:rgba(238,188,69,.42);background:#121212;transform:translateY(-1px)}
+.adm-choice-item.active{border-color:var(--gold);background:rgba(238,188,69,.1)}
+.adm-choice-main strong{display:block;font-size:13.5px;color:#fff}
+.adm-choice-main span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.adm-choice-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.adm-choice-check{width:17px;height:17px;stroke:var(--gold);fill:none;stroke-width:2.5}
+
+/* Schedules, Driver Tasks & Chat Views */
+.adm-schedule-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.adm-task-card{
+  background:#0b0b0b;border:1px solid var(--border-soft);border-radius: 5px;padding:18px;
+  display:flex;flex-direction:column;gap:12px;transition:border-color .2s ease;
+}
+.adm-task-card:hover{border-color:rgba(238,188,69,.36)}
+.adm-task-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.adm-car-mini{display:flex;align-items:center;gap:10px}
+.adm-car-mini img{width:54px;height:36px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,.1)}
+.adm-driver-rank{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius: 4px;
+  background:rgba(238,188,69,.12);border:1px solid rgba(238,188,69,.28);
+  color:var(--gold);font-size:11px;font-weight:800;
+}
+
+.adm-chat-split{display:grid;grid-template-columns:320px 1fr;gap:18px;min-height:520px}
+@media (max-width:960px){.adm-chat-split{grid-template-columns:1fr}}
+.adm-chat-list{display:flex;flex-direction:column;gap:8px;max-height:600px;overflow-y:auto}
+.adm-chat-item{
+  width:100%;text-align:start;padding:13px 14px;border-radius: 4px;
+  background:#0a0a0a;border:1px solid var(--border-soft);color:var(--text);font:inherit;cursor:pointer;
+  transition:border-color .18s ease,background .18s ease;
+}
+.adm-chat-item:hover{border-color:rgba(238,188,69,.35)}
+.adm-chat-item.active{border-color:var(--gold);background:rgba(238,188,69,.09)}
+.adm-chat-thread{
+  display:flex;flex-direction:column;background:#0a0a0a;border:1px solid var(--border-soft);
+  border-radius: 5px;padding:16px;min-height:460px;max-height:620px;
+}
+.adm-chat-msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:8px 4px}
+.adm-chat-msg{
+  max-width:82%;padding:11px 14px;border-radius: 4px;font-size:13.5px;line-height:1.65;
+  border:1px solid var(--border-soft);
+}
+.adm-chat-msg.from-customer,.adm-chat-msg.from-user{align-self:flex-start;background:#141414}
+.adm-chat-msg.from-support,.adm-chat-msg.from-assistant,.adm-chat-msg.from-driver{
+  align-self:flex-end;background:rgba(238,188,69,.1);border-color:rgba(238,188,69,.28);
+}
+.adm-chat-meta{font-size:11px;color:var(--muted);margin-bottom:4px;display:flex;justify-content:space-between;gap:10px}
+
+/* Custom Luxury Dark-Gold Scrollbar Across Admin Panel */
+html, body, .adm-sidebar, .adm-table-wrap, .adm-modal,
+.adm-chat-list, .adm-chat-msgs, .adm-choice-list, .adm-cselect-menu{
+  scrollbar-width:thin;
+  scrollbar-color:rgba(238,188,69,.38) #0a0a0a;
+}
+*::-webkit-scrollbar{width:8px;height:8px}
+*::-webkit-scrollbar-track{background:#0a0a0a;border-radius:999px}
+*::-webkit-scrollbar-thumb{
+  background:linear-gradient(180deg,rgba(238,188,69,.42),rgba(212,155,26,.28));
+  border-radius: 4px;border:2px solid #0a0a0a;
+}
+*::-webkit-scrollbar-thumb:hover{
+  background:linear-gradient(180deg,rgba(255,211,106,.75),rgba(238,188,69,.58));
+}
+
+/* Refined Buttons, Return Home & Panel Spacing */
+.adm-btn{border-radius:4px;font-weight:800}
+.adm-btn-sm{padding:8px 13px;font-size:12.5px;border-radius:4px}
+.adm-home-btn{gap:6px;border-color:rgba(238,188,69,.32);color:var(--gold)}
+.adm-home-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.1}
+.adm-panel{padding:24px}
+.adm-content{padding:26px 28px;gap:22px}
+
+/* Fleet Visual Showroom Management Grid */
+.adm-cat-pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.adm-cat-pill{
+  padding:7px 14px;border-radius:4px;border:1px solid var(--border-soft);
+  background:#0a0a0a;color:var(--muted);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;
+  transition:border-color .18s ease,background .18s ease,color .18s ease;
+}
+.adm-cat-pill:hover{border-color:rgba(238,188,69,.4);color:#fff}
+.adm-cat-pill.active{background:rgba(238,188,69,.15);border-color:var(--gold);color:var(--gold)}
+
+.adm-fleet-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;
+}
+.adm-fleet-card{
+  background:#0a0a0a;border:1px solid var(--border-soft);border-radius:5px;overflow:hidden;
+  display:flex;flex-direction:column;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;
+}
+.adm-fleet-card:hover{
+  transform:translateY(-3px);border-color:rgba(238,188,69,.42);
+  box-shadow:0 16px 36px rgba(0,0,0,.55);
+}
+.adm-fleet-card.is-hidden{opacity:.68}
+.adm-fleet-media{
+  position:relative;aspect-ratio:16/9;background:#070707;overflow:hidden;border-bottom:1px solid var(--border-soft);
+}
+.adm-fleet-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
+.adm-fleet-card:hover .adm-fleet-media img{transform:scale(1.04)}
+.adm-fleet-badges{
+  position:absolute;top:10px;inset-inline:10px;display:flex;justify-content:space-between;align-items:center;gap:6px;pointer-events:none;
+}
+.adm-fleet-feat{
+  padding:3px 9px;border-radius:4px;font-size:11px;font-weight:800;
+  background:linear-gradient(135deg,var(--gold-strong),var(--gold));color:#171003;
+  box-shadow:0 4px 12px rgba(0,0,0,.45);
+}
+.adm-fleet-body{padding:16px;display:flex;flex-direction:column;gap:10px;flex:1}
+.adm-fleet-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.adm-fleet-top h3{margin:0;font-size:16px;color:#fff}
+.adm-fleet-cat{font-size:12px;color:var(--muted);margin-top:2px}
+.adm-fleet-rate{
+  font-size:13.5px;font-weight:900;color:var(--gold);white-space:nowrap;
+  padding:4px 10px;border-radius:4px;background:rgba(238,188,69,.1);border:1px solid rgba(238,188,69,.26);
+}
+.adm-fleet-specs{
+  display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);
+}
+.adm-fleet-specs span{
+  padding:4px 9px;border-radius:4px;background:#070707;border:1px solid rgba(255,255,255,.06);
+}
+.adm-fleet-actions{
+  display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:10px;border-top:1px solid rgba(255,255,255,.06);
+}
+
+/* Total Control Center Settings Tabs & Sticky Save Bar */
+.adm-settings-tabs{
+  display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;
+  padding:6px;background:#0a0a0a;border:1px solid var(--border-soft);border-radius:5px;
+}
+.adm-settings-tab{
+  flex:1;min-width:150px;padding:10px 14px;border-radius:4px;border:1px solid transparent;
+  background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:800;cursor:pointer;
+  transition:border-color .16s ease,background .16s ease,color .16s ease;text-align:center;
+}
+.adm-settings-tab:hover{color:#fff;background:rgba(255,255,255,.04)}
+.adm-settings-tab.active{background:rgba(238,188,69,.14);border-color:var(--gold);color:var(--gold)}
+.adm-settings-pane{display:none}
+.adm-settings-pane.active{display:block;animation:admFade .22s ease both}
+@keyframes admFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.adm-danger-card{
+  border-color:rgba(248,113,113,.35) !important;background:rgba(248,113,113,.06) !important;
+}
+.adm-quick-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.adm-save-bar{
+  position:sticky;bottom:14px;z-index:20;margin-top:18px;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  padding:14px 20px;border-radius:5px;background:rgba(10,10,10,.96);backdrop-filter:blur(12px);
+  border:1px solid rgba(238,188,69,.4);box-shadow:0 18px 46px rgba(0,0,0,.78);
 }

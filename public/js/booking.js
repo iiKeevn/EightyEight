@@ -215,6 +215,20 @@
     el.addEventListener('input', updateSummary);
   });
 
+  document.querySelectorAll('[data-step-target][data-step-delta]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.dataset.stepTarget);
+      if (!target) return;
+      const min = Number.isFinite(Number(target.min)) && target.min !== '' ? Number(target.min) : 0;
+      const max = Number.isFinite(Number(target.max)) && target.max !== '' ? Number(target.max) : 99;
+      const cur = Number(target.value) || 0;
+      const next = Math.max(min, Math.min(max, cur + Number(btn.dataset.stepDelta)));
+      target.value = String(next);
+      target.dispatchEvent(new Event('input', { bubbles: true }));
+      target.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
+
   if (nameEl) {
     nameEl.addEventListener('input', () => {
       const f = nameEl.closest('.field');
@@ -441,9 +455,52 @@
     const link = document.createElement('a');
     link.href = tracking;
     link.textContent = t('افتح رابط المتابعة', 'Open tracking link', 'Ouvrir le suivi');
-    orderStatus.replaceChildren(`${state} · ${order.id} · `, link);
+    const idCode = document.createElement('span');
+    idCode.dir = 'ltr';
+    idCode.style.opacity = '.85';
+    idCode.textContent = ` #${String(order.id).slice(0, 8)} `;
+    orderStatus.replaceChildren(`${state}`, idCode, ' · ', link);
     orderStatus.hidden = false;
   }
+
+  let bookingControls = { bookingSystemEnabled: true, onlineBookingEnabled: true, whatsappBookingEnabled: true, bookingDisabledMessage: '' };
+  const waSubmitBtn = document.querySelector('button[type="submit"][form="bookingForm"]');
+
+  fetch('/api/customer/auth/me')
+    .then((r) => r.ok ? r.json() : null)
+    .then((me) => {
+      if (!me?.authenticated || !me.customer) return;
+      if (nameEl && !nameEl.value.trim() && me.customer.name) {
+        nameEl.value = me.customer.name;
+      }
+      if (phoneEl && !phoneEl.value.trim() && me.customer.phone) {
+        phoneEl.value = me.customer.phone;
+      }
+      updateSummary();
+    })
+    .catch(() => {});
+
+  fetch('/api/booking-controls')
+    .then((r) => r.ok ? r.json() : bookingControls)
+    .then((ctrl) => {
+      bookingControls = ctrl || bookingControls;
+      if (!bookingControls.bookingSystemEnabled) {
+        if (waSubmitBtn) waSubmitBtn.hidden = true;
+        online.hidden = true;
+        const banner = document.createElement('div');
+        banner.className = 'booking-paused-banner';
+        banner.textContent = bookingControls.bookingDisabledMessage || t('نظام الحجز متوقف مؤقتاً من الإدارة، يرجى المحاولة لاحقاً.', 'Booking is temporarily paused by management. Please try again later.', 'La réservation est temporairement suspendue.');
+        waSubmitBtn?.parentNode?.insertBefore(banner, waSubmitBtn);
+      } else {
+        if (!bookingControls.whatsappBookingEnabled && waSubmitBtn) {
+          waSubmitBtn.hidden = true;
+        }
+        if (!bookingControls.onlineBookingEnabled) {
+          online.hidden = true;
+        }
+      }
+    })
+    .catch(() => {});
 
   if (trackingId) {
     fetch('/api/booking-requests/' + encodeURIComponent(trackingId))
@@ -456,7 +513,13 @@
   } else {
     fetch('/api/booking-requests/status')
       .then(response => response.json())
-      .then(({ enabled }) => { online.hidden = !enabled; })
+      .then(({ enabled }) => {
+        if (bookingControls.bookingSystemEnabled && bookingControls.onlineBookingEnabled) {
+          online.hidden = !enabled;
+        } else {
+          online.hidden = true;
+        }
+      })
       .catch(() => {});
   }
 
