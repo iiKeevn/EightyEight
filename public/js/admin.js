@@ -146,10 +146,11 @@
     const map = L.map(el, {
       center: [26, 22],
       zoom: 2,
-      minZoom: 2,
+      minZoom: 1,
       maxZoom: 7,
-      worldCopyJump: true,
-      scrollWheelZoom: true
+      maxBounds: [[-80, -180], [85, 180]],
+      maxBoundsViscosity: 0.75,
+      scrollWheelZoom: false
     });
     admLeafletMap = map;
     window.EEBasemap?.(map);
@@ -278,7 +279,14 @@
       dot.on('mousemove', (ev) => showWorldTip(tipHtml, ev));
       dot.on('mouseout', hideWorldTip);
     });
-    setTimeout(() => map.invalidateSize(), 120);
+    if ('ResizeObserver' in window) {
+      const resize = new ResizeObserver(() => map.invalidateSize({ pan: false, debounceMoveend: true }));
+      resize.observe(el);
+      map.once('unload', () => resize.disconnect());
+    }
+    requestAnimationFrame(() => {
+      if (admLeafletMap === map && el.isConnected) map.invalidateSize({ pan: false });
+    });
   }
 
   function wireChartTooltips() {
@@ -286,44 +294,52 @@
     const tip = document.getElementById('admChartTooltip');
     if (!wrap || !tip) return;
     wrap.querySelectorAll('.adm-chart-dot').forEach((dot) => {
-      dot.addEventListener('mouseenter', (e) => {
+      const show = () => {
         tip.innerHTML = `
           <div style="font-weight:800;color:#fff;margin-bottom:4px;">${esc(dot.dataset.day)}</div>
+          <div style="color:#34d399;font-weight:700;">مشاهدات الصفحات: ${esc(dot.dataset.views)}</div>
           <div style="color:#eebc45;font-weight:800;">مرات الزيارة: ${esc(dot.dataset.entries)}</div>
           <div style="color:#38bdf8;font-weight:700;">الزوار الفريدون: ${esc(dot.dataset.uniq)}</div>
         `;
         const rect = wrap.getBoundingClientRect();
-        tip.style.left = `${Math.max(8, Math.min(rect.width - 170, e.clientX - rect.left + 12))}px`;
-        tip.style.top = `${Math.max(8, e.clientY - rect.top - 58)}px`;
+        const point = dot.getBoundingClientRect();
+        tip.style.left = `${Math.max(4, Math.min(rect.width - 170, point.left - rect.left))}px`;
+        tip.style.top = `${Math.max(4, point.top - rect.top - 78)}px`;
         tip.classList.add('show');
-      });
+      };
+      dot.addEventListener('pointerenter', show);
+      dot.addEventListener('focus', show);
       dot.addEventListener('mouseleave', () => tip.classList.remove('show'));
+      dot.addEventListener('blur', () => tip.classList.remove('show'));
     });
   }
 
-  function renderDualLineSvgChart(trend) {
+  function renderTrafficChart(trend) {
     const rows = Array.isArray(trend) && trend.length ? trend : [];
     if (!rows.length) return '<div style="color:var(--muted);padding:16px;">لا توجد بيانات كافية للرسم البياني بعد.</div>';
     const W = 720;
     const H = 210;
     const padX = 28;
     const padY = 18;
-    const maxV = Math.max(1, ...rows.map((r) => Math.max(Number(r.visitEntries || r.visits || 0), Number(r.uniqueVisitors || 0))));
+    const views = (row) => Number(row.pageViews ?? row.visits ?? 0);
+    const maxV = Math.max(1, ...rows.map((r) => Math.max(views(r), Number(r.visitEntries || 0), Number(r.uniqueVisitors || 0))));
     const stepX = rows.length > 1 ? (W - padX * 2) / (rows.length - 1) : 0;
     const pt = (i, val) => {
       const x = padX + i * stepX;
       const y = H - padY - ((val / maxV) * (H - padY * 2));
       return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
     };
-    const ePts = rows.map((r, i) => pt(i, Number(r.visitEntries || r.visits || 0)));
+    const ePts = rows.map((r, i) => pt(i, Number(r.visitEntries || 0)));
     const uPts = rows.map((r, i) => pt(i, Number(r.uniqueVisitors || 0)));
+    const vPts = rows.map((r, i) => pt(i, views(r)));
     const ePath = ePts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0]},${p[1]}`).join(' ');
     const eArea = `${ePath} L${ePts[ePts.length - 1][0]},${H - padY} L${ePts[0][0]},${H - padY} Z`;
     const uPath = uPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0]},${p[1]}`).join(' ');
+    const vPath = vPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0]},${p[1]}`).join(' ');
     return `
       <div class="adm-chart-wrap" id="admDualChartWrap">
         <div class="adm-chart-tooltip" id="admChartTooltip"></div>
-        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" role="img" aria-label="رسم بياني لمرات الزيارة والزوار الفريدين">
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" role="group" aria-label="مشاهدات الصفحات ومرات الزيارة والزوار الفريدون">
           <defs>
             <linearGradient id="eeGoldArea" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stop-color="#eebc45" stop-opacity="0.28"/>
@@ -335,10 +351,11 @@
             return `<line x1="${padX}" y1="${y}" x2="${W - padX}" y2="${y}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 4"/>`;
           }).join('')}
           <path d="${eArea}" fill="url(#eeGoldArea)" />
-          <path d="${ePath}" fill="none" stroke="#eebc45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="${vPath}" fill="none" stroke="#34d399" stroke-width="5" stroke-linejoin="round" />
+          <path d="${ePath}" fill="none" stroke="#eebc45" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
           <path d="${uPath}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 3" stroke-linecap="round" />
           ${ePts.map((p, i) => `
-            <circle class="adm-chart-dot" cx="${p[0]}" cy="${p[1]}" r="4.5" fill="#eebc45" stroke="#070707" stroke-width="1.5" data-day="${esc(rows[i].day)}" data-entries="${esc(rows[i].visitEntries || rows[i].visits || 0)}" data-uniq="${esc(rows[i].uniqueVisitors || 0)}"></circle>
+            <rect class="adm-chart-dot" x="${p[0] - Math.max(10, stepX / 2)}" y="${padY - 6}" width="${Math.max(20, stepX)}" height="${H - 2 * padY + 12}" fill="transparent" tabindex="0" aria-label="${esc(rows[i].day)}: ${views(rows[i])} مشاهدة، ${esc(rows[i].visitEntries || 0)} زيارة، ${esc(rows[i].uniqueVisitors || 0)} زائر فريد" data-day="${esc(rows[i].day)}" data-views="${views(rows[i])}" data-entries="${esc(rows[i].visitEntries || 0)}" data-uniq="${esc(rows[i].uniqueVisitors || 0)}"></rect>
             ${i % 2 === 0 || i === rows.length - 1 ? `<text x="${p[0]}" y="${H - 2}" text-anchor="middle" fill="#8e95a3" font-size="10">${esc(rows[i].day.slice(5))}</text>` : ''}
           `).join('')}
         </svg>
@@ -400,8 +417,8 @@
 
     contentEl.innerHTML = `
       <div class="kpi-grid">
-        <div class="kpi-card"><div class="kpi-label">الزوار الفريدون (مرة لكل شخص)</div><div class="kpi-val">${esc(t.uniqueVisitors || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayUnique || 0)} شخص</div></div>
-        <div class="kpi-card"><div class="kpi-label">مرات الزيارة (مع كل دخول)</div><div class="kpi-val">${esc(t.visitEntries || t.allVisits || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayVisitEntries || 0)} | مشاهدات: ${esc(t.allVisits || 0)}</div></div>
+        <div class="kpi-card"><div class="kpi-label">الزوار الفريدون</div><div class="kpi-val">${esc(t.uniqueVisitors || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayUnique || 0)} متصفحًا فريدًا</div></div>
+        <div class="kpi-card"><div class="kpi-label">مرات الزيارة</div><div class="kpi-val">${esc(t.visitEntries || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayVisitEntries || 0)} | مشاهدات: ${esc(t.allVisits || 0)}</div></div>
         <div class="kpi-card"><div class="kpi-label">إجمالي الحجوزات</div><div class="kpi-val">${esc(b.total || 0)}</div><div class="kpi-sub">قيد المراجعة: ${esc(b.pending || 0)} | مؤكد: ${esc(b.confirmed || 0)}</div></div>
         <div class="kpi-card"><div class="kpi-label">أكثر دولة دخولاً</div><div class="kpi-val" style="font-size:21px;">${topCountries[0] ? `${renderCountryFlag(topCountries[0].countryCode)} ${esc(topCountries[0].countryName)}` : '—'}</div><div class="kpi-sub">${topCountries[0] ? `${esc(topCountries[0].visitEntries || topCountries[0].visits)} مرة زيارة · ${esc(topCountries[0].uniqueVisitors)} زائر` : 'في انتظار الزيارات'}</div></div>
       </div>
@@ -409,13 +426,14 @@
       <div class="adm-analytics-grid" style="margin-bottom:18px;">
         <div class="adm-panel" style="margin-bottom:0;">
           <div class="adm-panel-head">
-            <h2>منحنى مرات الزيارة والزوار الفريدين (14 يوم)</h2>
+            <h2>حركة الموقع (آخر 14 يومًا)</h2>
             <div class="adm-chart-legend">
+              <span><i style="background:#34d399;"></i>مشاهدات الصفحات</span>
               <span><i style="background:#eebc45;"></i>مرات الزيارة</span>
               <span><i style="background:#38bdf8;"></i>الزوار الفريدون</span>
             </div>
           </div>
-          ${renderDualLineSvgChart(analytics?.dailyTrend || [])}
+          ${renderTrafficChart(analytics?.dailyTrend || [])}
         </div>
         <div class="adm-panel" style="margin-bottom:0;">
           <div class="adm-panel-head"><h2>توزيع حالات الحجوزات</h2></div>
@@ -506,8 +524,8 @@
 
     contentEl.innerHTML = `
       <div class="kpi-grid">
-        <div class="kpi-card"><div class="kpi-label">الزوار الفريدون (مرة لكل شخص)</div><div class="kpi-val">${esc(t.uniqueVisitors || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayUnique || 0)} شخص</div></div>
-        <div class="kpi-card"><div class="kpi-label">مرات الزيارة (تزيد مع كل دخول)</div><div class="kpi-val">${esc(t.visitEntries || 0)}</div><div class="kpi-sub">دخول اليوم: ${esc(t.todayVisitEntries || 0)}</div></div>
+        <div class="kpi-card"><div class="kpi-label">الزوار الفريدون</div><div class="kpi-val">${esc(t.uniqueVisitors || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayUnique || 0)} متصفحًا فريدًا</div></div>
+        <div class="kpi-card"><div class="kpi-label">مرات الزيارة</div><div class="kpi-val">${esc(t.visitEntries || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayVisitEntries || 0)} جلسة</div></div>
         <div class="kpi-card"><div class="kpi-label">مشاهدات الصفحات (الإجمالي)</div><div class="kpi-val">${esc(t.allVisits || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayVisits || 0)} | 7 أيام: ${esc(t.weekVisits || 0)}</div></div>
         <div class="kpi-card"><div class="kpi-label">العملاء المسجلون</div><div class="kpi-val">${esc(t.customersCount || 0)}</div><div class="kpi-sub">حسابات بوابة العملاء</div></div>
       </div>
@@ -522,13 +540,15 @@
 
       <div class="adm-panel">
         <div class="adm-panel-head">
-          <h2>مخطط الزوار الفريدين ومرات الزيارة (آخر 14 يوم)</h2>
+          <h2>حركة الموقع (آخر 14 يومًا)</h2>
           <div class="adm-chart-legend">
-            <span><i style="background:#eebc45;"></i>مرات الزيارة (تزيد مع كل دخول)</span>
-            <span><i style="background:#38bdf8;"></i>الزوار الفريدون (مرة لكل شخص)</span>
+            <span><i style="background:#34d399;"></i>مشاهدات الصفحات</span>
+            <span><i style="background:#eebc45;"></i>مرات الزيارة</span>
+            <span><i style="background:#38bdf8;"></i>الزوار الفريدون</span>
           </div>
         </div>
-        ${renderDualLineSvgChart(trend)}
+        ${renderTrafficChart(trend)}
+        <p style="margin:8px 0 0;color:var(--muted);font-size:12px;">كل صفحة معروضة تُحسب مشاهدة. تبدأ زيارة جديدة بعد 30 دقيقة من الخمول، ويُحسب المتصفح مرة واحدة ضمن الفترة المحددة.</p>
       </div>
 
       <div class="adm-analytics-grid">
@@ -541,7 +561,7 @@
               <div class="adm-rank-item">
                 <div class="adm-rank-top">
                   <span class="adm-rank-name">${renderCountryFlag(c.countryCode)}<span>${esc(c.countryName)}</span></span>
-                  <span style="color:var(--gold);font-weight:800;">${esc(entries)} دخول · ${esc(c.uniqueVisitors)} زائر</span>
+                  <span style="color:var(--gold);font-weight:800;">${esc(entries)} زيارة · ${esc(c.uniqueVisitors)} زائر · ${esc(c.visits || 0)} مشاهدة</span>
                 </div>
                 <div class="adm-progress"><i style="width:${Math.max(4, Math.round((entries / maxCountry) * 100))}%"></i></div>
               </div>
@@ -557,14 +577,14 @@
               { label: 'جوال', value: Number(devs.mobile || 0), color: '#eebc45' },
               { label: 'كمبيوتر', value: Number(devs.desktop || 0), color: '#38bdf8' },
               { label: 'تابلت', value: Number(devs.tablet || 0), color: '#34d399' }
-            ], Number(devs.mobile || 0) + Number(devs.desktop || 0) + Number(devs.tablet || 0), 'إجمالي الأجهزة')}
+            ], Number(devs.mobile || 0) + Number(devs.desktop || 0) + Number(devs.tablet || 0), 'المشاهدات')}
           </div>
           <div class="adm-rank-list">
             ${pages.length ? pages.map((p) => `
               <div class="adm-rank-item">
                 <div class="adm-rank-top">
                   <code dir="ltr">${esc(p.path)}</code>
-                  <span style="color:var(--gold);font-weight:800;">${esc(p.visits)}</span>
+                  <span style="color:var(--gold);font-weight:800;">${esc(p.visits)} مشاهدة · ${esc(p.uniqueVisitors)} زائر</span>
                 </div>
                 <div class="adm-progress"><i style="width:${Math.max(4, Math.round((p.visits / maxPage) * 100))}%"></i></div>
               </div>
@@ -5362,6 +5382,10 @@
   };
 
   async function switchTab(tab) {
+    if (admLeafletMap) {
+      admLeafletMap.remove();
+      admLeafletMap = null;
+    }
     state.activeTab = tab;
     sidebarEl.classList.remove('open');
     document.querySelectorAll('.adm-nav-btn').forEach((b) => {

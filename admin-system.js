@@ -770,6 +770,7 @@ module.exports = function registerAdminSystem(app, options) {
     res.setHeader('Cache-Control', 'no-store');
     const now = Date.now();
     const todayIso = new Date().toISOString().slice(0, 10);
+    const trendStart = Date.parse(todayIso) - 13 * 86400000;
     const weekAgoIso = new Date(now - 7 * 86400000).toISOString();
     const monthAgoIso = new Date(now - 30 * 86400000).toISOString();
 
@@ -822,13 +823,13 @@ module.exports = function registerAdminSystem(app, options) {
       WHERE created_at >= ?
       GROUP BY substr(created_at, 1, 10)
       ORDER BY day ASC
-    `).all(new Date(now - 13 * 86400000).toISOString());
+    `).all(new Date(trendStart).toISOString());
     const trendMap = new Map(trendRows.map((r) => [r.day, r]));
     const dailyTrend = [];
-    for (let i = 13; i >= 0; i--) {
-      const d = new Date(now - i * 86400000).toISOString().slice(0, 10);
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(trendStart + i * 86400000).toISOString().slice(0, 10);
       const hit = trendMap.get(d);
-      dailyTrend.push({ day: d, visits: hit?.visits || 0, visitEntries: hit?.visitEntries || 0, uniqueVisitors: hit?.uniqueVisitors || 0 });
+      dailyTrend.push({ day: d, pageViews: hit?.visits || 0, visits: hit?.visits || 0, visitEntries: hit?.visitEntries || 0, uniqueVisitors: hit?.uniqueVisitors || 0 });
     }
 
     const recentVisits = adminDb.prepare(`

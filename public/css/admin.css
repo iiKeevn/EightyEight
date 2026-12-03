@@ -731,9 +731,9 @@ html, body, .adm-sidebar, .adm-table-wrap, .adm-modal,
 /* Interactive Real World Map (Leaflet), Custom Tooltips & Charts */
 .adm-world-map-wrap{
   position:relative;background:#070707;border:1px solid var(--border-soft);border-radius:5px;
-  overflow:hidden;
+  overflow:hidden;min-width:0;isolation:isolate;
 }
-#admWorldLeaflet{width:100%;height:390px;background:#070707;z-index:1;direction:ltr}
+#admWorldLeaflet{width:100%;height:clamp(320px,50vh,460px);background:#070707;z-index:1;direction:ltr}
 .adm-world-float-tip{
   position:absolute;z-index:500;pointer-events:none;
   background:#0a0a0a;border:1px solid var(--gold);border-radius:4px;
@@ -762,7 +762,8 @@ html, body, .adm-sidebar, .adm-table-wrap, .adm-modal,
   display:none;min-width:155px;
 }
 .adm-chart-tooltip.show{display:block}
-.adm-chart-dot{cursor:pointer;transition:r .15s ease}
+.adm-chart-dot{cursor:crosshair}
+.adm-chart-dot:focus-visible{outline:none;fill:rgba(255,255,255,.08)}
 .adm-chart-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .adm-chart-legend span{display:inline-flex;align-items:center;gap:6px}
 .adm-chart-legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
