@@ -3358,16 +3358,42 @@
 
     const normSub = (s) => String(s || '(بدون موضوع)').replace(/^(re|fwd|fw)\s*:\s*/gi, '').trim().toLowerCase() || '(بدون موضوع)';
 
+    const decodeMimeStr = (val) => {
+      const s = String(val || '');
+      if (!/=\?[^?]+\?[BQ]\?[^?]*\?=/i.test(s)) return s;
+      return s.replace(/=\?([^?]+)\?([BQ])\?([^?]*)\?=\s*/gi, (m, _cs, enc, data) => {
+        try {
+          if (enc.toUpperCase() === 'B') {
+            const bin = atob(data.replace(/\s+/g, ''));
+            const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+            return new TextDecoder('utf-8').decode(bytes);
+          }
+          const cleaned = data.replace(/_/g, ' ');
+          const bytes = [];
+          for (let i = 0; i < cleaned.length; i++) {
+            if (cleaned[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(cleaned.slice(i + 1, i + 3))) {
+              bytes.push(parseInt(cleaned.slice(i + 1, i + 3), 16));
+              i += 2;
+            } else {
+              bytes.push(cleaned.charCodeAt(i));
+            }
+          }
+          return new TextDecoder('utf-8').decode(new Uint8Array(bytes));
+        } catch { return m; }
+      }).trim();
+    };
+
     function buildThreads(folder) {
       const map = new Map();
       const pushMsg = (msg) => {
-        const key = `${msg.peerEmail}||${normSub(msg.subject)}`;
+        const cleanSub = decodeMimeStr(msg.subject || '(بدون موضوع)');
+        const key = `${msg.peerEmail}||${normSub(cleanSub)}`;
         if (!map.has(key)) {
           map.set(key, {
             key,
             peerEmail: msg.peerEmail,
-            peerName: msg.peerName || msg.peerEmail,
-            subject: String(msg.subject || '(بدون موضوع)').replace(/^(re|fwd|fw)\s*:\s*/i, '').trim() || '(بدون موضوع)',
+            peerName: decodeMimeStr(msg.peerName || msg.peerEmail),
+            subject: cleanSub.replace(/^(re|fwd|fw)\s*:\s*/i, '').trim() || '(بدون موضوع)',
             messages: [],
             inboundIds: [],
             unread: false,
@@ -3521,7 +3547,7 @@
                   <div class="gm-avatar" style="${isOut ? 'background:rgba(238,188,69,.22);color:#eebc45;' : ''}">${avTxt}</div>
                   <div style="min-width:0;">
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                      <strong style="font-size:13px;color:#fff;">${esc(msg.from_name || msg.from_email)}</strong>
+                      <strong style="font-size:13px;color:#fff;">${esc(decodeMimeStr(msg.from_name || msg.from_email))}</strong>
                       <span dir="ltr" style="font-size:11.5px;color:var(--muted);">&lt;${esc(msg.from_email)}&gt;</span>
                       <span class="adm-badge ${isOut ? 'confirmed' : 'contacted'}" style="font-size:10px;padding:1px 6px;">${isOut ? 'مرسل' : 'وارد'}</span>
                     </div>
@@ -3543,8 +3569,8 @@
                     </div>
                   ` : ''}
                   ${isHtml
-                    ? `<iframe class="gm-html-frame" sandbox="allow-same-origin" srcdoc="${esc(msg.html_body)}"></iframe>`
-                    : `<div style="white-space:pre-wrap;">${esc(cleanText)}</div>`}
+                    ? `<iframe class="gm-html-frame" sandbox="allow-same-origin" srcdoc="${esc(`<style>body{margin:0;padding:14px 16px;background:#ffffff;color:#111827;font-family:system-ui,-apple-system,Segoe UI,Tahoma,sans-serif;font-size:14px;line-height:1.7;word-break:break-word;direction:auto;}img{max-width:100%;height:auto;}</style>${msg.html_body}`)}"></iframe>`
+                    : `<div style="white-space:pre-wrap;line-height:1.7;font-size:13.5px;color:#e5e7eb;word-break:break-word;">${esc(cleanText)}</div>`}
                 </div>
               ` : ''}
             </div>
@@ -3571,12 +3597,12 @@
       };
 
       readCol.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--border-soft);margin-bottom:14px;">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <h3 style="margin:0;font-size:17px;color:#fff;">${esc(th.subject)}</h3>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--border-soft);margin-bottom:14px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1;">
+            <h3 style="margin:0;font-size:16.5px;color:#fff;word-break:break-word;line-height:1.45;">${esc(th.subject)}</h3>
             <span class="gm-thread-cnt">${th.messages.length} رسائل</span>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0;">
             ${lastInbound ? `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="gmReadStar">${th.starred ? '★ مميزة' : '☆ تمييز'}</button>` : ''}
             ${lastInbound ? `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="gmReadArch">${th.archived ? 'استرجاع للوارد' : 'أرشفة'}</button>` : ''}
             ${lastInbound ? '<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="gmReadUnread">غير مقروء</button>' : ''}
@@ -3590,7 +3616,7 @@
           <form id="gmInlineReplyForm" style="margin-top:12px;border:1px solid rgba(238,188,69,.28);border-radius:5px;padding:12px;background:#070707;display:grid;gap:8px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
               <div style="font-size:12px;color:var(--gold);font-weight:700;">رد في المحادثة إلى <span dir="ltr">${esc(th.peerEmail)}</span></div>
-              <select id="gmReplyPrefix" class="adm-select" data-native-select style="width:auto;height:30px;font-size:11.5px;">
+              <select id="gmReplyPrefix" class="adm-select" data-native-select style="width:auto;min-width:165px;height:34px;font-size:12px;color:#fff;background:#121318;border:1px solid rgba(238,188,69,.32);border-radius:4px;padding:0 10px;">
                 <option value="info">info@88eg.xyz</option>
                 <option value="support">support@88eg.xyz</option>
                 <option value="vip">vip@88eg.xyz</option>
@@ -4015,49 +4041,96 @@
       const curTpl = () => tpls[activeTplKey] || { subject: '', heading: '', badge: '', body: '', theme: 'obsidian_gold', ctaLabel: '', ctaUrl: '' };
 
       wrap.innerHTML = `
-        <form id="emailCfgForm">
-          <div class="adm-tpl-grid">
-            <div>
-              <h3 style="margin:0 0 12px;font-size:14.5px;color:var(--gold);">هوية المرسل وتصميم القالب العام</h3>
-              <div class="adm-form-grid">
-                <div class="adm-field"><label>اسم المرسل الافتراضي</label><input id="ecFromName" class="adm-input" value="${esc(emailCfg.fromName || 'EIGHTY EIGHT')}"></div>
-                <div class="adm-field"><label>بادئة الإيميل (@88eg.xyz)</label><input id="ecFromPrefix" dir="ltr" class="adm-input" value="${esc(emailCfg.fromPrefix || 'info')}"></div>
-                <div class="adm-field"><label>بريد الردود (Reply-To)</label><input id="ecReplyTo" dir="ltr" class="adm-input" value="${esc(emailCfg.replyTo || 'support@88eg.xyz')}"></div>
-                <div class="adm-field"><label>لون التمييز (Hex)</label><input id="ecAccent" dir="ltr" class="adm-input" value="${esc(emailCfg.accentColor || '#eebc45')}"></div>
-              </div>
+        <form id="emailCfgForm" style="display:grid;gap:16px;">
+          <div class="adm-card" style="padding:14px;">
+            <h3 style="margin:0 0 10px;font-size:14.5px;color:var(--gold);">1) الهوية العامة للمرسل</h3>
+            <div class="adm-form-grid">
+              <div class="adm-field"><label>اسم المرسل الافتراضي</label><input id="ecFromName" class="adm-input" value="${esc(emailCfg.fromName || 'EIGHTY EIGHT')}"></div>
+              <div class="adm-field"><label>بادئة الإيميل (@88eg.xyz)</label><input id="ecFromPrefix" dir="ltr" class="adm-input" value="${esc(emailCfg.fromPrefix || 'info')}"></div>
+              <div class="adm-field"><label>بريد الردود (Reply-To)</label><input id="ecReplyTo" dir="ltr" class="adm-input" value="${esc(emailCfg.replyTo || 'support@88eg.xyz')}"></div>
+              <div class="adm-field"><label>لون التمييز العام (Hex)</label><input id="ecAccent" dir="ltr" class="adm-input" value="${esc(emailCfg.accentColor || '#eebc45')}"></div>
               <div class="adm-field"><label>نص الترويسة أعلى القالب</label><input id="ecHeader" class="adm-input" value="${esc(emailCfg.brandHeader || 'EIGHTY EIGHT · القاهرة')}"></div>
               <div class="adm-field"><label>نص التذييل أسفل البريد</label><input id="ecFooter" class="adm-input" value="${esc(emailCfg.brandFooter || '')}"></div>
+            </div>
+          </div>
 
-              <h3 style="margin:18px 0 10px;font-size:14.5px;color:var(--gold);">تخصيص جميع قوالب النظام (OTP، الحجوزات، الدعم)</h3>
+          <div class="adm-card" style="padding:14px;">
+            <h3 style="margin:0 0 10px;font-size:14.5px;color:var(--gold);">2) اختر رسالة النظام للتخصيص الكامل (OTP · الحجز · الدعم)</h3>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;" id="ecTplPills">
+              ${Object.entries(TPL_LABELS).map(([k, lbl]) => `<button type="button" class="adm-btn adm-btn-sm ${k === activeTplKey ? 'adm-btn-primary' : 'adm-btn-ghost'}" data-ec-tpl="${k}">${esc(lbl)}</button>`).join('')}
+            </div>
+          </div>
+
+          <div class="adm-tpl-grid">
+            <div style="display:grid;gap:10px;">
               <div class="adm-form-grid">
                 <div class="adm-field">
-                  <label>اختر القالب</label>
-                  <select id="ecTplSelect" class="adm-select">
-                    ${Object.entries(TPL_LABELS).map(([k, lbl]) => `<option value="${k}" ${k === activeTplKey ? 'selected' : ''}>${esc(lbl)}</option>`).join('')}
-                  </select>
-                </div>
-                <div class="adm-field">
-                  <label>تصميم القالب</label>
-                  <select id="ecTplTheme" class="adm-select">
+                  <label>الثيم الأساسي للقالب</label>
+                  <select id="ecTplTheme" class="adm-select" data-native-select>
                     <option value="obsidian_gold">أسود أوبسيديان وذهبي</option>
                     <option value="light_executive">أبيض رسمي فاخر</option>
                     <option value="midnight_clean">داكن مبسّط</option>
                     <option value="plain">نص عادي</option>
                   </select>
                 </div>
+                <div class="adm-field">
+                  <label>الخط والاتجاه</label>
+                  <div style="display:flex;gap:6px;">
+                    <select id="ecTplFont" class="adm-select" data-native-select style="flex:1;">
+                      <option value="Cairo">Cairo</option>
+                      <option value="Tajawal">Tajawal</option>
+                      <option value="Arial">Arial</option>
+                    </select>
+                    <select id="ecTplAlign" class="adm-select" data-native-select style="width:100px;">
+                      <option value="right">يمين</option>
+                      <option value="center">وسط</option>
+                      <option value="left">يسار</option>
+                    </select>
+                  </div>
+                </div>
               </div>
+
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;padding:10px;background:#080808;border:1px solid var(--border-soft);border-radius:4px;">
+                <label style="font-size:11px;color:var(--muted);display:grid;gap:4px;">خلفية خارجية<input type="color" id="ecTplOuterBg" value="#060606" style="width:100%;height:30px;border:0;background:none;cursor:pointer;"></label>
+                <label style="font-size:11px;color:var(--muted);display:grid;gap:4px;">خلفية البطاقة<input type="color" id="ecTplCardBg" value="#0b0b0b" style="width:100%;height:30px;border:0;background:none;cursor:pointer;"></label>
+                <label style="font-size:11px;color:var(--muted);display:grid;gap:4px;">لون النص<input type="color" id="ecTplTextColor" value="#d2d7e0" style="width:100%;height:30px;border:0;background:none;cursor:pointer;"></label>
+                <label style="font-size:11px;color:var(--muted);display:grid;gap:4px;">لون الزر/التمييز<input type="color" id="ecTplAccent" value="#eebc45" style="width:100%;height:30px;border:0;background:none;cursor:pointer;"></label>
+                <label style="font-size:11px;color:var(--muted);display:grid;gap:4px;">استدارة الزوايا
+                  <select id="ecTplRadius" class="adm-select" data-native-select style="height:30px;font-size:11.5px;">
+                    <option value="0px">حاد (0px)</option>
+                    <option value="4px">كلاسيك (4px)</option>
+                    <option value="10px">ناعم (10px)</option>
+                    <option value="14px">دائري (14px)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div style="display:flex;gap:14px;flex-wrap:wrap;padding:6px 2px;">
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;"><input type="checkbox" id="ecTplShowLogo" style="accent-color:#eebc45;"> إظهار شعار المنصة</label>
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;"><input type="checkbox" id="ecTplShowFooter" checked style="accent-color:#eebc45;"> إظهار التذييل</label>
+              </div>
+
               <div class="adm-field"><label>الموضوع (Subject)</label><input id="ecTplSub" class="adm-input"></div>
               <div class="adm-form-grid">
                 <div class="adm-field"><label>الشارة (Badge)</label><input id="ecTplBadge" class="adm-input"></div>
                 <div class="adm-field"><label>العنوان الرئيسي (Heading)</label><input id="ecTplHead" class="adm-input"></div>
               </div>
-              <div class="adm-field"><label>نص الرسالة (يدعم {{name}}, {{otp}}, {{booking_id}}, {{car}}, {{amount}})</label><textarea id="ecTplBody" class="adm-textarea" rows="4"></textarea></div>
+              <div class="adm-field"><label>نص الرسالة (يدعم {{name}}, {{otp}}, {{bookingId}}, {{car}}, {{driverName}})</label><textarea id="ecTplBody" class="adm-textarea" rows="4"></textarea></div>
               <div class="adm-form-grid">
                 <div class="adm-field"><label>نص الزر (اختياري)</label><input id="ecTplCtaLabel" class="adm-input"></div>
                 <div class="adm-field"><label>رابط الزر</label><input id="ecTplCtaUrl" dir="ltr" class="adm-input"></div>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                ${canEditCfg ? '<button type="submit" class="adm-btn adm-btn-primary">حفظ جميع القوالب والإعدادات</button>' : ''}
+
+              <details style="padding:10px;background:#080808;border:1px solid var(--border-soft);border-radius:4px;">
+                <summary style="cursor:pointer;font-size:12px;color:var(--gold);font-weight:700;">تخصيص HTML حر بالكامل (اختياري — يتجاوز القالب الافتراضي)</summary>
+                <div style="margin-top:8px;display:grid;gap:6px;">
+                  <small style="color:var(--muted);">اتركه فارغاً لاستخدام المصمم أعلاه، أو اكتب كود HTML كامل يدعم {{name}}, {{otp}}, {{otpBox}}, {{bookingId}}, {{car}}:</small>
+                  <textarea id="ecTplCustomHtml" class="adm-textarea" rows="5" dir="ltr" style="font-family:monospace;font-size:11.5px;" placeholder="<div>...</div>"></textarea>
+                </div>
+              </details>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+                ${canEditCfg ? '<button type="submit" class="adm-btn adm-btn-primary">حفظ جميع القوالب والتخصيصات</button>' : ''}
                 ${canManage ? '<button type="button" id="ecTestSendBtn" class="adm-btn adm-btn-ghost">إرسال اختبار لحسابي</button>' : ''}
               </div>
             </div>
@@ -4069,53 +4142,100 @@
         </form>
       `;
 
-      const sel = document.getElementById('ecTplSelect');
       const syncToFields = () => {
         const t = curTpl();
-        document.getElementById('ecTplTheme').value = t.theme || 'obsidian_gold';
+        const th = t.theme || 'obsidian_gold';
+        const isL = th === 'light_executive';
+        document.querySelectorAll('[data-ec-tpl]').forEach((b) => {
+          b.className = `adm-btn adm-btn-sm ${b.dataset.ecTpl === activeTplKey ? 'adm-btn-primary' : 'adm-btn-ghost'}`;
+        });
+        document.getElementById('ecTplTheme').value = th;
+        document.getElementById('ecTplFont').value = t.fontFamily || 'Cairo';
+        document.getElementById('ecTplAlign').value = t.textAlign || 'right';
+        document.getElementById('ecTplOuterBg').value = t.outerBg || (isL ? '#f3f4f6' : '#060606');
+        document.getElementById('ecTplCardBg').value = t.cardBg || (isL ? '#ffffff' : th === 'midnight_clean' ? '#101010' : '#0b0b0b');
+        document.getElementById('ecTplTextColor').value = t.textColor || (isL ? '#374151' : '#d2d7e0');
+        document.getElementById('ecTplAccent').value = t.accentColor || document.getElementById('ecAccent').value || '#eebc45';
+        document.getElementById('ecTplRadius').value = t.borderRadius || '5px';
+        document.getElementById('ecTplShowLogo').checked = Boolean(t.showLogo);
+        document.getElementById('ecTplShowFooter').checked = t.showFooter !== false;
         document.getElementById('ecTplSub').value = t.subject || '';
         document.getElementById('ecTplBadge').value = t.badge || '';
         document.getElementById('ecTplHead').value = t.heading || '';
         document.getElementById('ecTplBody').value = t.body || '';
         document.getElementById('ecTplCtaLabel').value = t.ctaLabel || '';
         document.getElementById('ecTplCtaUrl').value = t.ctaUrl || '';
+        document.getElementById('ecTplCustomHtml').value = t.customHtml || '';
         drawTplPreview();
       };
       const saveCurrentTplMemory = () => {
         tpls[activeTplKey] = {
           theme: document.getElementById('ecTplTheme').value,
+          fontFamily: document.getElementById('ecTplFont').value,
+          textAlign: document.getElementById('ecTplAlign').value,
+          outerBg: document.getElementById('ecTplOuterBg').value,
+          cardBg: document.getElementById('ecTplCardBg').value,
+          textColor: document.getElementById('ecTplTextColor').value,
+          accentColor: document.getElementById('ecTplAccent').value,
+          borderRadius: document.getElementById('ecTplRadius').value,
+          showLogo: document.getElementById('ecTplShowLogo').checked,
+          showFooter: document.getElementById('ecTplShowFooter').checked,
           subject: document.getElementById('ecTplSub').value,
           badge: document.getElementById('ecTplBadge').value,
           heading: document.getElementById('ecTplHead').value,
           body: document.getElementById('ecTplBody').value,
           ctaLabel: document.getElementById('ecTplCtaLabel').value,
-          ctaUrl: document.getElementById('ecTplCtaUrl').value
+          ctaUrl: document.getElementById('ecTplCtaUrl').value,
+          customHtml: document.getElementById('ecTplCustomHtml').value
         };
       };
       function drawTplPreview() {
         const prev = document.getElementById('ecLivePreview');
         if (!prev) return;
+        const customHtml = document.getElementById('ecTplCustomHtml').value.trim();
         const th = document.getElementById('ecTplTheme').value;
-        const acc = document.getElementById('ecAccent').value || '#eebc45';
+        const acc = document.getElementById('ecTplAccent').value || document.getElementById('ecAccent').value || '#eebc45';
+        const outerBg = document.getElementById('ecTplOuterBg').value || '#060606';
+        const cardBg = document.getElementById('ecTplCardBg').value || '#0b0b0b';
+        const txtCol = document.getElementById('ecTplTextColor').value || '#d2d7e0';
+        const rad = document.getElementById('ecTplRadius').value || '5px';
+        const font = document.getElementById('ecTplFont').value || 'Cairo';
+        const align = document.getElementById('ecTplAlign').value || 'right';
+        const showLogo = document.getElementById('ecTplShowLogo').checked;
+        const showFooter = document.getElementById('ecTplShowFooter').checked;
         const head = document.getElementById('ecTplHead').value || 'عنوان الرسالة';
         const badge = document.getElementById('ecTplBadge').value;
-        const body = (document.getElementById('ecTplBody').value || '').replace(/\n/g, '<br>').replace(/\{\{otp\}\}/g, '<strong style="color:' + acc + '">482910</strong>').replace(/\{\{name\}\}/g, 'أحمد');
+        const otpSample = `<div style="margin:14px 0;background:${th === 'light_executive' ? '#f3f4f6' : '#060606'};border:1px solid ${acc}88;border-radius:4px;padding:12px;text-align:center;font-size:24px;font-weight:800;letter-spacing:6px;color:${acc};direction:ltr;">482910</div>`;
+        if (customHtml) {
+          prev.innerHTML = customHtml
+            .replace(/\{\{otpBox\}\}/g, otpSample)
+            .replace(/\{\{otp\}\}/g, '482910')
+            .replace(/\{\{name\}\}/g, 'أحمد')
+            .replace(/\{\{bookingId\}\}/g, '88A12F09')
+            .replace(/\{\{car\}\}/g, 'Mercedes S500');
+          return;
+        }
+        const body = esc(document.getElementById('ecTplBody').value || '')
+          .replace(/\n/g, '<br>')
+          .replace(/\{\{otp\}\}/g, `<strong style="color:${acc}">482910</strong>`)
+          .replace(/\{\{name\}\}/g, 'أحمد')
+          .replace(/\{\{bookingId\}\}/g, '88A12F09')
+          .replace(/\{\{car\}\}/g, 'Mercedes S500');
         const ctaL = document.getElementById('ecTplCtaLabel').value;
         const hdr = document.getElementById('ecHeader').value || 'EIGHTY EIGHT';
         const ftr = document.getElementById('ecFooter').value || '';
-        if (th === 'light_executive') {
-          prev.innerHTML = `<div style="background:#f3f4f6;padding:18px;border-radius:6px;"><div style="background:#fff;border-top:4px solid ${acc};padding:20px;border-radius:6px;color:#111827;"><div style="font-weight:800;font-size:13px;margin-bottom:8px;">${esc(hdr)}</div>${badge ? `<span style="display:inline-block;padding:3px 9px;background:${acc};color:#140f03;border-radius:3px;font-size:11px;font-weight:800;margin-bottom:8px;">${esc(badge)}</span>` : ''}<h3 style="margin:0 0 8px;">${esc(head)}</h3><div style="font-size:13px;line-height:1.7;color:#374151;">${body}</div>${ctaL ? `<div style="margin-top:14px;"><span style="display:inline-block;padding:9px 18px;background:${acc};color:#140f03;font-weight:800;border-radius:4px;font-size:12.5px;">${esc(ctaL)}</span></div>` : ''}<div style="margin-top:16px;padding-top:10px;border-top:1px solid #e5e7eb;font-size:11px;color:#6b7280;">${esc(ftr)}</div></div></div>`;
-        } else {
-          prev.innerHTML = `<div style="background:#070707;padding:18px;border-radius:6px;"><div style="background:#0b0b0b;border:1px solid ${acc}55;border-top:3px solid ${acc};padding:20px;border-radius:6px;color:#f5f6f8;"><div style="font-weight:800;color:${acc};font-size:13px;margin-bottom:8px;">${esc(hdr)}</div>${badge ? `<span style="display:inline-block;padding:3px 9px;background:${acc};color:#140f03;border-radius:3px;font-size:11px;font-weight:800;margin-bottom:8px;">${esc(badge)}</span>` : ''}<h3 style="margin:0 0 8px;color:#fff;">${esc(head)}</h3><div style="font-size:13px;line-height:1.7;color:#d2d7e0;">${body}</div>${ctaL ? `<div style="margin-top:14px;"><span style="display:inline-block;padding:9px 18px;background:${acc};color:#140f03;font-weight:800;border-radius:4px;font-size:12.5px;">${esc(ctaL)}</span></div>` : ''}<div style="margin-top:16px;padding-top:10px;border-top:1px solid #222;font-size:11px;color:#8e95a3;">${esc(ftr)}</div></div></div>`;
-        }
+        const isL = th === 'light_executive';
+        const logoBlock = showLogo ? `<div style="margin-bottom:10px;"><img src="/assets/logo.png" alt="EIGHTY EIGHT" style="height:32px;width:auto;"></div>` : '';
+        const ftrBlock = showFooter && ftr ? `<div style="margin-top:16px;padding-top:10px;border-top:1px solid ${isL ? '#e5e7eb' : '#222'};font-size:11px;color:${isL ? '#6b7280' : '#8e95a3'};">${esc(ftr)}</div>` : '';
+        prev.innerHTML = `<div style="background:${outerBg};padding:18px;border-radius:6px;font-family:${font},Tajawal,Arial,sans-serif;"><div style="background:${cardBg};border:1px solid ${acc}55;border-top:3px solid ${acc};padding:20px;border-radius:${rad};text-align:${align};color:${isL ? '#111827' : '#f5f6f8'};">${logoBlock}<div style="font-weight:800;color:${acc};font-size:13px;margin-bottom:8px;">${esc(hdr)}</div>${badge ? `<span style="display:inline-block;padding:3px 9px;background:${acc}22;color:${acc};border:1px solid ${acc}55;border-radius:3px;font-size:11px;font-weight:800;margin-bottom:8px;">${esc(badge)}</span>` : ''}<h3 style="margin:0 0 8px;color:${isL ? '#111827' : '#fff'};">${esc(head)}</h3><div style="font-size:13px;line-height:1.7;color:${txtCol};">${body}</div>${activeTplKey.startsWith('otp') ? otpSample : ''}${ctaL ? `<div style="margin-top:14px;"><span style="display:inline-block;padding:9px 18px;background:${acc};color:#140f03;font-weight:800;border-radius:${rad};font-size:12.5px;">${esc(ctaL)}</span></div>` : ''}${ftrBlock}</div></div>`;
       }
 
-      sel.addEventListener('change', () => {
+      document.querySelectorAll('[data-ec-tpl]').forEach((b) => b.addEventListener('click', () => {
         saveCurrentTplMemory();
-        activeTplKey = sel.value;
+        activeTplKey = b.dataset.ecTpl;
         syncToFields();
-      });
-      ['ecHeader', 'ecFooter', 'ecAccent', 'ecTplTheme', 'ecTplSub', 'ecTplBadge', 'ecTplHead', 'ecTplBody', 'ecTplCtaLabel', 'ecTplCtaUrl'].forEach((id) => {
+      }));
+      ['ecHeader', 'ecFooter', 'ecAccent', 'ecTplTheme', 'ecTplFont', 'ecTplAlign', 'ecTplOuterBg', 'ecTplCardBg', 'ecTplTextColor', 'ecTplAccent', 'ecTplRadius', 'ecTplShowLogo', 'ecTplShowFooter', 'ecTplSub', 'ecTplBadge', 'ecTplHead', 'ecTplBody', 'ecTplCtaLabel', 'ecTplCtaUrl', 'ecTplCustomHtml'].forEach((id) => {
         document.getElementById(id)?.addEventListener('input', drawTplPreview);
         document.getElementById(id)?.addEventListener('change', drawTplPreview);
       });

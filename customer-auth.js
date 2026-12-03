@@ -1133,9 +1133,20 @@ module.exports = function registerCustomerAuth(app, options) {
     const fromParsed = parseAddr(payload.from);
     const toParsed = parseAddr(payload.to || 'info@88eg.xyz');
     const fromEmail = fromParsed.email.slice(0, 180);
-    const fromName = String(payload.fromName || fromParsed.name || '').trim().slice(0, 120);
+    const decodeMimeHeader = (val) => {
+      const s = String(val || '');
+      if (!/=\?[^?]+\?[BQ]\?[^?]*\?=/i.test(s)) return s;
+      return s.replace(/=\?([^?]+)\?([BQ])\?([^?]*)\?=\s*/gi, (_m, _cs, enc, data) => {
+        try {
+          if (enc.toUpperCase() === 'B') return Buffer.from(data, 'base64').toString('utf8');
+          const qp = data.replace(/_/g, ' ').replace(/=([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+          return Buffer.from(qp, 'latin1').toString('utf8');
+        } catch { return _m; }
+      }).trim();
+    };
+    const fromName = decodeMimeHeader(String(payload.fromName || fromParsed.name || '')).trim().slice(0, 120);
     const toEmail = (toParsed.email || 'info@88eg.xyz').slice(0, 180);
-    const subject = String(payload.subject || '(بدون عنوان)').trim().slice(0, 240);
+    const subject = decodeMimeHeader(String(payload.subject || '(بدون عنوان)')).trim().slice(0, 240);
     let textBody = String(payload.text || '').slice(0, 20000);
     let htmlBody = String(payload.html || '').slice(0, 40000);
 

@@ -2436,11 +2436,24 @@ module.exports = function registerAdminSystem(app, options) {
     try {
       if (fs.existsSync(cfgPath)) cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
     } catch {}
-    let secret = String(process.env.EE_INBOUND_EMAIL_SECRET || cfg.inboundEmailSecret || '').trim();
+    let dbSecret = '';
+    try {
+      const r = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'inboundEmailSecret'").get();
+      if (r?.value) dbSecret = String(r.value).trim();
+    } catch {}
+    let secret = String(process.env.EE_INBOUND_EMAIL_SECRET || cfg.inboundEmailSecret || dbSecret || app.locals.eeInboundEmailSecret || '').trim();
     if (!secret || secret.length < 16) {
       secret = crypto.randomBytes(24).toString('hex');
+    }
+    if (cfg.inboundEmailSecret !== secret) {
       cfg.inboundEmailSecret = secret;
       try { atomicWriteJson(cfgPath, cfg); } catch {}
+    }
+    if (dbSecret !== secret) {
+      try {
+        adminDb.prepare('INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+          .run('inboundEmailSecret', secret, new Date().toISOString());
+      } catch {}
     }
     app.locals.eeInboundEmailSecret = secret;
     return { cfg, cfgPath, secret };
@@ -3259,17 +3272,19 @@ module.exports = function registerAdminSystem(app, options) {
     const theme = ['obsidian_gold', 'midnight_clean', 'light_executive', 'plain'].includes(rawTheme || tpl.theme)
       ? (rawTheme || tpl.theme)
       : (cfg.defaultTheme || 'obsidian_gold');
-    const accent = /^#[0-9a-fA-F]{6}$/.test(String(rawAccent || '')) ? rawAccent : (cfg.accentColor || '#eebc45');
+    const accent = /^#[0-9a-fA-F]{6}$/.test(String(rawAccent || '')) ? rawAccent : /^#[0-9a-fA-F]{6}$/.test(String(tpl.accentColor || '')) ? tpl.accentColor : (cfg.accentColor || '#eebc45');
     const isLight = theme === 'light_executive';
-    const outerBg = /^#[0-9a-fA-F]{6}$/.test(String(rawOuterBg || '')) ? rawOuterBg : (isLight ? '#f3f4f6' : '#060606');
-    const cardBg = /^#[0-9a-fA-F]{6}$/.test(String(rawCardBg || '')) ? rawCardBg : (isLight ? '#ffffff' : theme === 'midnight_clean' ? '#101010' : '#0b0b0b');
-    const textColor = /^#[0-9a-fA-F]{6}$/.test(String(rawTextColor || '')) ? rawTextColor : (isLight ? '#374151' : '#d2d7e0');
-    const borderRadius = ['0px', '4px', '10px', '14px'].includes(String(rawRadius)) ? String(rawRadius) : '5px';
-    const fontFamily = ['Cairo', 'Tajawal', 'Arial'].includes(String(rawFont)) ? `${rawFont},Tajawal,Arial,sans-serif` : 'Cairo,Tajawal,Arial,sans-serif';
-    const dir = rawDir === 'ltr' ? 'ltr' : 'rtl';
-    const textAlign = ['left', 'center', 'right'].includes(String(rawAlign)) ? String(rawAlign) : (dir === 'ltr' ? 'left' : 'right');
-    const ctaBg = /^#[0-9a-fA-F]{6}$/.test(String(rawCtaBg || '')) ? rawCtaBg : accent;
-    const ctaColor = /^#[0-9a-fA-F]{6}$/.test(String(rawCtaColor || '')) ? rawCtaColor : '#150f03';
+    const outerBg = /^#[0-9a-fA-F]{6}$/.test(String(rawOuterBg || '')) ? rawOuterBg : /^#[0-9a-fA-F]{6}$/.test(String(tpl.outerBg || '')) ? tpl.outerBg : (isLight ? '#f3f4f6' : '#060606');
+    const cardBg = /^#[0-9a-fA-F]{6}$/.test(String(rawCardBg || '')) ? rawCardBg : /^#[0-9a-fA-F]{6}$/.test(String(tpl.cardBg || '')) ? tpl.cardBg : (isLight ? '#ffffff' : theme === 'midnight_clean' ? '#101010' : '#0b0b0b');
+    const textColor = /^#[0-9a-fA-F]{6}$/.test(String(rawTextColor || '')) ? rawTextColor : /^#[0-9a-fA-F]{6}$/.test(String(tpl.textColor || '')) ? tpl.textColor : (isLight ? '#374151' : '#d2d7e0');
+    const borderRadius = ['0px', '4px', '10px', '14px'].includes(String(rawRadius || tpl.borderRadius)) ? String(rawRadius || tpl.borderRadius) : '5px';
+    const fontFamily = ['Cairo', 'Tajawal', 'Arial'].includes(String(rawFont || tpl.fontFamily)) ? `${rawFont || tpl.fontFamily},Tajawal,Arial,sans-serif` : 'Cairo,Tajawal,Arial,sans-serif';
+    const dir = (rawDir || tpl.dir) === 'ltr' ? 'ltr' : 'rtl';
+    const textAlign = ['left', 'center', 'right'].includes(String(rawAlign || tpl.textAlign)) ? String(rawAlign || tpl.textAlign) : (dir === 'ltr' ? 'left' : 'right');
+    const ctaBg = /^#[0-9a-fA-F]{6}$/.test(String(rawCtaBg || '')) ? rawCtaBg : /^#[0-9a-fA-F]{6}$/.test(String(tpl.ctaBg || '')) ? tpl.ctaBg : accent;
+    const ctaColor = /^#[0-9a-fA-F]{6}$/.test(String(rawCtaColor || '')) ? rawCtaColor : /^#[0-9a-fA-F]{6}$/.test(String(tpl.ctaColor || '')) ? tpl.ctaColor : '#150f03';
+    const effShowLogo = rawHeader ? showLogo : (tpl.showLogo !== undefined ? Boolean(tpl.showLogo) : showLogo);
+    const effShowFooter = tpl.showFooter !== undefined ? Boolean(tpl.showFooter) : showFooter;
     const headerText = String(headerTextOverride(rawHeader, cfg)).trim().slice(0, 120);
     const footerText = String(rawFooter || cfg.brandFooter || 'EIGHTY EIGHT · القاهرة، مصر').trim().slice(0, 220);
 
@@ -3282,7 +3297,7 @@ module.exports = function registerAdminSystem(app, options) {
       .replace(/"/g, '&quot;');
 
     const preheaderHtml = preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;">${escHtml(preheader)}</div>` : '';
-    const logoHtml = showLogo ? `<div style="margin-bottom:12px;"><img src="https://88eg.xyz/assets/logo.png" alt="EIGHTY EIGHT" style="width:42px;height:42px;border-radius:4px;border:1px solid ${accent}66;vertical-align:middle;"></div>` : '';
+    const logoHtml = effShowLogo ? `<div style="margin-bottom:12px;"><img src="https://88eg.xyz/assets/logo.png" alt="EIGHTY EIGHT" style="height:40px;width:auto;vertical-align:middle;"></div>` : '';
     const safeBodyHtml = escHtml(bodyText).replace(/\n/g, '<br>');
     const otpBoxHtml = otpCode
       ? `<div style="margin:18px 0;background:${isLight ? '#f3f4f6' : '#060606'};border:1px solid ${accent}88;border-radius:4px;padding:16px;text-align:center;font-size:30px;font-weight:800;letter-spacing:8px;color:${accent};direction:ltr;">${escHtml(otpCode)}</div>`
@@ -3301,10 +3316,12 @@ module.exports = function registerAdminSystem(app, options) {
     const badgeHtml = badgeText
       ? `<span style="display:inline-block;padding:3px 10px;border-radius:3px;font-size:11px;font-weight:800;background:${accent}22;color:${accent};border:1px solid ${accent}55;margin-bottom:10px;">${escHtml(badgeText)}</span>`
       : '';
-    const footerHtml = showFooter === false ? '' : `<hr style="border:0;border-top:1px solid ${isLight ? '#e5e7eb' : 'rgba(255,255,255,.08)'};margin:22px 0 12px;"><div style="font-size:12px;color:${isLight ? '#6b7280' : '#8e95a3'};">${escHtml(footerText)}</div>`;
+    const footerHtml = effShowFooter === false ? '' : `<hr style="border:0;border-top:1px solid ${isLight ? '#e5e7eb' : 'rgba(255,255,255,.08)'};margin:22px 0 12px;"><div style="font-size:12px;color:${isLight ? '#6b7280' : '#8e95a3'};">${escHtml(footerText)}</div>`;
 
     let html = '';
-    if (theme === 'plain') {
+    if (!rawBody && tpl.customHtml && String(tpl.customHtml).trim()) {
+      html = applyVars(String(tpl.customHtml)).replace(/\{\{otpBox\}\}/g, otpBoxHtml);
+    } else if (theme === 'plain') {
       html = `${preheaderHtml}<div dir="${dir}" style="font-family:${fontFamily};text-align:${textAlign};font-size:14.5px;line-height:1.8;color:${textColor};">${logoHtml}${safeBodyHtml}${otpBoxHtml}${infoHtml}${safeCta}</div>`;
     } else if (isLight) {
       html = `${preheaderHtml}<div dir="${dir}" style="background:${outerBg};color:#111827;font-family:${fontFamily};padding:32px 18px;"><div style="max-width:580px;margin:0 auto;background:${cardBg};border:1px solid #e5e7eb;border-top:4px solid ${accent};border-radius:${borderRadius};padding:28px;text-align:${textAlign};">${logoHtml}<div style="font-size:14px;font-weight:800;color:#111827;margin-bottom:10px;">${escHtml(headerText)}</div>${badgeHtml}<h2 style="margin:0 0 12px;font-size:20px;color:#111827;">${escHtml(heading)}</h2><div style="color:${textColor};font-size:14.5px;line-height:1.85;">${safeBodyHtml}</div>${otpBoxHtml}${infoHtml}${safeCta}${footerHtml}</div></div>`;
@@ -3338,15 +3355,30 @@ module.exports = function registerAdminSystem(app, options) {
     if (b.templates && typeof b.templates === 'object') {
       for (const k of Object.keys(DEFAULT_EMAIL_CONFIG.templates)) {
         if (b.templates[k] && typeof b.templates[k] === 'object') {
+          const tIn = b.templates[k];
+          const tPrev = cur.templates[k] || {};
           next.templates[k] = {
-            ...cur.templates[k],
-            subject: String(b.templates[k].subject ?? cur.templates[k].subject).trim().slice(0, 200),
-            heading: String(b.templates[k].heading ?? cur.templates[k].heading).trim().slice(0, 160),
-            badge: String(b.templates[k].badge ?? cur.templates[k].badge ?? '').trim().slice(0, 60),
-            body: String(b.templates[k].body ?? cur.templates[k].body).trim().slice(0, 4000),
-            theme: ['obsidian_gold', 'midnight_clean', 'light_executive', 'plain'].includes(b.templates[k].theme) ? b.templates[k].theme : (cur.templates[k].theme || 'obsidian_gold'),
-            ctaLabel: String(b.templates[k].ctaLabel ?? cur.templates[k].ctaLabel ?? '').trim().slice(0, 60),
-            ctaUrl: String(b.templates[k].ctaUrl ?? cur.templates[k].ctaUrl ?? '').trim().slice(0, 300)
+            ...tPrev,
+            subject: String(tIn.subject ?? tPrev.subject).trim().slice(0, 200),
+            heading: String(tIn.heading ?? tPrev.heading).trim().slice(0, 160),
+            badge: String(tIn.badge ?? tPrev.badge ?? '').trim().slice(0, 60),
+            body: String(tIn.body ?? tPrev.body).trim().slice(0, 4000),
+            theme: ['obsidian_gold', 'midnight_clean', 'light_executive', 'plain'].includes(tIn.theme) ? tIn.theme : (tPrev.theme || 'obsidian_gold'),
+            ctaLabel: String(tIn.ctaLabel ?? tPrev.ctaLabel ?? '').trim().slice(0, 60),
+            ctaUrl: String(tIn.ctaUrl ?? tPrev.ctaUrl ?? '').trim().slice(0, 300),
+            accentColor: /^#[0-9a-fA-F]{6}$/.test(String(tIn.accentColor || '')) ? tIn.accentColor : (tPrev.accentColor || ''),
+            outerBg: /^#[0-9a-fA-F]{6}$/.test(String(tIn.outerBg || '')) ? tIn.outerBg : (tPrev.outerBg || ''),
+            cardBg: /^#[0-9a-fA-F]{6}$/.test(String(tIn.cardBg || '')) ? tIn.cardBg : (tPrev.cardBg || ''),
+            textColor: /^#[0-9a-fA-F]{6}$/.test(String(tIn.textColor || '')) ? tIn.textColor : (tPrev.textColor || ''),
+            ctaBg: /^#[0-9a-fA-F]{6}$/.test(String(tIn.ctaBg || '')) ? tIn.ctaBg : (tPrev.ctaBg || ''),
+            ctaColor: /^#[0-9a-fA-F]{6}$/.test(String(tIn.ctaColor || '')) ? tIn.ctaColor : (tPrev.ctaColor || ''),
+            borderRadius: ['0px', '4px', '10px', '14px'].includes(String(tIn.borderRadius)) ? String(tIn.borderRadius) : (tPrev.borderRadius || '5px'),
+            fontFamily: ['Cairo', 'Tajawal', 'Arial'].includes(String(tIn.fontFamily)) ? String(tIn.fontFamily) : (tPrev.fontFamily || 'Cairo'),
+            dir: tIn.dir === 'ltr' ? 'ltr' : 'rtl',
+            textAlign: ['left', 'center', 'right'].includes(String(tIn.textAlign)) ? String(tIn.textAlign) : (tPrev.textAlign || 'right'),
+            showLogo: tIn.showLogo !== undefined ? Boolean(tIn.showLogo) : Boolean(tPrev.showLogo),
+            showFooter: tIn.showFooter !== undefined ? Boolean(tIn.showFooter) : (tPrev.showFooter !== false),
+            customHtml: typeof tIn.customHtml === 'string' ? tIn.customHtml.slice(0, 25000) : (tPrev.customHtml || '')
           };
         }
       }
