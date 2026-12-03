@@ -2442,6 +2442,7 @@ module.exports = function registerAdminSystem(app, options) {
       cfg.inboundEmailSecret = secret;
       try { atomicWriteJson(cfgPath, cfg); } catch {}
     }
+    app.locals.eeInboundEmailSecret = secret;
     return { cfg, cfgPath, secret };
   }
   ensureInboundSecret();

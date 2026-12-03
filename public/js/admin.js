@@ -3847,7 +3847,7 @@
         html: htmlBody.slice(0, 35000)
       })
     });
-    console.log("inbound-email status:", res.status);
+    console.log("inbound-email status:", res.status, await res.text());
   }
 };`;
       wrap.innerHTML = `

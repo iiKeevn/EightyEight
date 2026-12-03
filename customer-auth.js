@@ -158,7 +158,7 @@ module.exports = function registerCustomerAuth(app, options) {
       resendApiKey: String(process.env.RESEND_API_KEY || cfg.resendApiKey || '').trim(),
       brevoApiKey: String(process.env.BREVO_API_KEY || cfg.brevoApiKey || '').trim(),
       mailFrom: String(process.env.EE_MAIL_FROM || cfg.mailFrom || 'EIGHTY EIGHT <noreply@88eg.xyz>').trim(),
-      inboundEmailSecret: String(process.env.EE_INBOUND_EMAIL_SECRET || cfg.inboundEmailSecret || '').trim()
+      inboundEmailSecret: String(process.env.EE_INBOUND_EMAIL_SECRET || cfg.inboundEmailSecret || app.locals.eeInboundEmailSecret || '').trim()
     };
   }
 
