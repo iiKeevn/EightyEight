@@ -453,7 +453,7 @@
       maxBoundsViscosity: 1.0
     }).setView([29, 34], 3);
     L.control.zoom({ position: 'bottomleft' }).addTo(map);
-    window.EEBasemap?.(map, { style: 'dark' });
+    window.EEBasemap?.(map);
     routeLayers.addTo(map);
     cityZoomLayer.addTo(map);
     map.on('moveend', renderZoomCities);

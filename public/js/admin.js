@@ -153,7 +153,7 @@
       scrollWheelZoom: true
     }).fitBounds(overviewBounds, { padding: [16, 16], animate: false });
     admLeafletMap = map;
-    window.EEBasemap?.(map, { renderWorldCopies: true, style: 'liberty' });
+    window.EEBasemap?.(map, { renderWorldCopies: true });
 
     const ISO3_TO_2 = {
       EGY:'EG',SAU:'SA',ARE:'AE',KWT:'KW',QAT:'QA',BHR:'BH',OMN:'OM',JOR:'JO',LBN:'LB',IRQ:'IQ',
