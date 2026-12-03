@@ -1,8 +1,8 @@
-window.EEBasemap = function addBasemap(map, { renderWorldCopies = false } = {}) {
+window.EEBasemap = function addBasemap(map, { renderWorldCopies = false, style = 'positron' } = {}) {
   if (!window.maplibregl || !window.L?.maplibreGL) return;
   maplibregl.setWorkerUrl('/assets/maplibre-4.7.1/maplibre-gl-csp-worker.js');
   const layer = L.maplibreGL({
-    style: 'https://tiles.openfreemap.org/styles/positron',
+    style: `https://tiles.openfreemap.org/styles/${style}`,
     renderWorldCopies
   });
   try {

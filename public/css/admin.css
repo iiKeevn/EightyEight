@@ -733,7 +733,7 @@ html, body, .adm-sidebar, .adm-table-wrap, .adm-modal,
   position:relative;background:#070707;border:1px solid var(--border-soft);border-radius:5px;
   overflow:hidden;min-width:0;isolation:isolate;
 }
-#admWorldLeaflet{width:100%;height:clamp(320px,50vh,460px);background:#343638;z-index:1;direction:ltr}
+#admWorldLeaflet{width:100%;height:clamp(320px,50vh,460px);background:#9ebdff;z-index:1;direction:ltr}
 .adm-world-float-tip{
   position:absolute;z-index:500;pointer-events:none;
   background:#0a0a0a;border:1px solid var(--gold);border-radius:4px;
@@ -742,7 +742,6 @@ html, body, .adm-sidebar, .adm-table-wrap, .adm-modal,
   display:none;
 }
 .adm-world-float-tip.show{display:block}
-#admWorldLeaflet .leaflet-tile-pane{filter:invert(100%) hue-rotate(180deg) brightness(88%) contrast(94%) grayscale(38%)}
 #admWorldLeaflet .leaflet-control-attribution{background:rgba(7,7,7,.75);color:#7b8290;font-size:10px}
 #admWorldLeaflet .leaflet-control-attribution a{color:var(--gold)}
 #admWorldLeaflet .leaflet-control-zoom a{background:#0e0e0e;color:var(--gold);border-color:rgba(238,188,69,.28)}
