@@ -14,7 +14,7 @@
   padding:max(12px,env(safe-area-inset-top)) clamp(18px,2.5vw,38px) 12px;
   display:flex;align-items:center;justify-content:space-between;gap:16px;
   background:rgba(7, 7, 7,.82);
-  backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
+
   border-bottom:1px solid rgba(201,207,216,.1);
   transition:background .3s ease,border-color .3s ease;
 }
@@ -107,7 +107,7 @@
 html.ee-drawer-open,body.ee-drawer-open{overflow:hidden}
 .ee-drawer-backdrop{
   position:fixed;inset:0;z-index:190;background:rgba(0,0,0,.72);
-  backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .22s ease;
+  opacity:0;pointer-events:none;transition:opacity .22s ease;
 }
 .ee-drawer-backdrop.open{opacity:1;pointer-events:auto}
 .ee-drawer{
@@ -295,7 +295,7 @@ html[dir="ltr"] .hub-link svg{transform:rotate(180deg)}
 .showroom-pill{
   pointer-events:auto;display:inline-flex;align-items:center;gap:6px;
   padding:6px 12px;border-radius:var(--radius-btn);
-  background:rgba(7, 7, 7,.78);backdrop-filter:blur(10px);
+  background:rgba(7, 7, 7,.78);
   border:1px solid rgba(238,188,69,.32);color:var(--ice);font-size:12px;font-weight:700;
 }
 .showroom-tools{
@@ -304,7 +304,7 @@ html[dir="ltr"] .hub-link svg{transform:rotate(180deg)}
 }
 .stage-tool-btn{
   display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:var(--radius-btn);
-  background:rgba(7, 7, 7,.82);backdrop-filter:blur(10px);
+  background:rgba(7, 7, 7,.82);
   border:1px solid var(--glass-border);color:var(--titanium);
   font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;
   transition:border-color .2s ease,color .2s ease;
@@ -435,7 +435,7 @@ html[dir="ltr"] .hub-link svg{transform:rotate(180deg)}
 .car-card.is-hover-preview .car-img-hover{opacity:1;transform:scale(1.02)}
 .car-badge{
   position:absolute;top:12px;inset-inline-start:12px;z-index:3;
-  background:rgba(7,7,7,.85);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  background:rgba(7,7,7,.85);
   border:1px solid rgba(238,188,69,.42);color:var(--ice);
   padding:4px 10px;border-radius:4px;font-size:11.5px;font-weight:800;
 }
@@ -443,7 +443,7 @@ html[dir="ltr"] .hub-link svg{transform:rotate(180deg)}
   position:absolute;top:12px;inset-inline-end:12px;z-index:3;
   display:inline-flex;align-items:center;gap:5px;
   padding:4px 9px;border-radius:4px;
-  background:rgba(7,7,7,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  background:rgba(7,7,7,.82);
   border:1px solid rgba(255,255,255,.16);color:#f3f5f8;font-size:11px;font-weight:700;
   transition:border-color .22s ease,color .22s ease,background .22s ease;
 }
@@ -452,7 +452,7 @@ html[dir="ltr"] .hub-link svg{transform:rotate(180deg)}
 .car-hover-caption{
   position:absolute;bottom:11px;inset-inline-start:12px;z-index:3;
   padding:4px 9px;border-radius:4px;
-  background:rgba(7,7,7,.86);backdrop-filter:blur(8px);
+  background:rgba(7,7,7,.86);
   border:1px solid rgba(238,188,69,.4);color:var(--ice);
   font-size:11px;font-weight:800;letter-spacing:.01em;
   opacity:0;transform:translateY(8px);pointer-events:none;
@@ -507,7 +507,7 @@ html[dir="ltr"] .hub-link svg{transform:rotate(180deg)}
 /* ===== Modals & Compare Bar ===== */
 .compare-bar{
   position:fixed;bottom:20px;inset-inline:0;margin-inline:auto;width:min(560px,92vw);z-index:75;
-  background:rgba(16, 16, 16,.94);backdrop-filter:blur(16px);
+  background:rgba(16, 16, 16,.94);
   border:1px solid rgba(238,188,69,.48);border-radius:var(--radius);
   padding:12px 18px;display:none;align-items:center;justify-content:space-between;gap:12px;
   box-shadow:0 16px 40px rgba(0,0,0,.65);
@@ -515,7 +515,7 @@ html[dir="ltr"] .hub-link svg{transform:rotate(180deg)}
 .compare-bar.active{display:flex}
 
 .ee-modal-backdrop{
-  position:fixed;inset:0;z-index:120;background:rgba(7, 7, 7,.82);backdrop-filter:blur(10px);
+  position:fixed;inset:0;z-index:120;background:rgba(7, 7, 7,.82);
   display:flex;align-items:center;justify-content:center;padding:20px;
   visibility:hidden;opacity:0;pointer-events:none;
   transition:opacity .2s ease-out,visibility .2s ease-out;
@@ -823,7 +823,7 @@ html[dir="ltr"] .hub-link svg{transform:rotate(180deg)}
     linear-gradient(90deg,transparent,rgba(238,188,69,.42),transparent) top center / 58% 1px no-repeat,
     var(--panel);
   border:1px solid rgba(238,188,69,.20);text-align:center;
-  backdrop-filter:blur(10px);
+
   box-shadow:0 16px 36px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.03);
   transition:transform .3s var(--ease),border-color .3s ease,box-shadow .3s ease,background .3s ease;
 }
@@ -1137,13 +1137,13 @@ html[dir="ltr"] .hub-link svg{transform:rotate(180deg)}
 }
 .cs-angle-pill{
   display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:4px;
-  background:rgba(7,7,7,.86);backdrop-filter:blur(10px);
+  background:rgba(7,7,7,.86);
   border:1px solid rgba(238,188,69,.44);color:var(--ice);font-size:12px;font-weight:800;
 }
 .cs-angle-pill i{width:6px;height:6px;border-radius:50%;background:var(--ice);box-shadow:0 0 8px rgba(238,188,69,.8)}
 .cs-counter-pill{
   padding:4px 10px;border-radius:4px;font-family:'Space Grotesk',sans-serif;font-size:12px;font-weight:700;
-  background:rgba(7,7,7,.84);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.16);color:#f3f5f8;
+  background:rgba(7,7,7,.84);border:1px solid rgba(255,255,255,.16);color:#f3f5f8;
 }
 .cs-hud-bottom{
   position:absolute;bottom:12px;inset-inline:12px;z-index:3;
@@ -1152,7 +1152,7 @@ html[dir="ltr"] .hub-link svg{transform:rotate(180deg)}
 .cs-hud-tools{display:flex;align-items:center;gap:7px}
 .cs-tool-btn{
   height:32px;padding:0 11px;border-radius:4px;
-  background:rgba(7,7,7,.86);backdrop-filter:blur(10px);
+  background:rgba(7,7,7,.86);
   border:1px solid rgba(255,255,255,.16);color:#f5f6f8;
   font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;
   display:inline-flex;align-items:center;gap:5px;transition:all .18s ease;
@@ -1162,7 +1162,7 @@ html[dir="ltr"] .hub-link svg{transform:rotate(180deg)}
 .cs-nav-btn{
   position:absolute;top:50%;transform:translateY(-50%);z-index:3;
   width:36px;height:36px;border-radius:4px;
-  background:rgba(7,7,7,.82);backdrop-filter:blur(10px);
+  background:rgba(7,7,7,.82);
   border:1px solid rgba(238,188,69,.42);color:var(--ice);cursor:pointer;
   display:inline-flex;align-items:center;justify-content:center;
   transition:transform .18s ease,background .18s ease,border-color .18s ease;
@@ -1275,7 +1275,7 @@ html[dir="ltr"] .hub-link svg{transform:rotate(180deg)}
 .cs-sec-btn:hover,.cs-sec-btn.active{border-color:var(--ice);color:var(--ice);background:rgba(238,188,69,.1)}
 
 .cs-lightbox{
-  position:fixed;inset:0;z-index:300;background:rgba(5,5,5,.94);backdrop-filter:blur(12px);
+  position:fixed;inset:0;z-index:300;background:rgba(5,5,5,.94);
   display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;
 }
 .cs-lightbox.open{display:flex;animation:csModalIn .24s ease both}

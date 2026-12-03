@@ -10,6 +10,38 @@
     "groupPerPersonUsd": 15,
     "groupMinPersons": 3
   },
+  "tiers": {
+    "comfort": {
+      "label": "كمفورت (المسار السريع)",
+      "singleUsd": 20,
+      "coupleUsd": 35,
+      "groupPerPersonUsd": 15,
+      "groupMinPersons": 3
+    },
+    "vip": {
+      "label": "مميزة VIP (صالة كبار الشخصيات)",
+      "singleUsd": 45,
+      "coupleUsd": 80,
+      "groupPerPersonUsd": 35,
+      "groupMinPersons": 3
+    }
+  },
+  "tiers": {
+    "comfort": {
+      "label": "كمفورت (المسار السريع)",
+      "singleUsd": 20,
+      "coupleUsd": 35,
+      "groupPerPersonUsd": 15,
+      "groupMinPersons": 3
+    },
+    "vip": {
+      "label": "مميزة VIP (صالة كبار الشخصيات)",
+      "singleUsd": 45,
+      "coupleUsd": 80,
+      "groupPerPersonUsd": 35,
+      "groupMinPersons": 3
+    }
+  },
   "services": [
     {
       "id": "arrival",

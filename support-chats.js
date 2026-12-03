@@ -348,6 +348,30 @@ module.exports = function registerSupportAndAdvisorChats(app, options) {
     return { customer: cust, ownerKey: `cust:${cust.id}` };
   }
 
+  app.get('/api/support/drivers', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const rows = adminDb.prepare("SELECT id, name, driver_rank, assigned_car_id, driver_availability FROM admin_users WHERE role = 'driver' AND active = 1 ORDER BY name ASC").all();
+      let ranks = {};
+      try {
+        const rRow = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'custom_driver_ranks'").get();
+        if (rRow) ranks = JSON.parse(rRow.value || '{}');
+      } catch {}
+      const defRanks = { vip_executive: 'سائق VIP تنفيذي', senior_driver: 'سائق أول', certified_driver: 'سائق معتمد', trainee_driver: 'سائق تحت التدريب' };
+      res.json({
+        ok: true,
+        drivers: rows.map((d) => ({
+          id: d.id,
+          name: d.name,
+          rankLabel: ranks[d.driver_rank]?.label || defRanks[d.driver_rank] || 'سائق معتمد',
+          availability: d.driver_availability || 'available'
+        }))
+      });
+    } catch {
+      res.json({ ok: true, drivers: [] });
+    }
+  });
+
   app.get('/api/support/threads', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const sess = requireSupportCustomer(req, res);
@@ -372,7 +396,7 @@ module.exports = function registerSupportAndAdvisorChats(app, options) {
     });
   });
 
-  app.post('/api/support/threads', verifySameOrigin, supportLimiter, (req, res) => {
+  app.post('/api/support/threads', verifySameOrigin, supportLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const sess = requireSupportCustomer(req, res);
     if (!sess) return;
@@ -380,11 +404,22 @@ module.exports = function registerSupportAndAdvisorChats(app, options) {
     const subject = String(req.body?.subject || '').trim().slice(0, 140);
     const body = String(req.body?.message || '').trim().slice(0, 2000);
     const allowedCat = ['general', 'driver', 'booking', 'vip'];
-    const category = allowedCat.includes(req.body?.category) ? req.body.category : 'general';
+    let category = allowedCat.includes(req.body?.category) ? req.body.category : 'general';
     const customerName = customer.name || customer.email || 'عميل مسجل';
     const customerPhone = customer.phone || '';
     const customerEmail = customer.email || '';
     const bookingId = String(req.body?.bookingId || '').trim().slice(0, 80);
+    const reqDriverId = String(req.body?.assignedDriverId || '').trim();
+    let assignedDriverId = '';
+    let assignedDriverName = '';
+    if (reqDriverId) {
+      const drv = adminDb.prepare("SELECT id, name FROM admin_users WHERE id = ? AND role = 'driver' AND active = 1").get(reqDriverId);
+      if (drv) {
+        assignedDriverId = drv.id;
+        assignedDriverName = drv.name;
+        category = 'driver';
+      }
+    }
 
     if (!subject || !body) {
       return res.status(400).json({ error: 'يرجى كتابة موضوع المحادثة والرسالة.' });
@@ -395,15 +430,17 @@ module.exports = function registerSupportAndAdvisorChats(app, options) {
     adminDb.prepare(`
       INSERT INTO support_threads (
         id, owner_key, customer_id, customer_name, customer_email, customer_phone,
-        subject, category, booking_id, status, unread_admin, unread_customer, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 1, 0, ?, ?)
-    `).run(id, ownerKey, customer.id, customerName, customerEmail, customerPhone, subject, category, bookingId, nowIso, nowIso);
+        subject, category, booking_id, assigned_driver_id, assigned_driver_name,
+        status, unread_admin, unread_customer, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 1, 0, ?, ?)
+    `).run(id, ownerKey, customer.id, customerName, customerEmail, customerPhone, subject, category, bookingId, assignedDriverId, assignedDriverName, nowIso, nowIso);
 
     adminDb.prepare(`
       INSERT INTO support_messages (thread_id, sender_role, sender_name, body, created_at)
       VALUES (?, 'customer', ?, ?, ?)
     `).run(id, customerName, body, nowIso);
 
+    await maybeTriggerAiParticipant(id, body, false);
     res.json({ ok: true, id });
   });
 
@@ -433,7 +470,29 @@ module.exports = function registerSupportAndAdvisorChats(app, options) {
     });
   });
 
-  app.post('/api/support/threads/:id/messages', verifySameOrigin, supportLimiter, (req, res) => {
+  async function maybeTriggerAiParticipant(threadId, userMessage, notifyCustomer = false) {
+    if (!/@ai\b/i.test(String(userMessage || '')) || typeof app.locals.eeGenerateSupportAiReply !== 'function') return false;
+    try {
+      const hist = adminDb.prepare('SELECT sender_role AS senderRole, sender_name AS senderName, body FROM support_messages WHERE thread_id = ? ORDER BY id DESC LIMIT 8').all(threadId).reverse();
+      const aiText = await app.locals.eeGenerateSupportAiReply(hist, userMessage);
+      if (aiText) {
+        const aiNow = new Date().toISOString();
+        adminDb.prepare(`
+          INSERT INTO support_messages (thread_id, sender_role, sender_name, body, created_at)
+          VALUES (?, 'ai', 'المستشار الذكي AI', ?, ?)
+        `).run(threadId, aiText, aiNow);
+        if (notifyCustomer) {
+          adminDb.prepare('UPDATE support_threads SET unread_customer = unread_customer + 1, updated_at = ? WHERE id = ?').run(aiNow, threadId);
+        } else {
+          adminDb.prepare('UPDATE support_threads SET updated_at = ? WHERE id = ?').run(aiNow, threadId);
+        }
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  app.post('/api/support/threads/:id/messages', verifySameOrigin, supportLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const sess = requireSupportCustomer(req, res);
     if (!sess) return;
@@ -459,7 +518,8 @@ module.exports = function registerSupportAndAdvisorChats(app, options) {
       WHERE id = ?
     `).run(nowIso, id);
 
-    res.json({ ok: true });
+    const aiReplied = await maybeTriggerAiParticipant(id, body, false);
+    res.json({ ok: true, aiReplied });
   });
 
   // ===== Admin & Driver Support Inbox APIs =====
@@ -511,7 +571,7 @@ module.exports = function registerSupportAndAdvisorChats(app, options) {
     res.json({ ok: true, thread, messages });
   });
 
-  app.post('/api/admin/support/threads/:id/messages', verifySameOrigin, requireAdminAuth, (req, res) => {
+  app.post('/api/admin/support/threads/:id/messages', verifySameOrigin, requireAdminAuth, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (!hasAdminPerm(req.adminUser, ['support.reply', 'bookings.manage'])) {
       return res.status(403).json({ error: 'ليس لديك صلاحية للرد على المحادثة.' });
@@ -535,8 +595,84 @@ module.exports = function registerSupportAndAdvisorChats(app, options) {
     adminDb.prepare('UPDATE support_threads SET unread_customer = unread_customer + 1, updated_at = ? WHERE id = ?')
       .run(nowIso, id);
 
-    res.json({ ok: true });
+    const aiReplied = await maybeTriggerAiParticipant(id, body, true);
+    res.json({ ok: true, aiReplied });
   });
+
+  app.post('/api/admin/support/dm', verifySameOrigin, requireAdminAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!hasAdminPerm(req.adminUser, ['support.reply', 'bookings.manage', 'users.manage', 'schedules.manage'])) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية لإرسال رسالة مباشرة للسائق.' });
+    }
+    const driverId = String(req.body?.driverId || '').trim();
+    const subject = String(req.body?.subject || '').trim().slice(0, 140) || `رسالة مباشرة من ${req.adminUser.name}`;
+    const body = String(req.body?.message || '').trim().slice(0, 2000);
+    if (!driverId || !body) return res.status(400).json({ error: 'يرجى تحديد السائق وكتابة نص الرسالة.' });
+
+    const drv = adminDb.prepare("SELECT id, name FROM admin_users WHERE id = ? AND role = 'driver'").get(driverId);
+    if (!drv) return res.status(404).json({ error: 'السائق غير موجود.' });
+
+    const ownerKey = `dm:driver:${drv.id}`;
+    let thread = adminDb.prepare("SELECT * FROM support_threads WHERE owner_key = ? AND status != 'closed' ORDER BY updated_at DESC LIMIT 1").get(ownerKey);
+    const nowIso = new Date().toISOString();
+    if (!thread) {
+      const id = crypto.randomUUID();
+      adminDb.prepare(`
+        INSERT INTO support_threads (
+          id, owner_key, customer_id, customer_name, customer_email, customer_phone,
+          subject, category, booking_id, assigned_driver_id, assigned_driver_name,
+          status, unread_admin, unread_customer, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'driver', '', ?, ?, 'open', 1, 0, ?, ?)
+      `).run(id, ownerKey, req.adminUser.id, `الإدارة: ${req.adminUser.name}`, req.adminUser.email || '', '', subject, drv.id, drv.name, nowIso, nowIso);
+      thread = { id };
+    }
+    adminDb.prepare(`
+      INSERT INTO support_messages (thread_id, sender_role, sender_name, body, created_at)
+      VALUES (?, 'support', ?, ?, ?)
+    `).run(thread.id, req.adminUser.name, body, nowIso);
+    adminDb.prepare('UPDATE support_threads SET updated_at = ? WHERE id = ?').run(nowIso, thread.id);
+    res.json({ ok: true, id: thread.id });
+  });
+
+  app.locals.eeDriverChatService = {
+    listForDriver(driverId) {
+      return adminDb.prepare('SELECT * FROM support_threads WHERE assigned_driver_id = ? ORDER BY updated_at DESC LIMIT 150').all(driverId);
+    },
+    getMessages(driverId, threadId) {
+      const th = adminDb.prepare('SELECT * FROM support_threads WHERE id = ? AND assigned_driver_id = ?').get(threadId, driverId);
+      if (!th) return null;
+      const messages = adminDb.prepare('SELECT id, sender_role AS senderRole, sender_name AS senderName, body, created_at AS createdAt FROM support_messages WHERE thread_id = ? ORDER BY id ASC').all(threadId);
+      return { thread: th, messages };
+    },
+    async reply(driverUser, threadId, body) {
+      const th = adminDb.prepare('SELECT * FROM support_threads WHERE id = ? AND assigned_driver_id = ?').get(threadId, driverUser.id);
+      if (!th) return null;
+      const nowIso = new Date().toISOString();
+      adminDb.prepare(`
+        INSERT INTO support_messages (thread_id, sender_role, sender_name, body, created_at)
+        VALUES (?, 'driver', ?, ?, ?)
+      `).run(threadId, driverUser.name, body, nowIso);
+      adminDb.prepare('UPDATE support_threads SET unread_customer = unread_customer + 1, updated_at = ? WHERE id = ?').run(nowIso, threadId);
+      const aiReplied = await maybeTriggerAiParticipant(threadId, body, true);
+      return { ok: true, aiReplied };
+    },
+    createOpsDm(driverUser, subject, body) {
+      const id = crypto.randomUUID();
+      const nowIso = new Date().toISOString();
+      adminDb.prepare(`
+        INSERT INTO support_threads (
+          id, owner_key, customer_id, customer_name, customer_email, customer_phone,
+          subject, category, booking_id, assigned_driver_id, assigned_driver_name,
+          status, unread_admin, unread_customer, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'driver', '', ?, ?, 'open', 1, 0, ?, ?)
+      `).run(id, `dm:driver:${driverUser.id}`, driverUser.id, `السائق: ${driverUser.name}`, driverUser.email || '', driverUser.phone || '', subject, driverUser.id, driverUser.name, nowIso, nowIso);
+      adminDb.prepare(`
+        INSERT INTO support_messages (thread_id, sender_role, sender_name, body, created_at)
+        VALUES (?, 'driver', ?, ?, ?)
+      `).run(id, driverUser.name, body, nowIso);
+      return id;
+    }
+  };
 
   app.patch('/api/admin/support/threads/:id', verifySameOrigin, requireAdminAuth, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -567,5 +703,16 @@ module.exports = function registerSupportAndAdvisorChats(app, options) {
     `).run(nextStatus, nextDriverId, nextDriverName, new Date().toISOString(), id);
 
     res.json({ ok: true, status: nextStatus, assignedDriverId: nextDriverId, assignedDriverName: nextDriverName });
+  });
+
+  app.delete('/api/admin/support/threads/:id', verifySameOrigin, requireAdminAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!hasAdminPerm(req.adminUser, ['support.reply', 'bookings.manage'])) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية لحذف المحادثة.' });
+    }
+    const id = String(req.params.id || '').trim();
+    adminDb.prepare('DELETE FROM support_messages WHERE thread_id = ?').run(id);
+    adminDb.prepare('DELETE FROM support_threads WHERE id = ?').run(id);
+    res.json({ ok: true });
   });
 };

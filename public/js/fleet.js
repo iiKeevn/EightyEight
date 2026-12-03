@@ -105,8 +105,8 @@
       return `
         <article class="car-card" data-id="${car.id}">
           <div class="car-media" data-showcase="${car.id}" style="cursor:pointer;">
-            <img class="car-img-base" src="${car.image}" alt="${tr(car.name)}" loading="lazy">
-            ${hasMulti ? '<img class="car-img-hover" alt="" aria-hidden="true">' : ''}
+            <img class="car-img-base" src="${car.image}" alt="${tr(car.name)}" loading="lazy" decoding="async">
+            ${hasMulti ? '<img class="car-img-hover" alt="" aria-hidden="true" decoding="async">' : ''}
             <span class="car-badge">${tr(car.badge || car.categoryLabel)}</span>
             ${hasMulti ? `<span class="car-gallery-count"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="8.5" cy="10.5" r="1.5"></circle><polyline points="21 15 16 10 5 19"></polyline></svg>${gal.length} ${t('صور', 'photos')}</span>` : ''}
             ${hasMulti ? '<span class="car-hover-caption"></span>' : ''}
@@ -228,7 +228,7 @@
       airport: {
         label: t('استقبال المطار VIP', 'VIP Airport'),
         service: 'airport',
-        note: t(
+        note: car.modeNotes?.airport || t(
           'استقبال خاص داخل الصالة بلوحة الاسم الفاخرة، متابعة حية لموعد وصول الطائرة في مطار القاهرة، ومساعدة كاملة بالحقائب.',
           'Meet & greet inside Cairo Airport terminal with welcome board, live flight tracking, and full luggage care.'
         )
@@ -236,7 +236,7 @@
       daily: {
         label: t('إيجار يومي بالسائق', 'Daily Chauffeur'),
         service: 'car',
-        note: t(
+        note: car.modeNotes?.daily || t(
           'سيارة وسائق خاص متفرغ طوال اليوم داخل القاهرة الكبرى للتنقلات الرسمية، اجتماعات العمل، والجولات الخاصة.',
           'Dedicated luxury vehicle and uniformed chauffeur all day across Greater Cairo for business or family schedule.'
         )
@@ -244,7 +244,7 @@
       intercity: {
         label: t('رحلات المحافظات', 'Intercity Travel'),
         service: 'car',
-        note: t(
+        note: car.modeNotes?.governorates || t(
           'تجهيز كامل للسفر خارج القاهرة إلى الإسكندرية، الساحل الشمالي، العين السخنة، شرم الشيخ، والمدن السياحية.',
           'Full intercity comfort preparation for trips to Alexandria, North Coast, Ain Sokhna, Sharm El-Sheikh, and beyond.'
         )
@@ -284,12 +284,46 @@
       }
     ];
 
-    const amenities = [
+    if (car.rentalMode === 'self_drive_allowed' || car.rentalMode === 'rental_special') {
+      specsList.push({
+        label: t('آلية الاستئجار', 'Rental Mode'),
+        value: car.rentalMode === 'rental_special'
+          ? t('تأجير بآلية خاصة', 'Special Rental')
+          : t('متاح بدون سائق', 'Self-Drive Ready'),
+        svg: '<rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 12h10"></path>'
+      });
+      if (car.selfDriveRateUsd) {
+        specsList.push({
+          label: t('سعر بدون سائق', 'Self-Drive Rate'),
+          value: `$${car.selfDriveRateUsd} / ${t('يوم', 'day')}`,
+          svg: '<circle cx="12" cy="12" r="9"></circle><path d="M12 6v12"></path>'
+        });
+      }
+      if (car.depositUsd) {
+        specsList.push({
+          label: t('مبلغ التأمين', 'Security Deposit'),
+          value: `$${car.depositUsd}`,
+          svg: '<path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6z"></path>'
+        });
+      }
+      if (car.dailyKmLimit) {
+        specsList.push({
+          label: t('الحد اليومي', 'Daily Limit'),
+          value: `${car.dailyKmLimit} ${t('كم', 'km')}${car.minDays > 1 ? ` · ${t('أدنى', 'Min')} ${car.minDays}د` : ''}`,
+          svg: '<circle cx="12" cy="12" r="9"></circle><path d="M12 12l4-4"></path>'
+        });
+      }
+    }
+
+    const baseAmenities = Array.isArray(car.perks) && car.perks.length ? car.perks : [
       t('سائق محترف بزي رسمي وخبرة 24/7 في جميع مناطق القاهرة', '24/7 uniformed chauffeur with Cairo VIP route expertise'),
       t('تكييف مركزي بارد ومقاعد جلدية مجهزة للرحلات الطويلة', 'Dual-zone cooling and luxury leather seating comfort'),
       t('إنترنت Wi-Fi ومياه باردة وشواحن سريعة داخل المقصورة', 'Complimentary cabin Wi-Fi, chilled water & fast charging'),
       t('تتبع مباشر لموعد الطائرة وتعديل فوري حسب توقيت الوصول', 'Live flight arrival tracking with automatic schedule sync')
     ];
+    const amenities = (car.rentalMode === 'self_drive_allowed' || car.rentalMode === 'rental_special') && car.rentalTerms
+      ? [`${t('شروط الاستئجار الخاص', 'Rental Terms')}: ${car.rentalTerms}`, ...baseAmenities]
+      : baseAmenities;
 
     const isInCmp = compareList.includes(car.id);
     const hasMulti = gallery.length > 1;
@@ -326,7 +360,7 @@
           <div class="cs-filmstrip" id="csFilmstrip">
             ${gallery.map((g, idx) => `
               <button type="button" class="cs-thumb ${idx === 0 ? 'active' : ''}" data-cs-idx="${idx}">
-                <img src="${escHtml(g.src)}" alt="${escHtml(tr(g.label))}">
+                <img src="${escHtml(g.src)}" alt="${escHtml(tr(g.label))}" loading="lazy" decoding="async">
                 <span>${escHtml(tr(g.label))}</span>
               </button>
             `).join('')}

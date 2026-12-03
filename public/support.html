@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Eighty Eight</title>
+<meta name="description" content="مركز الدعم المباشر والمحادثات الفورية مع فريق عمليات وسائقي Eighty Eight في القاهرة على مدار 24 ساعة.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#070707">
+<link rel="icon" type="image/png" href="/assets/logo.png">
+<link href="/assets/fonts.css" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css?v=20261202-2">
+<link rel="stylesheet" href="/css/sections.css?v=20261202-2">
+<link rel="stylesheet" href="/css/interface.css?v=20261203-3">
+<style>
+  [hidden] { display: none !important; }
+  .sup-shell { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 18px; align-items: stretch; margin-top: 18px; }
+  .sup-panel { background: #0a0a0a; border: 1px solid rgba(238, 188, 69, .22); border-radius: 5px; display: flex; flex-direction: column; overflow: hidden; min-height: 580px; }
+  .sup-panel-head { padding: 14px 18px; background: #0e0e0e; border-bottom: 1px solid rgba(255, 255, 255, .08); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .sup-panel-head strong { color: #fff; font-size: 14.5px; }
+  .sup-threads-list { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 520px; }
+  .sup-thread-item { width: 100%; text-align: start; background: #0d0d0d; border: 1px solid rgba(255, 255, 255, .08); border-radius: 4px; padding: 11px 12px; color: #f5f6f8; cursor: pointer; font: inherit; transition: border-color .16s ease, background .16s ease; display: grid; gap: 4px; }
+  .sup-thread-item:hover, .sup-thread-item.active { border-color: rgba(238, 188, 69, .55); background: rgba(238, 188, 69, .08); }
+  .sup-thread-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sup-thread-top strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sup-badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 3px; border: 1px solid rgba(238, 188, 69, .35); color: #eebc45; background: rgba(238, 188, 69, .1); }
+  .sup-badge.ok { color: #86efac; border-color: rgba(52, 211, 153, .35); background: rgba(52, 211, 153, .1); }
+  .sup-badge.closed { color: #a1a7b3; border-color: rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .04); }
+  .sup-messages { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; background: #060606; max-height: 460px; }
+  .sup-msg { max-width: 78%; padding: 11px 14px; border-radius: 5px; font-size: 13.5px; line-height: 1.7; }
+  .sup-msg.customer { align-self: flex-start; background: rgba(238, 188, 69, .13); border: 1px solid rgba(238, 188, 69, .38); color: #fff; }
+  .sup-msg.support, .sup-msg.driver { align-self: flex-end; background: #101010; border: 1px solid rgba(255, 255, 255, .1); border-inline-start: 2px solid #eebc45; color: #f5f6f8; }
+  .sup-msg-meta { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; color: #a1a7b3; margin-bottom: 4px; }
+  .sup-compose { padding: 14px 18px; background: #0e0e0e; border-top: 1px solid rgba(255, 255, 255, .08); display: flex; gap: 10px; align-items: center; }
+  .sup-compose input { flex: 1; }
+  .sup-new-box { padding: 14px 16px; border-bottom: 1px solid rgba(255, 255, 255, .08); background: #0c0c0c; display: grid; gap: 8px; }
+  .sup-auth-gate { min-height: auto; max-width: 520px; margin: 28px auto; padding: 38px 28px; text-align: center; display: grid; gap: 14px; place-items: center; }
+  .sup-gate-ico { width: 52px; height: 52px; border-radius: 5px; background: rgba(238, 188, 69, .1); border: 1px solid rgba(238, 188, 69, .35); color: #eebc45; display: inline-flex; align-items: center; justify-content: center; }
+  .sup-gate-ico svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.9; }
+  @media (max-width: 900px) { .sup-shell { grid-template-columns: 1fr; } .sup-panel { min-height: 420px; } .sup-auth-gate { min-height: auto; } }
+</style>
+</head>
+<body data-page="support">
+
+<header id="topbar" class="ee-topbar"></header>
+
+<main class="subpage-main">
+  <div class="wrap">
+    <div class="page-hero-band">
+      <div class="sec-kicker en" style="margin-bottom:8px;"><span class="no">24/7</span><i></i>EIGHTY EIGHT · LIVE SUPPORT</div>
+      <h1>مركز الدعم والمحادثات المباشرة</h1>
+      <p>تواصل مباشرة مع فريق العمليات والسائقين لمتابعة حجوزاتك أو تعديل مواعيد الاستقبال في مطار القاهرة.</p>
+    </div>
+
+    <div id="supAuthGate" class="sup-panel sup-auth-gate" hidden>
+      <span class="sup-gate-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg></span>
+      <strong style="font-size:18px;color:#fff;">يرجى تسجيل الدخول للمتابعة</strong>
+      <p style="color:#a1a7b3;max-width:420px;margin:0;line-height:1.7;">محادثات الدعم المباشر مرتبطة بحسابك لحفظ سجل الرسائل ومتابعة السائقين والحجوزات بأمان.</p>
+      <a href="/account?next=/support" class="btn btn-primary" style="min-height:44px;padding-inline:28px;">تسجيل الدخول عبر بوابة العملاء</a>
+    </div>
+
+    <div class="sup-shell" id="supShell" hidden>
+      <aside class="sup-panel">
+        <div class="sup-panel-head">
+          <strong>محادثاتك</strong>
+          <button type="button" class="car-book-btn" id="supToggleNewBtn" style="min-height:32px;padding:4px 12px;font-size:12px;">+ محادثة جديدة</button>
+        </div>
+        <form id="supNewForm" class="sup-new-box" hidden>
+          <select id="supNewCat" class="ee-input">
+            <option value="general">دعم عام</option>
+            <option value="booking">متابعة حجز</option>
+            <option value="driver">رسالة مباشرة لسائق (DM)</option>
+            <option value="vip">خدمة VIP والمطار</option>
+          </select>
+          <select id="supNewDriver" class="ee-input">
+            <option value="">— أي سائق متاح / فريق العمليات —</option>
+          </select>
+          <input id="supNewSubject" class="ee-input" maxlength="140" placeholder="عنوان المحادثة (مثال: تعديل موعد المطار)" required>
+          <textarea id="supNewMsg" class="ee-textarea" rows="2" maxlength="2000" placeholder="اكتب رسالتك لفريق الدعم..." required></textarea>
+          <button type="submit" class="btn btn-primary" style="min-height:38px;">بدء المحادثة</button>
+        </form>
+        <div class="sup-threads-list" id="supThreadsList"></div>
+      </aside>
+
+      <section class="sup-panel">
+        <div class="sup-panel-head">
+          <div>
+            <strong id="supActiveTitle">اختر محادثة أو ابدأ محادثة جديدة</strong>
+            <div id="supActiveSub" style="font-size:11.5px;color:#a1a7b3;margin-top:2px;">فريق العمليات متاح على مدار الساعة</div>
+          </div>
+          <span class="sup-badge" id="supActiveStatus" hidden>مفتوحة</span>
+        </div>
+        <div class="sup-messages" id="supMessages"></div>
+        <form id="supReplyForm" class="sup-compose" hidden>
+          <input id="supReplyInput" class="ee-input" maxlength="2000" placeholder="اكتب رسالتك هنا..." required>
+          <button type="submit" class="btn btn-primary" style="min-height:42px;padding:0 20px;">إرسال</button>
+        </form>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script src="/js/i18n-currency.js" defer></script>
+<script src="/js/ui-components.js?v=20261203-3" defer></script>
+<script src="/js/support.js?v=20261203-2" defer></script>
+</body></html>

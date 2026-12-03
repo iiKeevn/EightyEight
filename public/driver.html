@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Eighty Eight</title>
+  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <link rel="stylesheet" href="/css/admin.css?v=20261203-1">
+</head>
+<body class="adm-body" style="display:block;">
+  <header class="adm-topbar" style="position:sticky;top:0;z-index:40;">
+    <div class="adm-topbar-left" style="display:flex;align-items:center;gap:12px;">
+      <img src="/assets/logo.png" alt="88" style="width:36px;height:36px;border-radius:4px;border:1px solid rgba(238,188,69,.35);">
+      <div>
+        <h1 id="drvTitle" style="margin:0;font-size:16px;">منصة السائقين — EIGHTY EIGHT</h1>
+        <small id="drvSub" style="color:var(--muted);font-size:12px;">جارٍ تحميل بيانات السائق...</small>
+      </div>
+    </div>
+    <div class="adm-topbar-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <select id="drvAvailSelect" class="adm-select" style="width:auto;min-height:36px;font-size:12.5px;">
+        <option value="available">متاح للمهام</option>
+        <option value="busy">في مهمة حالياً</option>
+        <option value="off_duty">خارج الخدمة / إجازة</option>
+      </select>
+      <a href="/support" class="adm-btn adm-btn-ghost adm-btn-sm" style="text-decoration:none;">غرفة العمليات والدعم</a>
+      <button type="button" id="drvLogoutBtn" class="adm-btn adm-btn-danger adm-btn-sm">خروج</button>
+    </div>
+  </header>
+
+  <main style="max-width:1180px;margin:0 auto;padding:22px 18px 60px;">
+    <div id="drvRoot"><div class="adm-panel">جارٍ تحميل جدول المهام...</div></div>
+  </main>
+
+  <div id="admToast" class="adm-toast" role="status"></div>
+  <script src="/js/admin-ui.js?v=20261203-4" defer></script>
+  <script src="/js/driver-portal.js?v=20261203-1" defer></script>
+</body>
+</html>

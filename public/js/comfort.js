@@ -10,11 +10,18 @@
   const bookBtn = document.getElementById('comfortBookBtn');
   const boardInput = document.getElementById('welcomeBoardInput');
   const boardName = document.getElementById('welcomeBoardName');
+  const tierPills = document.getElementById('comfortTierPills');
+  const rateHintEl = document.getElementById('comfortRateHint');
   if (!srvType || !personsEl || !visaEl || !totalEl) return;
 
+  let activeTier = 'comfort';
   let comfortData = {
     visaFeeUsd: 30,
-    pricing: { singleUsd: 20, coupleUsd: 35, groupPerPersonUsd: 15, groupMinPersons: 3 }
+    pricing: { singleUsd: 20, coupleUsd: 35, groupPerPersonUsd: 15, groupMinPersons: 3 },
+    tiers: {
+      comfort: { label: 'كمفورت (المسار السريع)', singleUsd: 20, coupleUsd: 35, groupPerPersonUsd: 15, groupMinPersons: 3 },
+      vip: { label: 'مميزة VIP (صالة كبار الشخصيات)', singleUsd: 45, coupleUsd: 80, groupPerPersonUsd: 35, groupMinPersons: 3 }
+    }
   };
 
   try {
@@ -73,10 +80,14 @@
       visaRow.style.display = type === 'departure' ? 'none' : 'flex';
     }
 
-    const p = comfortData.pricing;
+    const tierPricing = comfortData.tiers?.[activeTier] || comfortData.pricing || { singleUsd: 20, coupleUsd: 35, groupPerPersonUsd: 15, groupMinPersons: 3 };
+    const p = tierPricing;
+    if (rateHintEl) {
+      rateHintEl.textContent = `${activeTier === 'vip' ? 'فئة مميزة VIP' : 'فئة كمفورت'} (فرد ${fmtMoney(p.singleUsd)} · فردين ${fmtMoney(p.coupleUsd)} · مجموعات ${fmtMoney(p.groupPerPersonUsd)}/فرد)`;
+    }
     let baseOneWay = p.singleUsd;
     if (persons === 2) baseOneWay = p.coupleUsd;
-    else if (persons >= p.groupMinPersons) baseOneWay = persons * p.groupPerPersonUsd;
+    else if (persons >= (p.groupMinPersons || 3)) baseOneWay = persons * p.groupPerPersonUsd;
 
     const multiplier = type === 'both' ? 2 : 1;
     const baseCost = baseOneWay * multiplier;
@@ -116,6 +127,16 @@
     });
   }
 
+  if (tierPills) {
+    tierPills.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tier]');
+      if (!btn) return;
+      activeTier = btn.dataset.tier === 'vip' ? 'vip' : 'comfort';
+      tierPills.querySelectorAll('[data-tier]').forEach((b) => b.classList.toggle('active', b === btn));
+      calculate();
+    });
+  }
+
   srvType.addEventListener('change', calculate);
   personsEl.addEventListener('input', calculate);
   visaEl.addEventListener('change', calculate);
@@ -147,9 +168,11 @@
       const serviceParam = state.type === 'arrival' ? 'reception' : (state.type === 'departure' ? 'farewell' : 'both');
       const guestName = boardInput?.value.trim() || '';
       const estFormatted = fmtMoney(state.total);
-      const noteText = `خدمة كمفورت: ${labels[state.type]} | عدد الأفراد: ${state.persons} | الفيزا: ${state.needVisa ? 'نعم' : 'لا'} | التقدير: ${estFormatted}${guestName ? ` | الاسم على اللوحة: ${guestName}` : ''}`;
+      const tierLabel = activeTier === 'vip' ? 'مميزة VIP' : 'كمفورت';
+      const noteText = `خدمة المطار (${tierLabel}): ${labels[state.type]} | عدد الأفراد: ${state.persons} | الفيزا: ${state.needVisa ? 'نعم' : 'لا'} | التقدير: ${estFormatted}${guestName ? ` | الاسم على اللوحة: ${guestName}` : ''}`;
       const qp = new URLSearchParams({
         service: serviceParam,
+        tier: activeTier,
         pax: String(state.persons),
         visa: state.needVisa ? '1' : '0',
         estimate: estFormatted,

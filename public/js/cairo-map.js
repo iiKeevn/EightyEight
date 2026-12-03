@@ -561,31 +561,59 @@
     });
   }
 
+  const markerMap = new Map();
   function renderMarkers() {
-    markersLayer.clearLayers();
     const hq = locData.hq || { lat: 30.0528627, lng: 31.2092796 };
     const isAr = (window.EEI18N?.getLang() || 'ar') === 'ar';
-    locData.points
-      .filter((pt) => activeFilter === 'all' || pt.type === activeFilter || pt.type === 'hq' || stops.includes(pt.id))
-      .forEach((pt) => {
-        const marker = L.marker([pt.lat, pt.lng], { icon: createIcon(pt) }).addTo(markersLayer);
-        const distFromHqKm = Math.max(1, Math.round(haversineKm(hq.lat, hq.lng, pt.lat, pt.lng) * 1.25));
-        const etaMins = Math.max(5, Math.round((distFromHqKm / 32) * 60));
-        const metaLine = pt.type === 'hq'
-          ? (isAr ? 'المقر الرئيسي — مركز العمليات 24/7' : 'Headquarters — 24/7 Operations')
-          : (isAr ? `يبعد عن المقر ~${distFromHqKm} كم (${etaMins} د تقريباً)` : `~${distFromHqKm} km from HQ (~${etaMins} min)`);
-        const popupHtml = `
-          <span class="pop-zone">${tr(pt.zone)}</span>
-          <div class="pop-title">${tr(pt.name)}</div>
-          <div class="pop-note" style="color:var(--ice);font-weight:600;margin-bottom:4px;">${metaLine}</div>
-          <div class="pop-note">${tr(pt.note)}</div>
-          <div class="pop-btns">
-            <button type="button" class="pop-btn" data-pop-start="${pt.id}">${t('تعيين كبداية','Set as start')}</button>
-            <button type="button" class="pop-btn" data-pop-add="${pt.id}">${t('+ إضافة للمسار','+ Add to route')}</button>
-          </div>
-        `;
-        marker.bindPopup(popupHtml);
-      });
+    const visiblePts = locData.points.filter((pt) => activeFilter === 'all' || pt.type === activeFilter || pt.type === 'hq' || stops.includes(pt.id));
+    const visibleIds = new Set(visiblePts.map((p) => p.id));
+
+    for (const [id, m] of markerMap.entries()) {
+      if (!visibleIds.has(id)) {
+        markersLayer.removeLayer(m);
+        markerMap.delete(id);
+      }
+    }
+
+    visiblePts.forEach((pt) => {
+      const icon = createIcon(pt);
+      const existing = markerMap.get(pt.id);
+      if (existing) {
+        existing.setIcon(icon);
+        if (pt.id === addedStopId) {
+          const el = existing.getElement()?.querySelector('.ee-pin');
+          if (el) {
+            el.classList.remove('is-new');
+            void el.offsetWidth;
+            el.classList.add('is-new');
+          }
+        }
+        return;
+      }
+      const marker = L.marker([pt.lat, pt.lng], { icon }).addTo(markersLayer);
+      const distFromHqKm = Math.max(1, Math.round(haversineKm(hq.lat, hq.lng, pt.lat, pt.lng) * 1.25));
+      const etaMins = Math.max(5, Math.round((distFromHqKm / 32) * 60));
+      const metaLine = pt.type === 'hq'
+        ? (isAr ? 'المقر الرئيسي — مركز العمليات 24/7' : 'Headquarters — 24/7 Operations')
+        : (isAr ? `يبعد عن المقر ~${distFromHqKm} كم (${etaMins} د تقريباً)` : `~${distFromHqKm} km from HQ (~${etaMins} min)`);
+      const popupHtml = `
+        <span class="pop-zone">${tr(pt.zone)}</span>
+        <div class="pop-title">${tr(pt.name)}</div>
+        <div class="pop-note" style="color:var(--ice);font-weight:600;margin-bottom:4px;">${metaLine}</div>
+        <div class="pop-note">${tr(pt.note)}</div>
+        <div class="pop-btns">
+          <button type="button" class="pop-btn" data-pop-start="${pt.id}">${t('تعيين كبداية','Set as start')}</button>
+          <button type="button" class="pop-btn" data-pop-add="${pt.id}">${t('+ إضافة للمسار','+ Add to route')}</button>
+        </div>
+      `;
+      marker.bindPopup(popupHtml);
+      markerMap.set(pt.id, marker);
+    });
+  }
+
+  function closePopupImmediately() {
+    map.closePopup();
+    mapElement?.querySelectorAll('.leaflet-popup').forEach((p) => p.remove());
   }
 
   document.addEventListener('click', (e) => {
@@ -593,8 +621,8 @@
     if (startBtn) {
       const id = startBtn.dataset.popStart;
       stops = [id, ...stops.filter((s) => s !== id)];
-      map.closePopup();
-      renderAll();
+      closePopupImmediately();
+      requestAnimationFrame(() => renderAll());
       return;
     }
     const addBtn = e.target.closest('[data-pop-add]');
@@ -605,8 +633,8 @@
         addedStopId = id;
         window.EEUI?.showToast('تمت إضافة المحطة إلى المسار');
       }
-      map.closePopup();
-      renderAll();
+      closePopupImmediately();
+      requestAnimationFrame(() => renderAll());
     }
   });
 
@@ -642,8 +670,9 @@
     stopsListEl.innerHTML = stops.map((id, idx) => {
       const pt = locData.points.find((p) => p.id === id);
       if (!pt) return '';
+      const isNew = addedStopId && id === addedStopId && idx === stops.length - 1;
       return `
-        <div class="stop-item" draggable="true" data-stop-idx="${idx}">
+        <div class="stop-item${isNew ? ' is-new' : ''}" draggable="true" data-stop-idx="${idx}">
           <span class="stop-drag-grip" aria-hidden="true" title="اسحب لإعادة الترتيب">${gripSvg}</span>
           <span class="stop-num">${idx + 1}</span>
           <div class="stop-info">
@@ -879,27 +908,22 @@
     });
   }
 
+  const routeLoadingEl = document.getElementById('mapRouteLoading');
   let routeRevision = 0;
   async function drawMultiStopRoute() {
     const revision = ++routeRevision;
-    routeGroup.clearLayers();
-
     const pts = stops.map((id) => locData.points.find((p) => p.id === id)).filter(Boolean);
-    if (pts.length < 2) return;
+    if (pts.length < 2) {
+      routeGroup.clearLayers();
+      if (routeLoadingEl) routeLoadingEl.hidden = true;
+      return;
+    }
 
     let straightTotal = 0;
-    const legLines = [];
     const legendParts = [];
     for (let i = 0; i < pts.length - 1; i++) {
       const color = LEG_COLORS[i % LEG_COLORS.length];
       straightTotal += haversineKm(pts[i].lat, pts[i].lng, pts[i + 1].lat, pts[i + 1].lng);
-      const line = L.polyline([[pts[i].lat, pts[i].lng], [pts[i + 1].lat, pts[i + 1].lng]], {
-        color,
-        weight: 4.5,
-        opacity: 0.94,
-        className: 'ee-route-line'
-      }).addTo(routeGroup);
-      legLines.push(line);
       legendParts.push(`<span class="leg-pill"><i class="leg-dot" style="background:${color};"></i>${i + 1}→${i + 2}: ${tr(pts[i + 1].name)}</span>`);
     }
     if (legsLegendEl) legsLegendEl.innerHTML = legendParts.join('');
@@ -908,51 +932,78 @@
     lastBaseMin = Math.max(12, Math.round((lastEstKm / 30) * 60 + pts.length * 4));
     const bounds = L.latLngBounds(pts.map((p) => [p.lat, p.lng]));
     const padding = Math.min(55, Math.round(Math.min(map.getSize().x, map.getSize().y) * 0.12));
-    map.invalidateSize({ pan: false });
-    map.fitBounds(bounds, {
-      padding: [padding, padding],
-      maxZoom: 15,
-      animate: false
-    });
+    if (!map.getBounds().pad(-0.1).contains(bounds)) {
+      map.fitBounds(bounds, {
+        padding: [padding, padding],
+        maxZoom: 14,
+        animate: !motionPreference.matches,
+        duration: 0.35
+      });
+    }
 
-    lastDistText = `${lastEstKm} ${t('كم','km')}`;
-    distEl.textContent = lastDistText;
-    updateCostAndTiming();
-    if (noteEl) noteEl.textContent = `${t('تقدير تقريبي','Approximate estimate')} · ${pts.map(p => tr(p.name)).join(t(' ← ',' → '))}`;
+    if (routeLoadingEl) routeLoadingEl.hidden = false;
+    if (distEl) distEl.textContent = '...';
+    if (timeEl) timeEl.textContent = '...';
+    if (noteEl) noteEl.textContent = t('جارٍ حساب المسار الفعلي على شوارع القاهرة...', 'Calculating street route across Cairo...');
 
+    let osrmRoute = null;
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 2400);
+      const timer = setTimeout(() => ctrl.abort(), 2600);
       const coordStr = pts.map((p) => `${p.lng},${p.lat}`).join(';');
-      const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&steps=true&geometries=geojson`;
+      const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=simplified&steps=false&geometries=geojson`;
       const res = await fetch(osrmUrl, { signal: ctrl.signal });
       clearTimeout(timer);
       const data = await res.json();
       if (revision !== routeRevision) return;
-      if (data.routes && data.routes[0]) {
-        if (noteEl) noteEl.textContent = `${t('خط السير','Route')}: ${pts.map(p => tr(p.name)).join(t(' ← ',' → '))}`;
-        const route = data.routes[0];
-        if (Array.isArray(route.legs) && route.legs.length === legLines.length) {
-          route.legs.forEach((leg, idx) => {
-            const legCoords = [];
-            (leg.steps || []).forEach((st) => {
-              (st.geometry?.coordinates || []).forEach(([lng, lat]) => legCoords.push([lat, lng]));
-            });
-            if (legCoords.length >= 2) legLines[idx].setLatLngs(legCoords);
-          });
-        }
-        lastEstKm = Math.max(1, Math.round(route.distance / 1000));
-        lastBaseMin = Math.max(10, Math.round(route.duration / 60));
-        lastDistText = `${lastEstKm} ${t('كم','km')}`;
-        distEl.textContent = lastDistText;
-        updateCostAndTiming();
-      }
+      if (data.routes && data.routes[0]) osrmRoute = data.routes[0];
     } catch (_) {
-      // Fallback to colored straight polylines
+      if (revision !== routeRevision) return;
     }
-    if (revision === routeRevision) {
-      animateLegLines(legLines);
+
+    if (routeLoadingEl) routeLoadingEl.hidden = true;
+    routeGroup.clearLayers();
+    const legLines = [];
+    const fullCoords = osrmRoute?.geometry?.coordinates?.length >= 2
+      ? osrmRoute.geometry.coordinates.map(([lng, lat]) => [lat, lng])
+      : null;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const color = LEG_COLORS[i % LEG_COLORS.length];
+      let coords = [[pts[i].lat, pts[i].lng], [pts[i + 1].lat, pts[i + 1].lng]];
+      if (fullCoords && pts.length === 2) {
+        coords = fullCoords;
+      } else if (fullCoords && fullCoords.length > 2) {
+        const aIdx = Math.round((i / (pts.length - 1)) * (fullCoords.length - 1));
+        const bIdx = Math.round(((i + 1) / (pts.length - 1)) * (fullCoords.length - 1));
+        const slice = fullCoords.slice(aIdx, Math.max(aIdx + 2, bIdx + 1));
+        if (slice.length >= 2) coords = slice;
+      }
+      const line = L.polyline(coords, {
+        color,
+        weight: 4.5,
+        opacity: 0.55,
+        className: 'ee-route-line'
+      }).addTo(routeGroup);
+      L.polyline(coords, {
+        color,
+        weight: 3.5,
+        opacity: 0.95,
+        className: 'ee-route-flow'
+      }).addTo(routeGroup);
+      legLines.push(line);
     }
+
+    if (osrmRoute) {
+      lastEstKm = Math.max(1, Math.round(osrmRoute.distance / 1000));
+      lastBaseMin = Math.max(10, Math.round(osrmRoute.duration / 60));
+      if (noteEl) noteEl.textContent = `${t('خط السير','Route')}: ${pts.map(p => tr(p.name)).join(t(' ← ',' → '))}`;
+    } else {
+      if (noteEl) noteEl.textContent = `${t('تقدير تقريبي','Approximate estimate')} · ${pts.map(p => tr(p.name)).join(t(' ← ',' → '))}`;
+    }
+    lastDistText = `${lastEstKm} ${t('كم','km')}`;
+    distEl.textContent = lastDistText;
+    updateCostAndTiming();
+    animateLegLines(legLines);
   }
 
   function renderAll() {

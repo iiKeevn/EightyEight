@@ -21,9 +21,9 @@
 <link rel="icon" type="image/png" href="/assets/logo.png">
 <link rel="apple-touch-icon" href="/assets/logo.png">
 <link href="/assets/fonts.css" rel="stylesheet">
-<link rel="stylesheet" href="/css/style.css?v=20261126-11">
-<link rel="stylesheet" href="/css/sections.css?v=20261126-11">
-<link rel="stylesheet" href="/css/interface.css?v=20261126-14">
+<link rel="stylesheet" href="/css/style.css?v=20261202-2">
+<link rel="stylesheet" href="/css/sections.css?v=20261202-2">
+<link rel="stylesheet" href="/css/interface.css?v=20261203-3">
 </head>
 <body>
 
@@ -69,7 +69,14 @@
       </div>
 
       <div class="calc-box reveal visible ticks"><span class="tk" aria-hidden="true"></span>
-        <h3>حاسبة خدمة كمفورت الفورية</h3>
+        <h3>حاسبة خدمة المطار الفورية</h3>
+        <div class="field" style="margin-bottom:12px;">
+          <label>فئة الخدمة بالمطار</label>
+          <div class="cs-modes-row" id="comfortTierPills" style="grid-template-columns:1fr 1fr;">
+            <button type="button" class="cs-mode-btn active" data-tier="comfort">كمفورت (المسار السريع)</button>
+            <button type="button" class="cs-mode-btn" data-tier="vip">مميزة VIP (صالة كبار الشخصيات)</button>
+          </div>
+        </div>
         <div class="form-grid">
           <div class="field">
             <label for="comfortType">نوع الخدمة</label>
@@ -99,7 +106,7 @@
         </label>
 
         <div class="calc-total">
-          <small>التكلفة التقديرية (فرد <span data-usd="20">$20</span> · فردين <span data-usd="35">$35</span> · مجموعات <span data-usd="15">$15</span>/فرد)</small>
+          <small id="comfortRateHint">التكلفة التقديرية (فرد <span data-usd="20">$20</span> · فردين <span data-usd="35">$35</span> · مجموعات <span data-usd="15">$15</span>/فرد)</small>
           <strong id="comfortTotal">$20</strong>
         </div>
 
@@ -125,6 +132,6 @@
 <script src="/js/comfort-page-translations.js" defer></script>
 <script src="/js/i18n-currency.js" defer></script>
 <script src="/js/trip.js" defer></script>
-<script src="/js/ui-components.js?v=20261126-11" defer></script>
+<script src="/js/ui-components.js?v=20261203-3" defer></script>
 <script src="/js/comfort.js" defer></script>
 </body></html>

@@ -1431,14 +1431,17 @@
     });
   }
 
-  function initCustomSelects() {
-    document.querySelectorAll('select[data-ee-select]').forEach((sel) => {
-      if (sel.dataset.eeSelectReady) return;
+  function initCustomSelects(root = document) {
+    (root || document).querySelectorAll('select:not([data-native-select]):not(.ee-native-skip)').forEach((sel) => {
+      if (sel.dataset.eeSelectReady || sel.dataset.eeEnhanced || sel.closest('.ee-select-wrap') || sel.closest('.ee-cselect')) return;
       sel.dataset.eeSelectReady = '1';
       sel.style.display = 'none';
 
       const wrap = document.createElement('div');
       wrap.className = 'ee-cselect';
+      if (sel.style.width) {
+        wrap.style.width = sel.style.width;
+      }
       const curText = sel.options[sel.selectedIndex]?.textContent || '';
       wrap.innerHTML = `
         <button type="button" class="ee-cselect-btn" aria-haspopup="listbox" aria-expanded="false">
@@ -1455,6 +1458,7 @@
       const menu = wrap.querySelector('.ee-cselect-menu');
 
       function renderOpts() {
+        valEl.textContent = sel.options[sel.selectedIndex]?.textContent || sel.options[0]?.textContent || '—';
         menu.innerHTML = '';
         Array.from(sel.options).forEach((opt) => {
           const b = document.createElement('button');
@@ -1473,6 +1477,8 @@
         });
       }
       renderOpts();
+      sel.addEventListener('change', renderOpts);
+      new MutationObserver(renderOpts).observe(sel, { childList: true });
 
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -1536,10 +1542,11 @@
           <span class="ee-sup-head-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg></span>
           <div>
             <strong>مركز الدعم والسائقين</strong>
-            <small class="ee-sup-live-txt"><i aria-hidden="true"></i>متاح للتنسيق على مدار 24/7</small>
+            <small class="ee-sup-live-txt"><i aria-hidden="true"></i>متاح 24/7</small>
           </div>
         </div>
-        <div style="display:flex;gap:6px;align-items:center;">
+        <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+          <a href="/support" class="ee-sup-link-btn">صفحة الدعم</a>
           <button type="button" class="ee-sup-new-btn" id="eeSupNewBtn">+ جديدة</button>
           <button type="button" class="ee-sup-close" id="eeSupCloseBtn" aria-label="إغلاق">
             <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -1565,6 +1572,7 @@
     async function loadThreads() {
       try {
         const res = await fetch('/api/support/threads', { cache: 'no-store' });
+        if (supView !== 'list') return;
         if (res.status === 401 || res.status === 403 || res.status === 503) {
           clearInterval(pollTimer);
           setOpen(false);
@@ -1636,13 +1644,14 @@
           <div class="ee-sup-msgs" id="eeSupMsgs">
             ${msgs.map((m) => `
               <div class="ee-sup-msg is-${escSup(m.senderRole)}">
-                <div class="ee-sup-msg-who">${m.senderRole === 'customer' ? 'أنت' : m.senderRole === 'driver' ? `السائق · ${escSup(m.senderName)}` : `الدعم · ${escSup(m.senderName)}`}</div>
+                <div class="ee-sup-msg-who">${m.senderRole === 'customer' ? 'أنت' : m.senderRole === 'ai' ? 'المستشار الذكي @AI' : m.senderRole === 'driver' ? `السائق · ${escSup(m.senderName)}` : `الدعم · ${escSup(m.senderName)}`}</div>
                 <div>${escSup(m.body)}</div>
               </div>
             `).join('')}
           </div>
           <form class="ee-sup-reply" id="eeSupReplyForm">
-            <input id="eeSupReplyInput" class="ee-input" placeholder="اكتب رسالتك..." maxlength="2000" required>
+            <button type="button" id="eeSupTagAiBtn" class="ee-sup-cat" style="flex-shrink:0;padding:0 9px;height:38px;" dir="ltr" title="إشراك المساعد الذكي">@AI</button>
+            <input id="eeSupReplyInput" class="ee-input" placeholder="اكتب رسالتك أو @AI..." maxlength="2000" required>
             <button type="submit" class="btn btn-primary" style="min-height:38px;padding:0 14px;font-size:12.5px;">إرسال</button>
           </form>
         `;
@@ -1652,6 +1661,12 @@
           supView = 'list';
           activeThreadId = null;
           loadThreads();
+        });
+        bodyEl.querySelector('#eeSupTagAiBtn')?.addEventListener('click', () => {
+          const inp = bodyEl.querySelector('#eeSupReplyInput');
+          if (!inp) return;
+          if (!/@ai\b/i.test(inp.value)) inp.value = `@AI ${inp.value}`.trimStart();
+          inp.focus();
         });
         bodyEl.querySelector('#eeSupReplyForm').addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -1681,15 +1696,28 @@
         <form id="eeSupCreateForm" class="ee-sup-form">
           <div class="ee-sup-cats" id="eeSupCats">
             <button type="button" class="ee-sup-cat active" data-cat="general">دعم عام</button>
-            <button type="button" class="ee-sup-cat" data-cat="driver">تنسيق السائق</button>
+            <button type="button" class="ee-sup-cat" data-cat="driver">رسالة لسائق (DM)</button>
             <button type="button" class="ee-sup-cat" data-cat="booking">حجز حالي</button>
             <button type="button" class="ee-sup-cat" data-cat="vip">خدمة VIP</button>
           </div>
+          <select id="eeSupDriverSelect" class="ee-input" style="font-size:12.5px;">
+            <option value="">— توجيه لفريق الدعم أو اختر سائقاً مباشراً (DM) —</option>
+          </select>
           <input id="eeSupSubject" class="ee-input" placeholder="موضوع المحادثة (مثال: تعديل موعد الاستقبال)" maxlength="140" required>
           <textarea id="eeSupMsg" class="ee-textarea" rows="3" placeholder="اكتب رسالتك أو استفسارك..." maxlength="2000" required></textarea>
           <button type="submit" class="btn btn-primary" style="width:100%;min-height:40px;font-size:13px;">إرسال وفتح المحادثة</button>
         </form>
       `;
+      fetch('/api/support/drivers').then((r) => r.json()).then((d) => {
+        const sel = bodyEl.querySelector('#eeSupDriverSelect');
+        if (!sel || !Array.isArray(d.drivers)) return;
+        d.drivers.forEach((drv) => {
+          const opt = document.createElement('option');
+          opt.value = drv.id;
+          opt.textContent = `${drv.name} (${drv.rankLabel})`;
+          sel.appendChild(opt);
+        });
+      }).catch(() => {});
       let selectedCat = 'general';
       bodyEl.querySelectorAll('.ee-sup-cat').forEach((b) => {
         b.addEventListener('click', () => {
@@ -1709,13 +1737,17 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             category: selectedCat,
+            assignedDriverId: bodyEl.querySelector('#eeSupDriverSelect')?.value || '',
             subject: bodyEl.querySelector('#eeSupSubject').value,
             message: bodyEl.querySelector('#eeSupMsg').value
           })
         });
         const d = await r.json().catch(() => ({}));
-        if (r.ok && d.id) {
-          openThread(d.id);
+        const newId = d.id || d.thread?.id;
+        if (r.ok && newId) {
+          openThread(newId);
+        } else {
+          showToast(d.error || 'تعذر فتح المحادثة، تأكد من تسجيل الدخول');
         }
       });
     }
@@ -1743,8 +1775,10 @@
       e.stopPropagation();
       setOpen(!isOpen);
     });
+    pop.addEventListener('click', (e) => e.stopPropagation());
     pop.querySelector('#eeSupCloseBtn').addEventListener('click', () => setOpen(false));
-    pop.querySelector('#eeSupNewBtn').addEventListener('click', () => {
+    pop.querySelector('#eeSupNewBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
       if (!isOpen) setOpen(true);
       openNewForm();
     });
@@ -1790,10 +1824,86 @@
     }
   });
 
+  function initLuxuryMotion() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    // 1. Scroll Progress Hairline
+    if (!document.getElementById('eeScrollProgress')) {
+      const bar = document.createElement('div');
+      bar.id = 'eeScrollProgress';
+      bar.className = 'ee-scroll-progress';
+      document.body.appendChild(bar);
+      const onScroll = () => {
+        const doc = document.documentElement;
+        const max = Math.max(1, doc.scrollHeight - window.innerHeight);
+        bar.style.transform = `scaleX(${Math.min(1, Math.max(0, window.scrollY / max))})`;
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+    }
+
+    // 2. Cursor Spotlight & Subtle 3D Tilt on cards
+    const cards = document.querySelectorAll('.card, .fleet-card, .bento-card, .portal-card, .kpi-card');
+    cards.forEach((card, idx) => {
+      card.classList.add('ee-spotlight-card', 'ee-reveal');
+      card.style.transitionDelay = `${Math.min(idx % 6, 5) * 55}ms`;
+      card.addEventListener('pointermove', (e) => {
+        const r = card.getBoundingClientRect();
+        const x = e.clientX - r.left;
+        const y = e.clientY - r.top;
+        card.style.setProperty('--mx', `${x}px`);
+        card.style.setProperty('--my', `${y}px`);
+        if (card.classList.contains('fleet-card') && window.innerWidth > 900) {
+          const rx = ((y / r.height) - 0.5) * -4;
+          const ry = ((x / r.width) - 0.5) * 4;
+          card.style.transform = `perspective(800px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-2px)`;
+        }
+      });
+      card.addEventListener('pointerleave', () => {
+        if (card.classList.contains('fleet-card')) card.style.transform = '';
+      });
+    });
+
+    // 3. Staggered Scroll Reveal
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+          if (en.isIntersecting) {
+            en.target.classList.add('in');
+            io.unobserve(en.target);
+          }
+        });
+      }, { threshold: 0.08 });
+      document.querySelectorAll('.ee-reveal').forEach((el) => io.observe(el));
+    } else {
+      document.querySelectorAll('.ee-reveal').forEach((el) => el.classList.add('in'));
+    }
+
+    // 4. PWA Manifest & Service Worker Registration
+    if (!document.querySelector('link[rel="manifest"]')) {
+      const m = document.createElement('link');
+      m.rel = 'manifest';
+      m.href = '/manifest.json';
+      document.head.appendChild(m);
+    }
+    if ('serviceWorker' in navigator && !window.__eeSwRegistered) {
+      window.__eeSwRegistered = true;
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+    if ('MutationObserver' in window && document.body) {
+      let selObsTimer = null;
+      new MutationObserver(() => {
+        clearTimeout(selObsTimer);
+        selObsTimer = setTimeout(() => initCustomSelects(document), 40);
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       initNavbar();
       initAnimations();
+      initLuxuryMotion();
       initPhonePickers();
       initCustomSelects();
       initSupportWidget();
@@ -1801,6 +1911,7 @@
   } else {
     initNavbar();
     initAnimations();
+    initLuxuryMotion();
     initPhonePickers();
     initCustomSelects();
     initSupportWidget();

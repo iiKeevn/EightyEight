@@ -26,24 +26,159 @@
   const sumContact = document.getElementById('summaryContact');
   if (!form) return;
 
+  const tierWrap = document.getElementById('bookAirportTierWrap');
+  const tierPills = document.getElementById('bookAirportTierPills');
+  const visaCheck = document.getElementById('bookVisaCheck');
+  let activeAirportTier = 'comfort';
+  let comfortCfg = {
+    visaFeeUsd: 30,
+    tiers: {
+      comfort: { singleUsd: 20, coupleUsd: 35, groupPerPersonUsd: 15, groupMinPersons: 3 },
+      vip: { singleUsd: 45, coupleUsd: 80, groupPerPersonUsd: 35, groupMinPersons: 3 }
+    }
+  };
   let activeRouteText = '';
   const tr = value => window.EEI18N.t(value);
   const carLabels = new Map();
+  const carRates = new Map();
+  const carObjects = new Map();
+  let fleetList = [];
+  let extraCars = [];
+  let activeRentalOption = 'chauffeur';
+  let appliedCoupon = null;
+  let customerWalletUsd = 0;
 
-  // Load fleet cars independently for standalone /booking
-  if (carEl && carEl.options.length <= 1) {
-    try {
-      const res = await fetch('/api/fleet');
-      const fleetData = await res.json();
-      (fleetData.cars || []).forEach((car) => {
+  const extraCarsList = document.getElementById('extraCarsList');
+  const addExtraCarBtn = document.getElementById('addExtraCarBtn');
+  const rentalModeWrap = document.getElementById('rentalModeWrap');
+  const rentalModePills = document.getElementById('rentalModePills');
+  const rentalTermsNotice = document.getElementById('rentalTermsNotice');
+  const couponInput = document.getElementById('bookCouponCode');
+  const applyCouponBtn = document.getElementById('applyCouponBtn');
+  const couponFeedback = document.getElementById('couponFeedback');
+  const walletUseWrap = document.getElementById('walletUseWrap');
+  const useWalletCheck = document.getElementById('useWalletCheck');
+  const walletBalanceLabel = document.getElementById('walletBalanceLabel');
+
+  let pricingRules = { weeklyDiscountPct: 12, weekendMultiplierPct: 0, selfDriveDiscountPct: 20 };
+
+  // Load fleet cars + comfort tiers + dynamic pricing rules independently for standalone /booking
+  try {
+    const [fRes, cRes, pRes] = await Promise.all([fetch('/api/fleet'), fetch('/api/comfort'), fetch('/api/pricing-rules')]);
+    const fleetData = await fRes.json().catch(() => ({}));
+    const cData = await cRes.json().catch(() => ({}));
+    const pData = await pRes.json().catch(() => ({}));
+    if (cData && (cData.tiers || cData.pricing)) comfortCfg = cData;
+    if (pData?.rules) pricingRules = { ...pricingRules, ...pData.rules };
+    fleetList = fleetData.cars || [];
+    if (carEl && carEl.options.length <= 1) {
+      fleetList.forEach((car) => {
         const opt = document.createElement('option');
         opt.value = car.name;
         carLabels.set(car.name, car.categoryLabel);
-        opt.textContent = `${tr(car.name)} — ${tr(car.categoryLabel)}`;
+        const rate = Number(car.dailyRateUsd) || 0;
+        carRates.set(car.name, rate);
+        carObjects.set(car.name, car);
+        const rateStr = rate > 0 ? ` · ${window.EEI18N ? window.EEI18N.formatMoney(rate) : `$${rate}`}/اليوم` : '';
+        opt.textContent = `${tr(car.name)} — ${tr(car.categoryLabel)}${rateStr}`;
         carEl.appendChild(opt);
       });
-    } catch (_) {}
+    }
+  } catch (_) {}
+
+  function renderExtraCars() {
+    if (!extraCarsList) return;
+    extraCarsList.innerHTML = '';
+    extraCars.forEach((val, idx) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:8px;align-items:center;';
+      const sel = document.createElement('select');
+      sel.className = 'ee-input';
+      sel.style.flex = '1';
+      const defOpt = document.createElement('option');
+      defOpt.value = '';
+      defOpt.textContent = 'اختر سيارة إضافية...';
+      sel.appendChild(defOpt);
+      fleetList.forEach((car) => {
+        const opt = document.createElement('option');
+        opt.value = car.name;
+        const rate = Number(car.dailyRateUsd) || 0;
+        opt.textContent = `${tr(car.name)}${rate > 0 ? ` ($${rate}/يوم)` : ''}`;
+        if (car.name === val) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener('change', () => {
+        extraCars[idx] = sel.value;
+        updateSummary();
+      });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn-copy';
+      del.style.cssText = 'min-height:40px;padding:0 12px;width:auto;color:#f87171;border-color:rgba(248,113,113,.3);';
+      del.textContent = 'إزالة';
+      del.addEventListener('click', () => {
+        extraCars.splice(idx, 1);
+        renderExtraCars();
+        updateSummary();
+      });
+      row.append(sel, del);
+      extraCarsList.appendChild(row);
+    });
   }
+
+  addExtraCarBtn?.addEventListener('click', () => {
+    extraCars.push(fleetList[0]?.name || '');
+    renderExtraCars();
+    updateSummary();
+  });
+
+  rentalModePills?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-rental-mode]');
+    if (!btn) return;
+    activeRentalOption = btn.dataset.rentalMode === 'self_drive' ? 'self_drive' : 'chauffeur';
+    setActivePill(rentalModePills, 'data-rental-mode', activeRentalOption);
+    updateSummary();
+  });
+
+  useWalletCheck?.addEventListener('change', updateSummary);
+
+  applyCouponBtn?.addEventListener('click', async () => {
+    const code = String(couponInput?.value || '').trim().toUpperCase();
+    if (!code) {
+      appliedCoupon = null;
+      if (couponFeedback) { couponFeedback.style.display = 'none'; }
+      updateSummary();
+      return;
+    }
+    const subtotal = calcSubtotalUsd();
+    applyCouponBtn.disabled = true;
+    try {
+      const r = await fetch('/api/coupons/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, subtotalUsd: subtotal })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.valid) {
+        appliedCoupon = null;
+        if (couponFeedback) {
+          couponFeedback.style.display = 'block';
+          couponFeedback.style.color = '#f87171';
+          couponFeedback.textContent = d.error || 'كود الخصم غير صالح أو منتهي الصلاحية.';
+        }
+      } else {
+        appliedCoupon = { code: d.code, type: d.type, value: d.value, discountUsd: d.discountUsd };
+        if (couponFeedback) {
+          couponFeedback.style.display = 'block';
+          couponFeedback.style.color = '#34d399';
+          couponFeedback.textContent = `تم تطبيق الكوبون ${d.code} — خصم ${d.type === 'percent' ? d.value + '%' : '$' + d.value}`;
+        }
+      }
+      updateSummary();
+    } finally {
+      applyCouponBtn.disabled = false;
+    }
+  });
 
   window.EEUI?.enhanceSelect(carEl, { searchable: true, searchPlaceholder: 'ابحث عن سيارة من الأسطول...' });
   const pickupPicker = window.EEUI?.enhanceDateInput(pickupEl);
@@ -87,9 +222,70 @@
     return Number.isNaN(date.valueOf()) ? iso : new Intl.DateTimeFormat(window.EEI18N.getLang(), { dateStyle: 'medium', calendar: 'gregory' }).format(date);
   }
 
+  function calcSubtotalUsd() {
+    const srvVal = serviceEl?.value || '';
+    const hasAirport = srvVal.includes('كمفورت') || srvVal.includes('المطار') || srvVal.includes('باقة');
+    const days = calcDays() || 1;
+    const pax = Math.max(1, Number(paxEl?.value) || 1);
+    const mainCarObj = carObjects.get(carEl?.value || '');
+    let mainRate = (activeRentalOption === 'self_drive' && mainCarObj?.selfDriveRateUsd)
+      ? Number(mainCarObj.selfDriveRateUsd)
+      : (carRates.get(carEl?.value || '') || 0);
+    if (activeRentalOption === 'self_drive' && !mainCarObj?.selfDriveRateUsd && mainRate > 0 && pricingRules.selfDriveDiscountPct > 0) {
+      mainRate = Math.round(mainRate * (1 - pricingRules.selfDriveDiscountPct / 100));
+    }
+    let carSubtotal = mainRate > 0 && (srvVal.includes('سيارة') || srvVal.includes('باقة')) ? mainRate * days : 0;
+    if (srvVal.includes('سيارة') || srvVal.includes('باقة')) {
+      extraCars.filter(Boolean).forEach((cn) => {
+        const r = carRates.get(cn) || 0;
+        if (r > 0) carSubtotal += r * days;
+      });
+    }
+    if (carSubtotal > 0 && days >= 7 && Number(pricingRules.weeklyDiscountPct) > 0) {
+      carSubtotal = carSubtotal * (1 - Number(pricingRules.weeklyDiscountPct) / 100);
+    }
+    if (carSubtotal > 0 && pickupEl?.value && Number(pricingRules.weekendMultiplierPct) > 0) {
+      const dow = new Date(pickupEl.value).getDay();
+      if (dow === 5 || dow === 6) {
+        carSubtotal = carSubtotal * (1 + Number(pricingRules.weekendMultiplierPct) / 100);
+      }
+    }
+    let totalUsd = carSubtotal;
+    if (hasAirport) {
+      const tp = comfortCfg.tiers?.[activeAirportTier] || comfortCfg.pricing || { singleUsd: 20, coupleUsd: 35, groupPerPersonUsd: 15, groupMinPersons: 3 };
+      let airBase = tp.singleUsd;
+      if (pax === 2) airBase = tp.coupleUsd;
+      else if (pax >= (tp.groupMinPersons || 3)) airBase = pax * tp.groupPerPersonUsd;
+      totalUsd += airBase;
+      if (visaCheck?.checked && !srvVal.includes('توديع')) {
+        totalUsd += pax * (Number(comfortCfg.visaFeeUsd) || 30);
+      }
+    }
+    return Math.round(totalUsd * 100) / 100;
+  }
+
   function updateSummary() {
     if (sumService && serviceEl) sumService.textContent = tr(serviceEl.value);
-    if (sumCar && carEl) sumCar.textContent = tr(carEl.value || 'تُحدد لاحقاً');
+    const activeExtras = extraCars.filter(Boolean);
+    if (sumCar && carEl) {
+      const mainTxt = tr(carEl.value || 'تُحدد لاحقاً');
+      sumCar.textContent = activeExtras.length ? `${mainTxt} (+${activeExtras.length})` : mainTxt;
+    }
+
+    const mainCarObj = carObjects.get(carEl?.value || '');
+    const allowsSpecial = mainCarObj && (mainCarObj.rentalMode === 'self_drive_allowed' || mainCarObj.rentalMode === 'rental_special');
+    if (rentalModeWrap) {
+      rentalModeWrap.hidden = !allowsSpecial;
+      if (!allowsSpecial) activeRentalOption = 'chauffeur';
+      if (allowsSpecial && rentalTermsNotice) {
+        const parts = [];
+        if (mainCarObj.depositUsd) parts.push(`التأمين المسترد: $${mainCarObj.depositUsd}`);
+        if (mainCarObj.dailyKmLimit) parts.push(`الحد اليومي: ${mainCarObj.dailyKmLimit} كم`);
+        if (mainCarObj.minDays > 1) parts.push(`الحد الأدنى: ${mainCarObj.minDays} أيام`);
+        if (mainCarObj.rentalTerms) parts.push(mainCarObj.rentalTerms);
+        rentalTermsNotice.textContent = parts.join(' · ') || 'استئجار خاص بضوابط التشغيل المعتمدة.';
+      }
+    }
 
     if (sumDates) {
       if (pickupEl?.value && returnEl?.value) {
@@ -121,6 +317,61 @@
         '201272501246': 'م. مصطفى ربيع'
       };
       sumContact.textContent = tr(contactLabels[contactEl.value] || 'م. محمد حسن');
+    }
+
+    const srvVal = serviceEl?.value || '';
+    const hasAirport = srvVal.includes('كمفورت') || srvVal.includes('المطار') || srvVal.includes('باقة');
+    if (tierWrap) tierWrap.hidden = !hasAirport;
+
+    const subtotalUsd = calcSubtotalUsd();
+    let discountUsd = 0;
+    if (appliedCoupon && subtotalUsd > 0) {
+      discountUsd = appliedCoupon.type === 'percent'
+        ? Math.round((subtotalUsd * (appliedCoupon.value / 100)) * 100) / 100
+        : Math.min(subtotalUsd, appliedCoupon.value);
+    }
+    const afterCoupon = Math.max(0, subtotalUsd - discountUsd);
+    const walletUsed = (useWalletCheck?.checked && customerWalletUsd > 0 && afterCoupon > 0)
+      ? Math.min(customerWalletUsd, afterCoupon)
+      : 0;
+    const totalUsd = Math.max(0, Math.round((afterCoupon - walletUsed) * 100) / 100);
+
+    const discRow = document.getElementById('summaryDiscountRow');
+    const discEl = document.getElementById('summaryDiscount');
+    if (discRow && discEl) {
+      if (discountUsd > 0) {
+        discRow.style.display = 'flex';
+        discEl.textContent = `-$${discountUsd} (${appliedCoupon.code})`;
+      } else {
+        discRow.style.display = 'none';
+      }
+    }
+    const walRow = document.getElementById('summaryWalletRow');
+    const walEl = document.getElementById('summaryWallet');
+    if (walRow && walEl) {
+      if (walletUsed > 0) {
+        walRow.style.display = 'flex';
+        walEl.textContent = `-$${walletUsed}`;
+      } else {
+        walRow.style.display = 'none';
+      }
+    }
+
+    const estEl = document.getElementById('summaryEstimate');
+    const estRow = document.getElementById('summaryEstimateRow');
+    if (estEl && estRow && subtotalUsd > 0) {
+      const nextTxt = window.EEI18N ? window.EEI18N.formatMoney(totalUsd) : `$${totalUsd}`;
+      if (estEl.textContent !== nextTxt) {
+        estEl.classList.remove('ee-price-flash');
+        void estEl.offsetWidth;
+        estEl.classList.add('ee-price-flash');
+      }
+      estEl.dataset.usd = String(subtotalUsd);
+      estEl.dataset.finalUsd = String(totalUsd);
+      estEl.textContent = nextTxt;
+      estRow.style.display = 'flex';
+    } else if (estRow && (!estEl?.dataset.usd || estEl.dataset.usd === '0')) {
+      estRow.style.display = 'none';
     }
 
     const extrasEl = document.getElementById('summaryTripExtras');
@@ -159,6 +410,8 @@
     const clientPhone = readFullPhone();
     const service = serviceEl?.value || 'تأجير سيارة بالسائق';
     const car = carEl?.value || 'تُحدد لاحقاً';
+    const hasAirport = service.includes('كمفورت') || service.includes('المطار') || service.includes('باقة');
+    const tierTxt = hasAirport ? (activeAirportTier === 'vip' ? 'مميزة VIP (صالة كبار الشخصيات)' : 'كمفورت (المسار السريع)') : '';
     const pickup = pickupEl?.value ? fmtDateShort(pickupEl.value) : 'غير محدد';
     const ret = returnEl?.value ? fmtDateShort(returnEl.value) : 'غير محدد';
     const days = calcDays();
@@ -175,7 +428,12 @@
     ];
     if (clientPhone) lines.push(`• رقم الجوال: ${clientPhone}`);
     lines.push(`• نوع الخدمة: ${service}`);
+    if (tierTxt) lines.push(`• فئة خدمة المطار: ${tierTxt}${visaCheck?.checked && !service.includes('توديع') ? ' + استخراج الفيزا' : ''}`);
     lines.push(`• السيارة المطلوبة: ${car}`);
+    if (extraCars.filter(Boolean).length) lines.push(`• سيارات إضافية: ${extraCars.filter(Boolean).join(' + ')}`);
+    if (activeRentalOption === 'self_drive') lines.push('• آلية الاستئجار: بدون سائق (آلية خاصة)');
+    if (appliedCoupon) lines.push(`• كود الخصم: ${appliedCoupon.code}`);
+    if (useWalletCheck?.checked && customerWalletUsd > 0) lines.push(`• استخدام رصيد المحفظة: نعم`);
     if (pax) lines.push(`• عدد الأشخاص: ${pax}`);
     if (lug !== undefined && lug !== '') lines.push(`• عدد الشنط: ${lug}`);
     if (addr) lines.push(`• عنوان موقع السكن: ${addr}`);
@@ -208,6 +466,17 @@
       updateSummary();
     });
   }
+
+  if (tierPills) {
+    tierPills.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-airport-tier]');
+      if (!b) return;
+      activeAirportTier = b.dataset.airportTier === 'vip' ? 'vip' : 'comfort';
+      tierPills.querySelectorAll('[data-airport-tier]').forEach((x) => x.classList.toggle('active', x === b));
+      updateSummary();
+    });
+  }
+  visaCheck?.addEventListener('change', updateSummary);
 
   [nameEl, phoneEl, carEl, pickupEl, returnEl, paxEl, luggageEl, addressEl, flightTicketEl, notesEl].forEach((el) => {
     if (!el) return;
@@ -452,15 +721,65 @@
     const state = order.status === 'confirmed'
       ? t('مؤكد من الفريق', 'Confirmed by the team', 'Confirmée par l’équipe')
       : t('بانتظار رد الفريق', 'Awaiting team review', 'En attente de l’équipe');
-    const link = document.createElement('a');
-    link.href = tracking;
-    link.textContent = t('افتح رابط المتابعة', 'Open tracking link', 'Ouvrir le suivi');
-    const idCode = document.createElement('span');
-    idCode.dir = 'ltr';
-    idCode.style.opacity = '.85';
-    idCode.textContent = ` #${String(order.id).slice(0, 8)} `;
-    orderStatus.replaceChildren(`${state}`, idCode, ' · ', link);
+    const drvSteps = [
+      ['assigned', 'تم التكليف'],
+      ['on_the_way', 'في الطريق'],
+      ['arrived', 'وصل السائق'],
+      ['in_progress', 'الرحلة جارية'],
+      ['completed', 'مكتملة']
+    ];
+    const curStep = Math.max(0, drvSteps.findIndex(([k]) => k === (order.driverStatus || 'assigned')));
+    const pct = Math.round((curStep / (drvSteps.length - 1)) * 100);
+
+    orderStatus.innerHTML = `
+      <div style="display:grid;gap:10px;text-align:start;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <strong>${state} <span dir="ltr" style="opacity:.8;">#${String(order.id).slice(0, 8)}</span></strong>
+          <a href="${tracking.href}" style="color:#eebc45;">${t('رابط المتابعة', 'Tracking link')}</a>
+        </div>
+        ${order.driverName ? `
+          <div style="font-size:12.5px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;background:rgba(238,188,69,.08);border:1px solid rgba(238,188,69,.25);border-radius:4px;">
+            <span>السائق المكلّف: <strong style="color:#eebc45;">${order.driverName}</strong></span>
+            <a href="/support" class="btn-copy" style="min-height:30px;padding:4px 10px;font-size:11.5px;text-decoration:none;">تواصل مباشر (DM)</a>
+          </div>
+          <div>
+            <div style="height:4px;background:#1a1a1a;border-radius:2px;overflow:hidden;margin-bottom:5px;">
+              <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#eebc45,#34d399);"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--titanium-dim);">
+              ${drvSteps.map(([, lbl], i) => `<span style="${i <= curStep ? 'color:#eebc45;font-weight:800;' : ''}">${lbl}</span>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+        ${order.driverStatus === 'completed' ? (order.rating > 0 ? `
+          <div style="font-size:12.5px;color:#34d399;">شكراً لتقييمك: ${'★'.repeat(order.rating)}${'☆'.repeat(5 - order.rating)} ${order.ratingNote ? `— ${order.ratingNote}` : ''}</div>
+        ` : `
+          <div id="tripRateBox" style="padding:10px;border:1px solid rgba(238,188,69,.28);border-radius:4px;background:#080808;display:grid;gap:8px;">
+            <strong style="font-size:12.5px;color:#eebc45;">قيّم رحلتك مع ${order.driverName || 'السائق'}:</strong>
+            <div style="display:flex;gap:6px;" id="tripRateStars">
+              ${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-rate-val="${n}" class="btn-copy" style="min-height:32px;padding:0 10px;width:auto;color:#eebc45;">${n} ★</button>`).join('')}
+            </div>
+            <input id="tripRateNote" class="ee-input" placeholder="ملاحظة سريعة (اختياري)..." style="height:36px;font-size:12px;">
+          </div>
+        `) : ''}
+      </div>
+    `;
     orderStatus.hidden = false;
+
+    orderStatus.querySelectorAll('[data-rate-val]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const rating = Number(btn.dataset.rateVal);
+        const note = document.getElementById('tripRateNote')?.value?.trim() || '';
+        const r = await fetch(`/api/booking-requests/${encodeURIComponent(order.id)}/rate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rating, note })
+        });
+        if (r.ok) {
+          showOrderStatus({ ...order, rating, ratingNote: note });
+        }
+      });
+    });
   }
 
   let bookingControls = { bookingSystemEnabled: true, onlineBookingEnabled: true, whatsappBookingEnabled: true, bookingDisabledMessage: '' };
@@ -475,6 +794,11 @@
       }
       if (phoneEl && !phoneEl.value.trim() && me.customer.phone) {
         phoneEl.value = me.customer.phone;
+      }
+      customerWalletUsd = Number(me.customer.walletBalanceUsd) || 0;
+      if (walletUseWrap && walletBalanceLabel && customerWalletUsd > 0) {
+        walletBalanceLabel.textContent = `$${customerWalletUsd}`;
+        walletUseWrap.hidden = false;
       }
       updateSummary();
     })
@@ -542,6 +866,19 @@
           id: requestId,
           name: nameEl.value.trim(),
           phone: normalizedPhone(readFullPhone()),
+          carName: carEl?.value || '',
+          extraCars: extraCars.filter(Boolean),
+          rentalOption: activeRentalOption,
+          couponCode: appliedCoupon?.code || '',
+          useWallet: Boolean(useWalletCheck?.checked),
+          serviceType: serviceEl?.value?.includes('باقة') ? 'both' : serviceEl?.value?.includes('المطار') || serviceEl?.value?.includes('كمفورت') ? 'comfort' : 'car',
+          pickupDate: pickupEl?.value || '',
+          dropoffLocation: addressEl?.value?.trim() || '',
+          priceUsd: Number(document.getElementById('summaryEstimate')?.dataset.usd) || 0,
+          airportTier: activeAirportTier,
+          passengers: Number(paxEl?.value) || 1,
+          luggage: Number(luggageEl?.value) || 0,
+          flightTicket: flightTicketEl?.value?.trim() || '',
           details: buildWhatsAppMessage()
         })
       });

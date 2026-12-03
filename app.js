@@ -71,6 +71,31 @@ app.use((_req, res, next) => {
   next();
 });
 
+// 1b. Built-in Gzip Compression for HTML/CSS/JS/JSON/SVG
+app.use((req, res, next) => {
+  const accept = String(req.headers['accept-encoding'] || '');
+  if (!/\bgzip\b/i.test(accept) || req.method === 'HEAD') return next();
+  const origSend = res.send.bind(res);
+  res.send = function compressedSend(body) {
+    if (res.headersSent || body === undefined || body === null) return origSend(body);
+    const ct = String(res.getHeader('Content-Type') || '');
+    const compressible = /text\/|application\/(json|javascript)|image\/svg\+xml/i.test(ct) || typeof body === 'string';
+    if (!compressible || res.getHeader('Content-Encoding')) return origSend(body);
+    const buf = Buffer.isBuffer(body) ? body : Buffer.from(String(body), 'utf8');
+    if (buf.length < 1024) return origSend(body);
+    try {
+      const gz = zlib.gzipSync(buf, { level: 6 });
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.removeHeader('Content-Length');
+      return origSend(gz);
+    } catch {
+      return origSend(body);
+    }
+  };
+  next();
+});
+
 // 2. Block Dotfiles, Traversal, Internal Server Files & Sensitive Extensions
 app.use((req, res, next) => {
   let decodedPath = '';
@@ -100,7 +125,7 @@ app.use((req, res, next) => {
     low === '/data' ||
     low.startsWith('/data/') ||
     low.startsWith('/node_modules/') ||
-    (!isApi && /\.(env|db|sqlite|sqlite3|log|bak|sql|map|pem|key|ini|json)$/i.test(low));
+    (!isApi && low !== '/manifest.json' && /\.(env|db|sqlite|sqlite3|log|bak|sql|map|pem|key|ini|json)$/i.test(low));
 
   if (blockedFile) {
     return res.status(404).json({ error: 'غير موجود' });
@@ -218,8 +243,8 @@ app.use((req, res, next) => {
 });
 
 // Legacy flight guide redirect
-const pageRoutes = ['fleet', 'comfort', 'travel-to-cairo', 'cairo-map', 'advisor', 'booking', 'staff-bookings', 'refund-policy', 'account'];
-const legacyPages = { '/index.html': '/', '/flights.html': '/travel-to-cairo', '/flights': '/travel-to-cairo', '/login.html': '/login', '/admin.html': '/admin' };
+const pageRoutes = ['fleet', 'comfort', 'travel-to-cairo', 'cairo-map', 'advisor', 'booking', 'staff-bookings', 'refund-policy', 'account', 'support'];
+const legacyPages = { '/index.html': '/', '/flights.html': '/travel-to-cairo', '/flights': '/travel-to-cairo', '/login.html': '/login', '/admin.html': '/admin', '/driver.html': '/driver', '/driver-login.html': '/driver-login' };
 
 for (const page of pageRoutes) {
   legacyPages[`/${page}.html`] = `/${page}`;
@@ -1100,12 +1125,54 @@ function parseModelJson(rawText) {
   }
 }
 
-app.get('/api/advisor/status', (_req, res) => {
-  res.json({ ok: true, available: true });
+app.get('/api/advisor/status', (req, res) => {
+  const quota = app.locals.eeAdvisorQuota ? app.locals.eeAdvisorQuota.getStatus(req) : { used: 0, limit: 5, remaining: 5, authenticated: false, guestLimit: 5, accountBonus: 10 };
+  res.json({ ok: true, available: true, quota });
 });
+
+app.locals.eeGenerateSupportAiReply = async (threadMessages = [], userMessage = '') => {
+  const fleetData = readJsonData('fleet.json');
+  const comfortData = readJsonData('comfort.json');
+  const cleanMsg = sanitizeText(String(userMessage || '').replace(/@ai/gi, '').trim() || 'مرحباً', 500);
+  const safeHist = (threadMessages || []).slice(-6).map((m) => ({
+    role: m.senderRole === 'customer' ? 'user' : 'assistant',
+    text: sanitizeText(m.body || '', 300)
+  }));
+  const apiKey = getGeminiApiKey();
+  if (apiKey) {
+    try {
+      const fleetSummary = (fleetData.cars || []).slice(0, 10).map((c) => `${c.name} (${c.seats} ركاب, $${c.dailyRateUsd || 'VIP'})`).join(' | ');
+      const prompt = `أنت المساعد الذكي لشركة EIGHTY EIGHT في القاهرة (تأجير سيارات VIP + استقبال كمفورت بالمطار). أجب بإيجاز واحترافية بالعربية داخل محادثة الدعم.\nالأسطول: ${fleetSummary}\nرسالة المحادثة: ${cleanMsg}`;
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 320 } })
+      });
+      if (r.ok) {
+        const d = await r.json().catch(() => ({}));
+        const txt = d?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (txt && txt.trim()) return redactSensitiveOutput(txt.trim());
+      }
+    } catch {}
+  }
+  const local = buildLocalAdvisorReply(cleanMsg, safeHist, fleetData, comfortData, 'ar', { code: 'USD', rate: 1, symbol: '$' });
+  return redactSensitiveOutput(local.reply);
+};
 
 app.post('/api/advisor', verifySameOrigin, advisorMinuteLimiter, advisorHourLimiter, async (req, res) => {
   try {
+    const quota = app.locals.eeAdvisorQuota ? app.locals.eeAdvisorQuota.getStatus(req) : null;
+    if (quota && quota.remaining <= 0) {
+      return res.status(403).json({
+        error: quota.authenticated
+          ? `وصلت إلى الحد الأقصى لرسائل المستشار الذكي (${quota.limit} رسالة).`
+          : `انتهى الرصيد المجاني للزوار (${quota.guestLimit} رسائل). سجّل دخولك بحسابك للحصول على ${quota.accountBonus} رسائل إضافية!`,
+        limitReached: true,
+        requiresLogin: !quota.authenticated,
+        quota
+      });
+    }
     const message = sanitizeText(req.body?.message, 500);
     if (!message) {
       return res.status(400).json({ error: 'يرجى كتابة سؤالك أو تفاصيل رحلتك أولاً.' });
@@ -1143,6 +1210,7 @@ app.post('/api/advisor', verifySameOrigin, advisorMinuteLimiter, advisorHourLimi
     const ctx = extractTripContext(safeHistory, message, fleetData, comfortData, currency);
     const requestedChatId = String(req.body?.chatId || '').trim();
     const persistTurn = (assistantReply, recommendedCars = []) => {
+      if (app.locals.eeAdvisorQuota) app.locals.eeAdvisorQuota.consume(req);
       if (typeof app.locals.eeSaveAdvisorTurn !== 'function') return requestedChatId || null;
       return app.locals.eeSaveAdvisorTurn(req, res, {
         chatId: requestedChatId,
@@ -1295,6 +1363,60 @@ app.use((_err, _req, res, _next) => {
   res.status(500).json({ error: 'حدث خطأ داخلي في الخادم.' });
 });
 
+const BACKUP_WEBHOOK_URL = process.env.EE_BACKUP_WEBHOOK_URL || 'https://discord.com/api/webhooks/1577934377210478622/BfvJeGJOciap33mzBlM5u7_gDJ5omX-vZVqpvSwFrOZHvrsQ2UAu-MnCrqI51M7EgDMf';
+
+async function sendDiscordBackup(reason = 'hourly') {
+  if (!BACKUP_WEBHOOK_URL) return { ok: false, error: 'missing_webhook' };
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const candidateFiles = [
+    { label: `admin-${stamp}.sqlite`, fullPath: path.join(__dirname, 'admin.sqlite') },
+    { label: `customers-${stamp}.sqlite`, fullPath: path.join(__dirname, 'customers.sqlite') },
+    { label: `booking-requests-${stamp}.sqlite`, fullPath: path.join(__dirname, 'booking-requests.sqlite') },
+    { label: `fleet-${stamp}.json`, fullPath: path.join(__dirname, 'data', 'fleet.json') },
+    { label: `comfort-${stamp}.json`, fullPath: path.join(__dirname, 'data', 'comfort.json') },
+    { label: `locations-${stamp}.json`, fullPath: path.join(__dirname, 'data', 'locations.json') }
+  ].filter((f) => fs.existsSync(f.fullPath));
+
+  if (!candidateFiles.length) return { ok: false, error: 'no_files' };
+
+  const form = new FormData();
+  let totalBytes = 0;
+  candidateFiles.forEach((f, idx) => {
+    const buf = fs.readFileSync(f.fullPath);
+    totalBytes += buf.length;
+    form.append(`files[${idx}]`, new Blob([buf]), f.label);
+  });
+
+  const payload = {
+    username: 'Eighty Eight Backup',
+    embeds: [{
+      title: 'EIGHTY EIGHT — نسخه احتياطيه للبيانات',
+      color: 0xeebc45,
+      fields: [
+        { name: 'السبب', value: reason === 'manual' ? 'نسخ يدوي من الإدارة' : 'نسخ تلقائي كل ساعة', inline: true },
+        { name: 'عدد الملفات', value: String(candidateFiles.length), inline: true },
+        { name: 'الحجم الإجمالي', value: `${Math.round(totalBytes / 1024)} KB`, inline: true },
+        { name: 'التوقيت (UTC)', value: new Date().toISOString(), inline: false }
+      ],
+      footer: { text: 'Eighty Eight Automated Backup System' }
+    }]
+  };
+  form.append('payload_json', JSON.stringify(payload));
+
+  const res = await fetch(BACKUP_WEBHOOK_URL, {
+    method: 'POST',
+    body: form,
+    signal: AbortSignal.timeout(20000)
+  });
+  if (!res.ok) {
+    const errTxt = await res.text().catch(() => '');
+    throw new Error(`Discord webhook failed (${res.status}): ${errTxt.slice(0, 200)}`);
+  }
+  console.log(`[backup-webhook] Sent ${candidateFiles.length} files (${Math.round(totalBytes / 1024)} KB) [${reason}]`);
+  return { ok: true, files: candidateFiles.length, totalBytes };
+}
+app.locals.eeRunBackupWebhook = sendDiscordBackup;
+
 const listenHost = host;
 const listenPort = port;
 
@@ -1310,4 +1432,11 @@ app.listen(listenPort, listenHost, (error) => {
     rapidApiKey: getRapidApiKey(),
     aviationstackApiKey: getAviationstackApiKey()
   }));
+
+  // Hourly automated Discord data backup
+  setInterval(() => {
+    sendDiscordBackup('hourly').catch((err) => {
+      console.warn('[backup-webhook] Hourly backup failed:', err.message);
+    });
+  }, 60 * 60 * 1000).unref();
 });

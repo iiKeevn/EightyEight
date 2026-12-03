@@ -19,9 +19,14 @@
 
   async function refreshStatus() {
     try {
-      const res = await fetch('/api/advisor/status');
+      const res = await fetch('/api/advisor/status', { cache: 'no-store' });
+      const d = await res.json().catch(() => ({}));
       if (res.ok && badgeEl) {
-        badgeEl.textContent = window.EEI18N.t('مستشار EIGHTY EIGHT الذكي — متاح 24/7');
+        const rem = d?.quota?.remaining;
+        const lim = d?.quota?.limit;
+        badgeEl.textContent = (typeof rem === 'number')
+          ? `المستشار الذكي · المتبقي ${rem} من ${lim} رسالة`
+          : window.EEI18N.t('مستشار EIGHTY EIGHT الذكي — متاح 24/7');
       }
     } catch (_) {
       if (badgeEl) badgeEl.textContent = 'مستشار EIGHTY EIGHT الذكي';
@@ -316,8 +321,10 @@
       if (res.status === 429) {
         appendMessage('assistant', formatReplyText(json.error || 'يرجى الانتظار قليلاً قبل إرسال استفسار جديد حفاظاً على جودة الخدمة.'));
       } else if (!res.ok || !json.reply) {
-        appendMessage('assistant', formatReplyText(json.error || 'تعذر الحصول على رد حالياً، يرجى المحاولة مجدداً.'));
+        const extra = json.requiresLogin ? '<p><a href="/account" class="btn btn-primary" style="display:inline-flex;margin-top:8px;text-decoration:none;height:38px;padding:0 16px;font-size:13px;">تسجيل الدخول (+10 رسائل إضافية)</a></p>' : '';
+        appendMessage('assistant', formatReplyText(json.error || 'تعذر الحصول على رد حالياً، يرجى المحاولة مجدداً.') + extra);
       } else {
+        refreshStatus();
         if (json.chatId) activeChatId = json.chatId;
         appendMessage(
           'assistant',

@@ -3,40 +3,69 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
+const ALL_PERMISSIONS = [
+  { id: 'analytics.view', label: 'عرض الإحصائيات والزوار والخريطة', group: 'التحليلات' },
+  { id: 'bookings.view', label: 'عرض الحجوزات والعملاء والبريد', group: 'الحجوزات' },
+  { id: 'bookings.manage', label: 'إدارة وتعديل وحذف الحجوزات والبريد', group: 'الحجوزات' },
+  { id: 'schedules.view', label: 'عرض جدول المهام والتشغيل', group: 'التشغيل والسائقون' },
+  { id: 'schedules.manage', label: 'إضافة وتعديل جداول المهام وتعيين السائقين', group: 'التشغيل والسائقون' },
+  { id: 'driver.tasks', label: 'تحديث حالة مهام السائق', group: 'التشغيل والسائقون' },
+  { id: 'support.view', label: 'عرض محادثات الدعم الفني', group: 'الدعم والمستشار' },
+  { id: 'support.reply', label: 'الرد على محادثات الدعم وإدارتها', group: 'الدعم والمستشار' },
+  { id: 'advisor.view', label: 'مراجعة محادثات المستشار الذكي', group: 'الدعم والمستشار' },
+  { id: 'fleet.view', label: 'عرض الأسطول', group: 'الأسطول والخرائط' },
+  { id: 'fleet.edit', label: 'إضافة وتعديل وحذف السيارات والأسعار والصور', group: 'الأسطول والخرائط' },
+  { id: 'map.view', label: 'عرض خريطة القاهرة', group: 'الأسطول والخرائط' },
+  { id: 'map.edit', label: 'تعديل نقاط خريطة القاهرة', group: 'الأسطول والخرائط' },
+  { id: 'flights.view', label: 'عرض رحلات الطيران', group: 'الطيران والإعدادات' },
+  { id: 'flights.manage', label: 'إدارة كاش الطيران', group: 'الطيران والإعدادات' },
+  { id: 'settings.view', label: 'عرض الإعدادات والأسعار', group: 'الطيران والإعدادات' },
+  { id: 'settings.edit', label: 'تعديل كافة إعدادات النظام والأسعار', group: 'الطيران والإعدادات' },
+  { id: 'users.view', label: 'عرض الفريق والرتب والعملاء', group: 'الفريق والرقابة' },
+  { id: 'users.manage', label: 'إدارة الفريق والرتب والصلاحيات والعملاء', group: 'الفريق والرقابة' },
+  { id: 'audit.view', label: 'عرض سجل التدقيق', group: 'الفريق والرقابة' }
+];
+
 const ROLES = {
+  developer: {
+    label: 'مطور النظام',
+    color: '#a855f7',
+    builtin: true,
+    protected: true,
+    permissions: ['*']
+  },
   super_admin: {
     label: 'مدير عام',
+    color: '#eebc45',
+    builtin: true,
     permissions: ['*']
   },
   operations_manager: {
     label: 'مدير تشغيل',
+    color: '#38bdf8',
+    builtin: true,
     permissions: [
-      'analytics.view',
-      'bookings.view',
-      'bookings.manage',
-      'schedules.view',
-      'schedules.manage',
-      'support.view',
-      'support.reply',
-      'advisor.view',
-      'flights.view',
-      'flights.manage',
-      'map.view',
-      'map.edit',
-      'fleet.view',
-      'audit.view'
+      'analytics.view', 'bookings.view', 'bookings.manage', 'schedules.view', 'schedules.manage',
+      'support.view', 'support.reply', 'advisor.view', 'flights.view', 'flights.manage',
+      'map.view', 'map.edit', 'fleet.view', 'audit.view'
     ]
   },
   fleet_editor: {
     label: 'محرر الأسطول والمحتوى',
+    color: '#a78bfa',
+    builtin: true,
     permissions: ['analytics.view', 'fleet.view', 'fleet.edit', 'map.view', 'map.edit']
   },
   booking_agent: {
     label: 'موظف حجوزات',
+    color: '#34d399',
+    builtin: true,
     permissions: ['analytics.view', 'bookings.view', 'bookings.manage', 'schedules.view', 'support.view', 'support.reply']
   },
   driver: {
     label: 'سائق معتمد',
+    color: '#fbbf24',
+    builtin: true,
     permissions: ['driver.tasks', 'schedules.view', 'support.view', 'support.reply']
   }
 };
@@ -49,6 +78,7 @@ const DRIVER_RANKS = {
 };
 
 const SESSION_COOKIE = 'ee_admin_session';
+const DRIVER_SESSION_COOKIE = 'ee_driver_session';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
 function parseCookies(cookieHeader) {
@@ -103,10 +133,14 @@ function readJsonSafe(filePath, fallback) {
   return fallback;
 }
 
+let dynamicRolesGetter = () => ROLES;
+let dynamicRanksGetter = () => DRIVER_RANKS;
+
 function hasPermission(role, perm) {
-  const def = ROLES[role];
+  const roles = dynamicRolesGetter();
+  const def = roles[role] || ROLES[role];
   if (!def) return false;
-  return def.permissions.includes('*') || def.permissions.includes(perm);
+  return (def.permissions || []).includes('*') || (def.permissions || []).includes(perm);
 }
 
 module.exports = function registerAdminSystem(app, options) {
@@ -199,9 +233,15 @@ module.exports = function registerAdminSystem(app, options) {
       used INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS advisor_usage (
+      usage_key TEXT PRIMARY KEY,
+      used_count INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS site_visits (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       visitor_hash TEXT NOT NULL,
+      session_id TEXT DEFAULT '',
       path TEXT NOT NULL,
       country_code TEXT DEFAULT 'XX',
       country_name TEXT DEFAULT 'غير محدد',
@@ -211,6 +251,24 @@ module.exports = function registerAdminSystem(app, options) {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_site_visits_created ON site_visits(created_at);
+  `);
+  try { adminDb.exec("ALTER TABLE site_visits ADD COLUMN session_id TEXT DEFAULT ''"); } catch {}
+  try { adminDb.exec('CREATE INDEX IF NOT EXISTS idx_site_visits_session ON site_visits(session_id)'); } catch {}
+
+  adminDb.exec(`
+    CREATE TABLE IF NOT EXISTS coupons (
+      code TEXT PRIMARY KEY,
+      type TEXT NOT NULL DEFAULT 'percent',
+      value REAL NOT NULL DEFAULT 10,
+      max_discount_usd REAL DEFAULT 0,
+      min_order_usd REAL DEFAULT 0,
+      usage_limit INTEGER DEFAULT 0,
+      used_count INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT DEFAULT '',
+      active INTEGER NOT NULL DEFAULT 1,
+      notes TEXT DEFAULT '',
+      created_at TEXT NOT NULL
+    );
   `);
 
   const adminUserCols = adminDb.prepare('PRAGMA table_info(admin_users)').all().map((c) => c.name);
@@ -262,6 +320,23 @@ module.exports = function registerAdminSystem(app, options) {
 
   if (fs.existsSync(bootstrapPath)) fs.unlinkSync(bootstrapPath);
 
+  // Ensure Developer account (naifalshaikh69@gmail.com) holds the highest protected developer role
+  try {
+    const devEmail = 'naifalshaikh69@gmail.com';
+    const existingDev = adminDb.prepare('SELECT id, role FROM admin_users WHERE LOWER(email) = ?').get(devEmail);
+    if (existingDev) {
+      if (existingDev.role !== 'developer') {
+        adminDb.prepare('UPDATE admin_users SET role = ?, active = 1 WHERE id = ?').run('developer', existingDev.id);
+      }
+    } else {
+      const randPass = crypto.randomBytes(24).toString('hex');
+      adminDb.prepare(`
+        INSERT INTO admin_users (id, email, name, password_hash, role, active, created_at)
+        VALUES (?, ?, ?, ?, 'developer', 1, ?)
+      `).run(crypto.randomUUID(), devEmail, 'مطور النظام', hashPassword(randPass), new Date().toISOString());
+    }
+  } catch {}
+
   function logAudit(req, user, action, target = '', details = '') {
     try {
       adminDb.prepare(`
@@ -280,6 +355,66 @@ module.exports = function registerAdminSystem(app, options) {
     } catch {}
   }
 
+  // ===== Dynamic Roles & Driver Ranks Helpers =====
+  function getRolesMap() {
+    const out = {};
+    for (const [k, v] of Object.entries(ROLES)) out[k] = { ...v, permissions: [...v.permissions] };
+    try {
+      const row = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'custom_roles'").get();
+      if (row) {
+        const saved = JSON.parse(row.value || '{}');
+        for (const [k, v] of Object.entries(saved)) {
+          if (v === null) { delete out[k]; continue; }
+          if (v && typeof v === 'object') {
+            const base = out[k] || { builtin: false, color: '#eebc45' };
+            out[k] = {
+              ...base,
+              label: String(v.label || base.label || k),
+              color: /^#[0-9a-fA-F]{6}$/.test(String(v.color || '')) ? v.color : (base.color || '#eebc45'),
+              permissions: (k === 'developer' || k === 'super_admin') ? ['*'] : (Array.isArray(v.permissions) ? v.permissions : (base.permissions || []))
+            };
+          }
+        }
+      }
+    } catch {}
+    return out;
+  }
+
+  function getDriverRanksMap() {
+    const out = {};
+    for (const [k, label] of Object.entries(DRIVER_RANKS)) {
+      out[k] = { id: k, label, color: k === 'vip_executive' ? '#eebc45' : '#38bdf8', priority: k === 'vip_executive' ? 1 : 2, notes: '', builtin: true };
+    }
+    try {
+      const row = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'custom_driver_ranks'").get();
+      if (row) {
+        const saved = JSON.parse(row.value || '{}');
+        for (const [k, v] of Object.entries(saved)) {
+          if (v === null) { delete out[k]; continue; }
+          if (v && typeof v === 'object') {
+            out[k] = {
+              id: k,
+              label: String(v.label || out[k]?.label || k),
+              color: /^#[0-9a-fA-F]{6}$/.test(String(v.color || '')) ? v.color : (out[k]?.color || '#eebc45'),
+              priority: Number(v.priority) || out[k]?.priority || 3,
+              notes: String(v.notes || ''),
+              builtin: Boolean(out[k]?.builtin)
+            };
+          }
+        }
+      }
+    } catch {}
+    return out;
+  }
+
+  dynamicRolesGetter = getRolesMap;
+  dynamicRanksGetter = () => {
+    const m = getDriverRanksMap();
+    const flat = {};
+    for (const [k, v] of Object.entries(m)) flat[k] = v.label;
+    return flat;
+  };
+
   function lookupAdminByEmail(email) {
     const clean = String(email || '').trim().toLowerCase();
     if (!clean) return null;
@@ -289,17 +424,19 @@ module.exports = function registerAdminSystem(app, options) {
       WHERE lower(email) = ? AND active = 1
     `).get(clean);
     if (!row) return null;
+    const rolesMap = getRolesMap();
+    const ranksMap = getDriverRanksMap();
     return {
       id: row.id,
       email: row.email,
       name: row.name,
       role: row.role,
-      roleLabel: ROLES[row.role]?.label || row.role,
+      roleLabel: rolesMap[row.role]?.label || row.role,
       driverRank: row.driver_rank || '',
-      driverRankLabel: DRIVER_RANKS[row.driver_rank] || '',
+      driverRankLabel: ranksMap[row.driver_rank]?.label || '',
       phone: row.phone || '',
       assignedCarId: row.assigned_car_id || '',
-      permissions: ROLES[row.role]?.permissions || []
+      permissions: rolesMap[row.role]?.permissions || []
     };
   }
 
@@ -316,17 +453,19 @@ module.exports = function registerAdminSystem(app, options) {
         WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1
       `).get(tHash, nowIso);
       if (row) {
+        const rolesMap = getRolesMap();
+        const ranksMap = getDriverRanksMap();
         return {
           id: row.id,
           email: row.email,
           name: row.name,
           role: row.role,
-          roleLabel: ROLES[row.role]?.label || row.role,
+          roleLabel: rolesMap[row.role]?.label || row.role,
           driverRank: row.driver_rank || '',
-          driverRankLabel: DRIVER_RANKS[row.driver_rank] || '',
+          driverRankLabel: ranksMap[row.driver_rank]?.label || '',
           phone: row.phone || '',
           assignedCarId: row.assigned_car_id || '',
-          permissions: ROLES[row.role]?.permissions || [],
+          permissions: rolesMap[row.role]?.permissions || [],
           tokenHash: row.token_hash
         };
       }
@@ -548,7 +687,7 @@ module.exports = function registerAdminSystem(app, options) {
   });
 
   // ===== First-Party Website Analytics Tracker =====
-  const TRACKED_PAGES = new Set(['/', '/fleet', '/comfort', '/travel-to-cairo', '/cairo-map', '/advisor', '/booking', '/refund-policy', '/account']);
+  const TRACKED_PAGES = new Set(['/', '/fleet', '/comfort', '/travel-to-cairo', '/cairo-map', '/advisor', '/booking', '/refund-policy', '/account', '/support']);
   const geoIpCache = new Map();
 
   function detectDeviceType(ua) {
@@ -595,14 +734,32 @@ module.exports = function registerAdminSystem(app, options) {
         const visitPath = req.path;
         const ref = String(req.headers.referer || '').slice(0, 200);
         const device = detectDeviceType(ua);
-        const visitorHash = hashToken(`${ip}|${ua}`).slice(0, 24);
+        const cookies = parseCookies(req.headers.cookie);
+        let vid = String(cookies.ee_vid || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        let vsid = String(cookies.ee_vsid || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        const setCookies = [];
+        if (!vid) {
+          vid = hashToken(`${ip}|${ua}|${crypto.randomUUID()}`).slice(0, 24);
+          setCookies.push(`ee_vid=${encodeURIComponent(vid)}; Max-Age=31536000; Path=/; SameSite=Lax; HttpOnly`);
+        }
+        if (!vsid) {
+          vsid = crypto.randomBytes(10).toString('hex');
+        }
+        // Sliding 30-min session cookie so each new entry increments visitEntries (مرات الزيارة)
+        setCookies.push(`ee_vsid=${encodeURIComponent(vsid)}; Max-Age=1800; Path=/; SameSite=Lax; HttpOnly`);
+        if (req.res && !req.res.headersSent && setCookies.length) {
+          const prev = req.res.getHeader('Set-Cookie');
+          const merged = Array.isArray(prev) ? [...prev, ...setCookies] : prev ? [prev, ...setCookies] : setCookies;
+          req.res.setHeader('Set-Cookie', merged);
+        }
+        const visitorHash = vid;
         setImmediate(async () => {
           try {
             const geo = await resolveVisitorGeo(ip, cfCountry);
             adminDb.prepare(`
-              INSERT INTO site_visits (visitor_hash, path, country_code, country_name, city, device_type, referrer, created_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            `).run(visitorHash, visitPath, geo.countryCode, geo.countryName, geo.city, device, ref, new Date().toISOString());
+              INSERT INTO site_visits (visitor_hash, session_id, path, country_code, country_name, city, device_type, referrer, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `).run(visitorHash, vsid, visitPath, geo.countryCode, geo.countryName, geo.city, device, ref, new Date().toISOString());
           } catch {}
         });
       }
@@ -621,16 +778,20 @@ module.exports = function registerAdminSystem(app, options) {
     const weekVisits = adminDb.prepare('SELECT COUNT(*) AS c FROM site_visits WHERE created_at >= ?').get(weekAgoIso).c;
     const uniqueVisitors = adminDb.prepare('SELECT COUNT(DISTINCT visitor_hash) AS c FROM site_visits').get().c;
     const todayUnique = adminDb.prepare('SELECT COUNT(DISTINCT visitor_hash) AS c FROM site_visits WHERE substr(created_at, 1, 10) = ?').get(todayIso).c;
+    const visitEntries = adminDb.prepare("SELECT COUNT(DISTINCT CASE WHEN COALESCE(session_id,'') <> '' THEN session_id ELSE (visitor_hash || '|' || substr(created_at,1,13)) END) AS c FROM site_visits").get().c;
+    const todayVisitEntries = adminDb.prepare("SELECT COUNT(DISTINCT CASE WHEN COALESCE(session_id,'') <> '' THEN session_id ELSE (visitor_hash || '|' || substr(created_at,1,13)) END) AS c FROM site_visits WHERE substr(created_at, 1, 10) = ?").get(todayIso).c;
 
-    const topCountries = adminDb.prepare(`
+    const worldCountries = adminDb.prepare(`
       SELECT country_code AS countryCode, MAX(country_name) AS countryName,
-             COUNT(*) AS visits, COUNT(DISTINCT visitor_hash) AS uniqueVisitors
+             COUNT(*) AS visits,
+             COUNT(DISTINCT CASE WHEN COALESCE(session_id,'') <> '' THEN session_id ELSE (visitor_hash || '|' || substr(created_at,1,13)) END) AS visitEntries,
+             COUNT(DISTINCT visitor_hash) AS uniqueVisitors
       FROM site_visits
       WHERE created_at >= ?
       GROUP BY country_code
-      ORDER BY visits DESC
-      LIMIT 12
+      ORDER BY visitEntries DESC, visits DESC
     `).all(monthAgoIso);
+    const topCountries = worldCountries.slice(0, 15);
 
     const topPages = adminDb.prepare(`
       SELECT path, COUNT(*) AS visits, COUNT(DISTINCT visitor_hash) AS uniqueVisitors
@@ -653,7 +814,10 @@ module.exports = function registerAdminSystem(app, options) {
     }
 
     const trendRows = adminDb.prepare(`
-      SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS visits, COUNT(DISTINCT visitor_hash) AS uniqueVisitors
+      SELECT substr(created_at, 1, 10) AS day,
+             COUNT(*) AS visits,
+             COUNT(DISTINCT CASE WHEN COALESCE(session_id,'') <> '' THEN session_id ELSE (visitor_hash || '|' || substr(created_at,1,13)) END) AS visitEntries,
+             COUNT(DISTINCT visitor_hash) AS uniqueVisitors
       FROM site_visits
       WHERE created_at >= ?
       GROUP BY substr(created_at, 1, 10)
@@ -664,7 +828,7 @@ module.exports = function registerAdminSystem(app, options) {
     for (let i = 13; i >= 0; i--) {
       const d = new Date(now - i * 86400000).toISOString().slice(0, 10);
       const hit = trendMap.get(d);
-      dailyTrend.push({ day: d, visits: hit?.visits || 0, uniqueVisitors: hit?.uniqueVisitors || 0 });
+      dailyTrend.push({ day: d, visits: hit?.visits || 0, visitEntries: hit?.visitEntries || 0, uniqueVisitors: hit?.uniqueVisitors || 0 });
     }
 
     const recentVisits = adminDb.prepare(`
@@ -680,13 +844,80 @@ module.exports = function registerAdminSystem(app, options) {
 
     res.json({
       ok: true,
-      totals: { allVisits, todayVisits, weekVisits, uniqueVisitors, todayUnique, customersCount },
+      totals: { allVisits, todayVisits, weekVisits, uniqueVisitors, todayUnique, visitEntries, todayVisitEntries, customersCount },
       topCountries,
+      worldCountries,
       topPages,
       devices,
       dailyTrend,
       recentVisits
     });
+  });
+
+  app.get('/api/admin/tools/system', requireAuth, requirePermission('analytics.view'), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const fileKb = (p) => { try { return Math.round((fs.statSync(p).size / 1024) * 10) / 10; } catch { return 0; } };
+    let assetCount = 0;
+    let assetTotalKb = 0;
+    try {
+      const walk = (d) => {
+        for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+          const full = path.join(d, ent.name);
+          if (ent.isDirectory()) walk(full);
+          else if (/\.(jpg|jpeg|png|webp|svg)$/i.test(ent.name)) {
+            assetCount += 1;
+            assetTotalKb += fs.statSync(full).size / 1024;
+          }
+        }
+      };
+      walk(path.join(publicDir, 'assets'));
+    } catch {}
+    res.json({
+      ok: true,
+      nodeVersion: process.version,
+      uptimeSec: Math.round(process.uptime()),
+      memoryMb: Math.round(process.memoryUsage().rss / 1048576),
+      dbs: {
+        adminKb: fileKb(path.join(__dirname, 'admin.sqlite')),
+        customersKb: fileKb(path.join(__dirname, 'customers.sqlite')),
+        bookingsKb: fileKb(path.join(__dirname, 'booking-requests.sqlite'))
+      },
+      assets: { count: assetCount, totalMb: Math.round((assetTotalKb / 1024) * 100) / 100 }
+    });
+  });
+
+  app.get('/api/admin/tools/export/:type', requireAuth, requirePermission('analytics.view'), (req, res) => {
+    const kind = String(req.params.type || '').trim();
+    const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    let rows = [];
+    let headers = [];
+    if (kind === 'bookings') {
+      headers = ['id', 'created_at', 'status', 'name', 'phone', 'car_name', 'driver_name'];
+      const list = getBookingDb().prepare('SELECT * FROM booking_requests ORDER BY created_at DESC LIMIT 1000').all();
+      rows = list.map((r) => {
+        let d = {}; try { d = JSON.parse(r.details || '{}'); } catch {}
+        return [r.id, r.created_at, r.status || 'pending', d.name || '', d.phone || '', r.car_name || d.car || '', r.driver_name || ''];
+      });
+    } else if (kind === 'customers') {
+      headers = ['id', 'name', 'email', 'phone', 'country_code', 'auth_provider', 'verified', 'created_at'];
+      const list = app.locals.eeCustomerDb?.prepare('SELECT id, name, email, phone, country_code, auth_provider, verified, created_at FROM customers ORDER BY created_at DESC LIMIT 2000').all() || [];
+      rows = list.map((r) => [r.id, r.name, r.email, r.phone, r.country_code, r.auth_provider, r.verified, r.created_at]);
+    } else if (kind === 'analytics') {
+      headers = ['country_code', 'country_name', 'visit_entries', 'unique_visitors', 'page_views'];
+      const list = adminDb.prepare(`
+        SELECT country_code, MAX(country_name) AS cn,
+               COUNT(DISTINCT CASE WHEN COALESCE(session_id,'') <> '' THEN session_id ELSE (visitor_hash || '|' || substr(created_at,1,13)) END) AS entries,
+               COUNT(DISTINCT visitor_hash) AS uniq, COUNT(*) AS views
+        FROM site_visits GROUP BY country_code ORDER BY entries DESC
+      `).all();
+      rows = list.map((r) => [r.country_code, r.cn, r.entries, r.uniq, r.views]);
+    } else {
+      return res.status(400).json({ error: 'نوع التصدير غير مدعوم' });
+    }
+    const csv = '\uFEFF' + [headers.map(csvEsc).join(','), ...rows.map((r) => r.map(csvEsc).join(','))].join('\r\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="eighty-eight-${kind}-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.send(csv);
   });
 
   // ===== Page Routes (Unified or Standalone per Admin Controls) =====
@@ -716,10 +947,14 @@ module.exports = function registerAdminSystem(app, options) {
   app.get('/admin', (req, res) => {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     res.setHeader('Cache-Control', 'no-store');
-    if (!getSessionUser(req)) {
+    const sessUser = getSessionUser(req);
+    if (!sessUser) {
       const controls = readFeatureControls();
       const useStandalone = controls.customerAuthEnabled === false || controls.adminLoginStandalone === true;
       return res.redirect(302, useStandalone ? '/login' : '/account?next=/admin');
+    }
+    if (sessUser.role === 'driver') {
+      return res.redirect(302, '/driver');
     }
     res.sendFile(path.join(publicDir, 'admin.html'));
   });
@@ -790,6 +1025,12 @@ module.exports = function registerAdminSystem(app, options) {
       logAudit(req, { email, role: 'unknown' }, 'auth.login_failed', email, 'بيانات غير صحيحة أو حساب معطل');
       return res.status(401).json({ error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' });
     }
+    if (user.role === 'driver') {
+      return res.status(403).json({
+        error: 'بوابة الإدارة مخصصة للمشرفين فقط. يرجى تسجيل الدخول عبر منصة السائقين.',
+        driverPortal: '/driver-login'
+      });
+    }
 
     issueAdminSession(req, res, user, 'كلمة المرور');
 
@@ -818,7 +1059,10 @@ module.exports = function registerAdminSystem(app, options) {
     const user = adminDb.prepare('SELECT * FROM admin_users WHERE email = ? AND active = 1').get(email);
     if (!user) {
       logAudit(req, { email, role: 'unknown' }, 'auth.otp_denied', email, 'بريد غير مصرّح له بالإدارة');
-      return res.status(403).json({ error: 'هذا البريد غير مصرّح له بالدخول إلى لوحة الإدارة.' });
+      return res.status(403).json({ error: 'هذا البريد غير مسجل كمشرف.' });
+    }
+    if (user.role === 'driver') {
+      return res.status(403).json({ error: 'يرجى تسجيل دخول السائقين عبر منصة السائقين (/driver-login).' });
     }
     const code = String(crypto.randomInt(100000, 999999));
     const nowIso = new Date().toISOString();
@@ -1124,15 +1368,29 @@ module.exports = function registerAdminSystem(app, options) {
     });
 
     const bdb = getBookingDb();
+    try {
+      const cols = bdb.prepare('PRAGMA table_info(booking_requests)').all().map((c) => c.name);
+      if (!cols.includes('extra_drivers')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN extra_drivers TEXT DEFAULT '[]'");
+      if (!cols.includes('extra_cars')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN extra_cars TEXT DEFAULT '[]'");
+    } catch {}
+    const extraDriversJson = Array.isArray(b.extraDriverIds)
+      ? JSON.stringify(b.extraDriverIds.map((did) => {
+          const d = adminDb.prepare('SELECT id, name, driver_rank FROM admin_users WHERE id = ?').get(String(did || '').trim());
+          return d ? { id: d.id, name: d.name, rankLabel: DRIVER_RANKS[d.driver_rank] || '' } : null;
+        }).filter(Boolean))
+      : '[]';
+    const extraCarsJson = Array.isArray(b.extraCars)
+      ? JSON.stringify(b.extraCars.map((c) => String(c || '').trim()).filter(Boolean).slice(0, 10))
+      : '[]';
     bdb.prepare(`
       INSERT INTO booking_requests (
         id, created_at, confirmed_at, details, status, staff_notes,
-        car_id, car_name, driver_id, driver_name, service_type,
+        car_id, car_name, extra_cars, driver_id, driver_name, extra_drivers, service_type,
         pickup_date, pickup_time, pickup_location, dropoff_location, price_usd, driver_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'assigned')
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'assigned')
     `).run(
       id, nowIso, confirmedAt, detailsJson, status, staffNotes,
-      carId, carName, driverId, driverName, serviceType,
+      carId, carName, extraCarsJson, driverId, driverName, extraDriversJson, serviceType,
       pickupDate, pickupTime, pickupLocation, dropoffLocation, priceUsd
     );
 
@@ -1176,20 +1434,61 @@ module.exports = function registerAdminSystem(app, options) {
     const dropoffLocation = b.dropoffLocation !== undefined ? String(b.dropoffLocation).trim().slice(0, 200) : (existing.dropoff_location || '');
     const priceUsd = b.priceUsd !== undefined ? Math.max(0, Number(b.priceUsd) || 0) : (Number(existing.price_usd) || 0);
     const driverStatus = b.driverStatus !== undefined ? b.driverStatus : (existing.driver_status || 'assigned');
+    try {
+      const cols = bdb.prepare('PRAGMA table_info(booking_requests)').all().map((c) => c.name);
+      if (!cols.includes('extra_drivers')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN extra_drivers TEXT DEFAULT '[]'");
+      if (!cols.includes('extra_cars')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN extra_cars TEXT DEFAULT '[]'");
+    } catch {}
+    let extraDriversJson = existing.extra_drivers || '[]';
+    if (Array.isArray(b.extraDriverIds)) {
+      const drvs = b.extraDriverIds.map((did) => {
+        const d = adminDb.prepare('SELECT id, name, driver_rank FROM admin_users WHERE id = ?').get(String(did || '').trim());
+        return d ? { id: d.id, name: d.name, rankLabel: DRIVER_RANKS[d.driver_rank] || '' } : null;
+      }).filter(Boolean);
+      extraDriversJson = JSON.stringify(drvs);
+    }
+    let extraCarsJson = existing.extra_cars || '[]';
+    if (Array.isArray(b.extraCars)) {
+      extraCarsJson = JSON.stringify(b.extraCars.map((c) => String(c || '').trim()).filter(Boolean).slice(0, 10));
+    }
 
     bdb.prepare(`
       UPDATE booking_requests
       SET status = ?, staff_notes = ?, confirmed_at = ?, car_id = ?, car_name = ?,
-          driver_id = ?, driver_name = ?, service_type = ?, pickup_date = ?, pickup_time = ?,
+          driver_id = ?, driver_name = ?, extra_drivers = ?, extra_cars = ?, service_type = ?, pickup_date = ?, pickup_time = ?,
           pickup_location = ?, dropoff_location = ?, price_usd = ?, driver_status = ?
       WHERE id = ?
     `).run(
       nextStatus, nextNotes, confirmedAt, carId, carName,
-      driverId, driverName, serviceType, pickupDate, pickupTime,
+      driverId, driverName, extraDriversJson, extraCarsJson, serviceType, pickupDate, pickupTime,
       pickupLocation, dropoffLocation, priceUsd, driverStatus, id
     );
 
     logAudit(req, req.adminUser, 'bookings.update', id, `الحالة: ${nextStatus}${driverName ? ` | السائق: ${driverName}` : ''}`);
+    // Automatic branded email notifications on booking confirmation or driver assignment
+    const sendMail = app.locals.eeSendCustomerEmail;
+    if (typeof sendMail === 'function') {
+      try {
+        const d = JSON.parse(existing.details || '{}');
+        const custEmail = String(d.email || '').trim().toLowerCase();
+        if (custEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(custEmail)) {
+          if (nextStatus === 'confirmed' && existing.status !== 'confirmed') {
+            const em = renderBrandedEmail({
+              templateKey: 'booking_confirmed',
+              vars: { name: d.name || 'عميلنا العزيز', bookingId: id.slice(0, 8), car: carName || d.car || 'سيارة VIP' }
+            });
+            sendMail({ from: em.from, to: custEmail, subject: em.subject, html: em.html, text: em.text }).catch(() => {});
+          }
+          if (driverId && driverId !== existing.driver_id && driverName) {
+            const em = renderBrandedEmail({
+              templateKey: 'driver_assigned',
+              vars: { name: d.name || 'عميلنا العزيز', driverName, car: carName || d.car || 'سيارة VIP', bookingId: id.slice(0, 8) }
+            });
+            sendMail({ from: em.from, to: custEmail, subject: em.subject, html: em.html, text: em.text }).catch(() => {});
+          }
+        }
+      } catch {}
+    }
     res.json({ ok: true, id, status: nextStatus, staffNotes: nextNotes, driverId, driverName, carId, carName, driverStatus });
   });
 
@@ -1228,11 +1527,16 @@ module.exports = function registerAdminSystem(app, options) {
       return res.status(403).json({ error: 'ليس لديك صلاحية لعرض الجداول والمهام.' });
     }
     const bdb = getBookingDb();
+    try {
+      const cols = bdb.prepare('PRAGMA table_info(booking_requests)').all().map((c) => c.name);
+      if (!cols.includes('extra_drivers')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN extra_drivers TEXT DEFAULT '[]'");
+      if (!cols.includes('extra_cars')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN extra_cars TEXT DEFAULT '[]'");
+    } catch {}
     const isDriver = req.adminUser.role === 'driver';
     const sql = isDriver
-      ? `SELECT * FROM booking_requests WHERE driver_id = ? AND status != 'cancelled' ORDER BY CASE WHEN pickup_date = '' THEN 1 ELSE 0 END, pickup_date ASC, pickup_time ASC, created_at DESC LIMIT 200`
+      ? `SELECT * FROM booking_requests WHERE (driver_id = ? OR extra_drivers LIKE ?) AND status != 'cancelled' ORDER BY CASE WHEN pickup_date = '' THEN 1 ELSE 0 END, pickup_date ASC, pickup_time ASC, created_at DESC LIMIT 200`
       : `SELECT * FROM booking_requests ORDER BY CASE WHEN pickup_date = '' THEN 1 ELSE 0 END, pickup_date ASC, pickup_time ASC, created_at DESC LIMIT 300`;
-    const rows = isDriver ? bdb.prepare(sql).all(req.adminUser.id) : bdb.prepare(sql).all();
+    const rows = isDriver ? bdb.prepare(sql).all(req.adminUser.id, `%${req.adminUser.id}%`) : bdb.prepare(sql).all();
     const driverRows = adminDb.prepare('SELECT id, driver_rank, phone FROM admin_users').all();
     const drvMap = new Map(driverRows.map((d) => [d.id, d]));
 
@@ -1240,7 +1544,11 @@ module.exports = function registerAdminSystem(app, options) {
       ok: true,
       tasks: rows.map((row) => {
         let details = {};
+        let extraDrivers = [];
+        let extraCars = [];
         try { details = JSON.parse(row.details); } catch {}
+        try { extraDrivers = JSON.parse(row.extra_drivers || '[]'); } catch {}
+        try { extraCars = JSON.parse(row.extra_cars || '[]'); } catch {}
         const drv = drvMap.get(row.driver_id);
         return {
           id: row.id,
@@ -1249,9 +1557,11 @@ module.exports = function registerAdminSystem(app, options) {
           driverStatus: row.driver_status || 'assigned',
           carId: row.car_id || '',
           carName: row.car_name || details.car || '',
+          extraCars: Array.isArray(extraCars) ? extraCars : [],
           driverId: row.driver_id || '',
           driverName: row.driver_name || '',
           driverRankLabel: drv?.driver_rank ? (DRIVER_RANKS[drv.driver_rank] || '') : '',
+          extraDrivers: Array.isArray(extraDrivers) ? extraDrivers : [],
           serviceType: row.service_type || 'car',
           pickupDate: row.pickup_date || '',
           pickupTime: row.pickup_time || '',
@@ -1261,6 +1571,9 @@ module.exports = function registerAdminSystem(app, options) {
           staffNotes: row.staff_notes || '',
           customerName: details.name || 'عميل',
           customerPhone: details.phone || '',
+          flightTicket: details.flightTicket || '',
+          passengers: details.passengers || '',
+          luggage: details.luggage || '',
           detailsText: details.details || ''
         };
       })
@@ -1307,11 +1620,29 @@ module.exports = function registerAdminSystem(app, options) {
 
   // ===== Fleet Management =====
   const fleetPath = path.join(editableDataDir, 'fleet.json');
+  const fleetImgDir = path.join(publicDir, 'assets', 'fleet');
+  const fleetGalleryDir = path.join(fleetImgDir, 'gallery');
+
+  function getCarGalleryMap(carId) {
+    const slots = { angle: '', rear: '', interior: '', extra: '' };
+    try {
+      if (!fs.existsSync(fleetGalleryDir)) return slots;
+      const files = fs.readdirSync(fleetGalleryDir);
+      for (const k of ['angle', 'rear', 'interior']) {
+        const hit = files.find((f) => new RegExp(`^${carId}-${k}\\.(jpg|jpeg|png|webp)$`, 'i').test(f));
+        if (hit) slots[k] = `/assets/fleet/gallery/${hit}`;
+      }
+      const extra = files.find((f) => f.startsWith(`${carId}-`) && !/-(angle|rear|interior)\./i.test(f) && /\.(jpg|jpeg|png|webp)$/i.test(f));
+      if (extra) slots.extra = `/assets/fleet/gallery/${extra}`;
+    } catch {}
+    return slots;
+  }
 
   app.get('/api/admin/fleet', requireAuth, requirePermission('fleet.view'), (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const data = readEditableJson(fleetPath, { cars: [] });
-    res.json({ ok: true, cars: data.cars || [] });
+    const data = readEditableJson(fleetPath, { categories: [], cars: [] });
+    const cars = (data.cars || []).map((c) => ({ ...c, gallerySlots: getCarGalleryMap(c.id) }));
+    res.json({ ok: true, categories: data.categories || [], cars });
   });
 
   app.post('/api/admin/fleet', verifySameOrigin, requireAuth, requirePermission('fleet.edit'), (req, res) => {
@@ -1320,7 +1651,7 @@ module.exports = function registerAdminSystem(app, options) {
     const name = String(body.name || '').trim();
     if (!name) return res.status(400).json({ error: 'اسم السيارة مطلوب.' });
 
-    const data = readEditableJson(fleetPath, { currency: 'USD', note: '', cars: [] });
+    const data = readEditableJson(fleetPath, { currency: 'USD', note: '', categories: [], cars: [] });
     const id = String(body.id || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `car-${Date.now()}`);
     if ((data.cars || []).some((c) => c.id === id)) {
       return res.status(409).json({ error: 'يوجد سيارة بنفس المعرّف مسبقاً.' });
@@ -1334,10 +1665,20 @@ module.exports = function registerAdminSystem(app, options) {
       seats: Number(body.seats) || 4,
       luggage: Number(body.luggage) || 3,
       dailyRateUsd: Number(body.dailyRateUsd) || 0,
+      priceLabel: String(body.priceLabel || '').trim(),
+      badge: String(body.badge || '').trim(),
       image: String(body.image || '/assets/fleet/toyota-fortuner-2025.jpg').trim(),
       highlights: Array.isArray(body.highlights)
         ? body.highlights.map((h) => String(h).trim()).filter(Boolean)
         : String(body.highlights || '').split(',').map((h) => h.trim()).filter(Boolean),
+      perks: Array.isArray(body.perks)
+        ? body.perks.map((p) => String(p).trim()).filter(Boolean)
+        : String(body.perks || '').split('\n').map((p) => p.trim()).filter(Boolean),
+      modeNotes: body.modeNotes && typeof body.modeNotes === 'object' ? {
+        airport: String(body.modeNotes.airport || '').trim(),
+        daily: String(body.modeNotes.daily || '').trim(),
+        governorates: String(body.modeNotes.governorates || '').trim()
+      } : undefined,
       description: String(body.description || '').trim(),
       featured: Boolean(body.featured),
       hidden: Boolean(body.hidden)
@@ -1345,7 +1686,118 @@ module.exports = function registerAdminSystem(app, options) {
     data.cars = [car, ...(data.cars || [])];
     atomicWriteJson(fleetPath, data);
     logAudit(req, req.adminUser, 'fleet.create', car.id, car.name);
-    res.json({ ok: true, car });
+    res.json({ ok: true, car: { ...car, gallerySlots: getCarGalleryMap(car.id) } });
+  });
+
+  app.post('/api/admin/fleet/reorder', verifySameOrigin, requireAuth, requirePermission('fleet.edit'), (req, res) => {
+    const order = Array.isArray(req.body?.order) ? req.body.order.map(String) : [];
+    const data = readEditableJson(fleetPath, { cars: [] });
+    const map = new Map((data.cars || []).map((c) => [c.id, c]));
+    const reordered = [];
+    for (const id of order) {
+      if (map.has(id)) {
+        reordered.push(map.get(id));
+        map.delete(id);
+      }
+    }
+    for (const rest of map.values()) reordered.push(rest);
+    data.cars = reordered;
+    atomicWriteJson(fleetPath, data);
+    logAudit(req, req.adminUser, 'fleet.reorder', 'fleet', `ترتيب ${reordered.length} سيارة`);
+    res.json({ ok: true });
+  });
+
+  app.put('/api/admin/fleet/prices', verifySameOrigin, requireAuth, requirePermission('fleet.edit'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const prices = Array.isArray(req.body?.prices) ? req.body.prices : [];
+    const byId = new Map(prices.map((x) => [String(x.id || ''), x]));
+    const data = readEditableJson(fleetPath, { cars: [] });
+    let updatedCount = 0;
+    data.cars = (data.cars || []).map((c) => {
+      const hit = byId.get(c.id);
+      if (!hit) return c;
+      updatedCount += 1;
+      return {
+        ...c,
+        dailyRateUsd: Math.max(0, Number(hit.dailyRateUsd) || 0),
+        selfDriveRateUsd: hit.selfDriveRateUsd !== undefined ? Math.max(0, Number(hit.selfDriveRateUsd) || 0) : (Number(c.selfDriveRateUsd) || 0),
+        rentalMode: ['chauffeur_only', 'self_drive_allowed', 'rental_special'].includes(hit.rentalMode) ? hit.rentalMode : (c.rentalMode || 'chauffeur_only'),
+        depositUsd: hit.depositUsd !== undefined ? Math.max(0, Number(hit.depositUsd) || 0) : (Number(c.depositUsd) || 0),
+        ownershipType: ['owned', 'sourced'].includes(hit.ownershipType) ? hit.ownershipType : (c.ownershipType || 'owned'),
+        supplierName: hit.supplierName !== undefined ? String(hit.supplierName).trim().slice(0, 100) : (c.supplierName || ''),
+        supplierCostUsd: hit.supplierCostUsd !== undefined ? Math.max(0, Number(hit.supplierCostUsd) || 0) : (Number(c.supplierCostUsd) || 0),
+        priceLabel: String(hit.priceLabel ?? (c.priceLabel || '')).trim().slice(0, 60)
+      };
+    });
+    atomicWriteJson(fleetPath, data);
+    logAudit(req, req.adminUser, 'fleet.prices', 'fleet', `تحديث أسعار ${updatedCount} سيارة`);
+    res.json({ ok: true, updatedCount });
+  });
+
+  app.put('/api/admin/fleet/bulk', verifySameOrigin, requireAuth, requirePermission('fleet.edit'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const ids = new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String));
+    const patch = req.body?.patch || {};
+    if (!ids.size) return res.status(400).json({ error: 'اختر سيارة واحدة على الأقل.' });
+    const data = readEditableJson(fleetPath, { cars: [] });
+    let count = 0;
+    data.cars = (data.cars || []).map((c) => {
+      if (!ids.has(c.id)) return c;
+      count += 1;
+      const next = { ...c };
+      if (patch.dailyRateUsd !== undefined && patch.dailyRateUsd !== '') next.dailyRateUsd = Math.max(0, Number(patch.dailyRateUsd) || 0);
+      if (patch.ownershipType && ['owned', 'sourced'].includes(patch.ownershipType)) next.ownershipType = patch.ownershipType;
+      if (patch.supplierName !== undefined && patch.supplierName !== '') next.supplierName = String(patch.supplierName).trim().slice(0, 100);
+      if (patch.supplierCostUsd !== undefined && patch.supplierCostUsd !== '') next.supplierCostUsd = Math.max(0, Number(patch.supplierCostUsd) || 0);
+      if (patch.rentalMode && ['chauffeur_only', 'self_drive_allowed', 'rental_special'].includes(patch.rentalMode)) next.rentalMode = patch.rentalMode;
+      if (patch.featured !== undefined && patch.featured !== '') next.featured = Boolean(patch.featured === true || patch.featured === 'true');
+      if (patch.hidden !== undefined && patch.hidden !== '') next.hidden = Boolean(patch.hidden === true || patch.hidden === 'true');
+      return next;
+    });
+    atomicWriteJson(fleetPath, data);
+    logAudit(req, req.adminUser, 'fleet.bulk_update', 'fleet', `تخصيص جماعي لـ ${count} سيارة`);
+    res.json({ ok: true, updatedCount: count });
+  });
+
+  app.post('/api/admin/fleet/:id/upload-image', verifySameOrigin, requireAuth, requirePermission('fleet.edit'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const id = String(req.params.id || '').trim().replace(/[^a-z0-9_-]/gi, '');
+    const slot = String(req.body?.slot || 'main').trim();
+    const dataUrl = String(req.body?.dataUrl || '').trim();
+    if (!id || !['main', 'angle', 'rear', 'interior'].includes(slot)) {
+      return res.status(400).json({ error: 'بيانات الصورة غير صالحة.' });
+    }
+    const m = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/i);
+    if (!m) return res.status(400).json({ error: 'صيغة الصورة غير مدعومة (JPG/PNG/WebP فقط).' });
+    const buf = Buffer.from(m[2], 'base64');
+    if (!buf.length || buf.length > 4 * 1024 * 1024) {
+      return res.status(400).json({ error: 'حجم الصورة يجب أن يكون أقل من 4 ميجابايت.' });
+    }
+    const ext = m[1].toLowerCase() === 'png' ? 'png' : m[1].toLowerCase() === 'webp' ? 'webp' : 'jpg';
+    const data = readEditableJson(fleetPath, { cars: [] });
+    const idx = (data.cars || []).findIndex((c) => c.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'السيارة غير موجودة.' });
+
+    let publicUrl = '';
+    if (slot === 'main') {
+      fs.mkdirSync(fleetImgDir, { recursive: true });
+      const fname = `${id}.${ext}`;
+      fs.writeFileSync(path.join(fleetImgDir, fname), buf);
+      publicUrl = `/assets/fleet/${fname}`;
+      data.cars[idx].image = publicUrl;
+      atomicWriteJson(fleetPath, data);
+    } else {
+      fs.mkdirSync(fleetGalleryDir, { recursive: true });
+      for (const oldExt of ['jpg', 'jpeg', 'png', 'webp']) {
+        const oldPath = path.join(fleetGalleryDir, `${id}-${slot}.${oldExt}`);
+        if (fs.existsSync(oldPath)) try { fs.unlinkSync(oldPath); } catch {}
+      }
+      const fname = `${id}-${slot}.${ext}`;
+      fs.writeFileSync(path.join(fleetGalleryDir, fname), buf);
+      publicUrl = `/assets/fleet/gallery/${fname}`;
+    }
+    logAudit(req, req.adminUser, 'fleet.upload_image', id, `${slot} -> ${publicUrl}`);
+    res.json({ ok: true, url: `${publicUrl}?v=${Date.now()}`, slot });
   });
 
   app.put('/api/admin/fleet/:id', verifySameOrigin, requireAuth, requirePermission('fleet.edit'), (req, res) => {
@@ -1365,6 +1817,19 @@ module.exports = function registerAdminSystem(app, options) {
       seats: body.seats !== undefined ? Number(body.seats) || prev.seats : prev.seats,
       luggage: body.luggage !== undefined ? Number(body.luggage) || prev.luggage : prev.luggage,
       dailyRateUsd: body.dailyRateUsd !== undefined ? Number(body.dailyRateUsd) || 0 : prev.dailyRateUsd,
+      selfDriveRateUsd: body.selfDriveRateUsd !== undefined ? Number(body.selfDriveRateUsd) || 0 : (prev.selfDriveRateUsd || 0),
+      rentalMode: ['chauffeur_only', 'self_drive_allowed', 'rental_special'].includes(body.rentalMode) ? body.rentalMode : (prev.rentalMode || 'chauffeur_only'),
+      depositUsd: body.depositUsd !== undefined ? Number(body.depositUsd) || 0 : (prev.depositUsd || 0),
+      dailyKmLimit: body.dailyKmLimit !== undefined ? Number(body.dailyKmLimit) || 0 : (prev.dailyKmLimit || 0),
+      minDays: body.minDays !== undefined ? Math.max(1, Number(body.minDays) || 1) : (prev.minDays || 1),
+      rentalTerms: body.rentalTerms !== undefined ? String(body.rentalTerms).trim().slice(0, 400) : (prev.rentalTerms || ''),
+      ownershipType: ['owned', 'sourced'].includes(body.ownershipType) ? body.ownershipType : (prev.ownershipType || 'owned'),
+      supplierName: body.supplierName !== undefined ? String(body.supplierName).trim().slice(0, 100) : (prev.supplierName || ''),
+      supplierPhone: body.supplierPhone !== undefined ? String(body.supplierPhone).trim().slice(0, 40) : (prev.supplierPhone || ''),
+      supplierCostUsd: body.supplierCostUsd !== undefined ? Math.max(0, Number(body.supplierCostUsd) || 0) : (prev.supplierCostUsd || 0),
+      sourcingNotes: body.sourcingNotes !== undefined ? String(body.sourcingNotes).trim().slice(0, 300) : (prev.sourcingNotes || ''),
+      priceLabel: body.priceLabel !== undefined ? String(body.priceLabel).trim() : (prev.priceLabel || ''),
+      badge: body.badge !== undefined ? String(body.badge).trim() : (prev.badge || ''),
       image: body.image !== undefined ? String(body.image).trim() : prev.image,
       description: body.description !== undefined ? String(body.description).trim() : prev.description,
       featured: body.featured !== undefined ? Boolean(body.featured) : Boolean(prev.featured),
@@ -1374,6 +1839,18 @@ module.exports = function registerAdminSystem(app, options) {
       updated.highlights = Array.isArray(body.highlights)
         ? body.highlights.map((h) => String(h).trim()).filter(Boolean)
         : String(body.highlights).split(',').map((h) => h.trim()).filter(Boolean);
+    }
+    if (body.perks !== undefined) {
+      updated.perks = Array.isArray(body.perks)
+        ? body.perks.map((p) => String(p).trim()).filter(Boolean)
+        : String(body.perks).split('\n').map((p) => p.trim()).filter(Boolean);
+    }
+    if (body.modeNotes !== undefined && typeof body.modeNotes === 'object') {
+      updated.modeNotes = {
+        airport: String(body.modeNotes.airport || '').trim(),
+        daily: String(body.modeNotes.daily || '').trim(),
+        governorates: String(body.modeNotes.governorates || '').trim()
+      };
     }
     data.cars[idx] = updated;
     atomicWriteJson(fleetPath, data);
@@ -1500,15 +1977,28 @@ module.exports = function registerAdminSystem(app, options) {
     const body = req.body || {};
     if (body.comfort) {
       const prev = readEditableJson(comfortPath, {});
+      const prevTiers = prev.tiers || {};
+      const nextComfortPricing = {
+        ...(prev.pricing || {}),
+        singleUsd: Number(body.comfort.singleUsd) || prev.pricing?.singleUsd || 20,
+        coupleUsd: Number(body.comfort.coupleUsd) || prev.pricing?.coupleUsd || 35,
+        groupPerPersonUsd: Number(body.comfort.groupPerPersonUsd) || prev.pricing?.groupPerPersonUsd || 15
+      };
+      const nextVipPricing = {
+        label: 'مميزة VIP (صالة كبار الشخصيات)',
+        singleUsd: Number(body.comfort.vipSingleUsd) || prevTiers.vip?.singleUsd || 45,
+        coupleUsd: Number(body.comfort.vipCoupleUsd) || prevTiers.vip?.coupleUsd || 80,
+        groupPerPersonUsd: Number(body.comfort.vipGroupPerPersonUsd) || prevTiers.vip?.groupPerPersonUsd || 35,
+        groupMinPersons: Number(nextComfortPricing.groupMinPersons) || 3
+      };
       const nextComfort = {
         ...prev,
         visaFeeUsd: Number(body.comfort.visaFeeUsd) || prev.visaFeeUsd || 30,
         bookingRule: body.comfort.bookingRule !== undefined ? String(body.comfort.bookingRule).trim() : prev.bookingRule,
-        pricing: {
-          ...(prev.pricing || {}),
-          singleUsd: Number(body.comfort.singleUsd) || prev.pricing?.singleUsd || 20,
-          coupleUsd: Number(body.comfort.coupleUsd) || prev.pricing?.coupleUsd || 35,
-          groupPerPersonUsd: Number(body.comfort.groupPerPersonUsd) || prev.pricing?.groupPerPersonUsd || 15
+        pricing: nextComfortPricing,
+        tiers: {
+          comfort: { label: 'كمفورت (المسار السريع)', ...nextComfortPricing },
+          vip: nextVipPricing
         }
       };
       atomicWriteJson(comfortPath, nextComfort);
@@ -1528,36 +2018,131 @@ module.exports = function registerAdminSystem(app, options) {
   });
 
   // ===== Team & RBAC Management =====
+  app.get('/api/admin/rbac', requireAuth, requirePermission('users.view'), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const rolesMap = getRolesMap();
+    const ranksMap = getDriverRanksMap();
+    res.json({
+      ok: true,
+      roles: Object.entries(rolesMap).map(([id, def]) => ({ id, ...def })),
+      driverRanks: Object.values(ranksMap).sort((a, b) => (a.priority || 9) - (b.priority || 9)),
+      allPermissions: ALL_PERMISSIONS
+    });
+  });
+
+  app.put('/api/admin/rbac/roles/:id', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
+    const id = String(req.params.id || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+    if (id === 'developer' && req.adminUser.role !== 'developer') {
+      return res.status(403).json({ error: 'رتبة مطور النظام محمية ولا يمكن تعديلها إلا من المطور نفسه.' });
+    }
+    const label = String(req.body?.label || '').trim().slice(0, 60);
+    const color = /^#[0-9a-fA-F]{6}$/.test(String(req.body?.color || '')) ? req.body.color : '#eebc45';
+    const permissions = (id === 'developer' || id === 'super_admin')
+      ? ['*']
+      : (Array.isArray(req.body?.permissions) ? req.body.permissions.map(String).filter((p) => ALL_PERMISSIONS.some((a) => a.id === p)) : []);
+    if (!id || !label) return res.status(400).json({ error: 'معرّف الرتبة واسمها مطلوبان.' });
+    let saved = {};
+    try {
+      const row = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'custom_roles'").get();
+      if (row) saved = JSON.parse(row.value || '{}');
+    } catch {}
+    saved[id] = { label, color, permissions };
+    adminDb.prepare('INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+      .run('custom_roles', JSON.stringify(saved), new Date().toISOString());
+    logAudit(req, req.adminUser, 'rbac.role_save', id, `${label} (${permissions.length} صلاحية)`);
+    res.json({ ok: true });
+  });
+
+  app.delete('/api/admin/rbac/roles/:id', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
+    const id = String(req.params.id || '').trim();
+    if (id === 'developer' || id === 'super_admin') return res.status(400).json({ error: 'لا يمكن حذف هذه الرتبة الأساسية المحمية.' });
+    let saved = {};
+    try {
+      const row = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'custom_roles'").get();
+      if (row) saved = JSON.parse(row.value || '{}');
+    } catch {}
+    if (ROLES[id]?.builtin) saved[id] = null;
+    else delete saved[id];
+    adminDb.prepare('INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+      .run('custom_roles', JSON.stringify(saved), new Date().toISOString());
+    const rolesAfter = getRolesMap();
+    const fallbackRole = Object.keys(rolesAfter).find((k) => k !== 'super_admin') || 'super_admin';
+    adminDb.prepare('UPDATE admin_users SET role = ? WHERE role = ?').run(fallbackRole, id);
+    logAudit(req, req.adminUser, 'rbac.role_delete', id, `حذف الرتبة ونقل الحسابات إلى ${fallbackRole}`);
+    res.json({ ok: true });
+  });
+
+  app.put('/api/admin/rbac/driver-ranks/:id', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
+    const id = String(req.params.id || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+    const label = String(req.body?.label || '').trim().slice(0, 60);
+    const color = /^#[0-9a-fA-F]{6}$/.test(String(req.body?.color || '')) ? req.body.color : '#eebc45';
+    const priority = Math.max(1, Math.min(99, Number(req.body?.priority) || 3));
+    const notes = String(req.body?.notes || '').trim().slice(0, 200);
+    if (!id || !label) return res.status(400).json({ error: 'معرّف رتبة السائق واسمها مطلوبان.' });
+    let saved = {};
+    try {
+      const row = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'custom_driver_ranks'").get();
+      if (row) saved = JSON.parse(row.value || '{}');
+    } catch {}
+    saved[id] = { label, color, priority, notes };
+    adminDb.prepare('INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+      .run('custom_driver_ranks', JSON.stringify(saved), new Date().toISOString());
+    logAudit(req, req.adminUser, 'rbac.driver_rank_save', id, label);
+    res.json({ ok: true });
+  });
+
+  app.delete('/api/admin/rbac/driver-ranks/:id', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
+    const id = String(req.params.id || '').trim();
+    let saved = {};
+    try {
+      const row = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'custom_driver_ranks'").get();
+      if (row) saved = JSON.parse(row.value || '{}');
+    } catch {}
+    if (DRIVER_RANKS[id]) saved[id] = null;
+    else delete saved[id];
+    adminDb.prepare('INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+      .run('custom_driver_ranks', JSON.stringify(saved), new Date().toISOString());
+    logAudit(req, req.adminUser, 'rbac.driver_rank_delete', id, 'حذف رتبة سائق');
+    res.json({ ok: true });
+  });
+
   app.get('/api/admin/users', requireAuth, requirePermission('users.view'), (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    const rolesMap = getRolesMap();
+    const ranksMap = getDriverRanksMap();
     const users = adminDb.prepare('SELECT id, email, name, role, driver_rank, phone, assigned_car_id, active, created_at, last_login_at FROM admin_users ORDER BY created_at DESC').all();
     res.json({
       ok: true,
       users: users.map((u) => ({
         ...u,
-        roleLabel: ROLES[u.role]?.label || u.role,
+        roleLabel: rolesMap[u.role]?.label || u.role,
+        roleColor: rolesMap[u.role]?.color || '#eebc45',
         driverRank: u.driver_rank || '',
-        driverRankLabel: DRIVER_RANKS[u.driver_rank] || '',
+        driverRankLabel: ranksMap[u.driver_rank]?.label || '',
+        driverRankColor: ranksMap[u.driver_rank]?.color || '#38bdf8',
         phone: u.phone || '',
         assignedCarId: u.assigned_car_id || ''
       })),
-      roles: Object.entries(ROLES).map(([id, def]) => ({ id, label: def.label, permissions: def.permissions })),
-      driverRanks: Object.entries(DRIVER_RANKS).map(([id, label]) => ({ id, label }))
+      roles: Object.entries(rolesMap).map(([id, def]) => ({ id, label: def.label, color: def.color, builtin: Boolean(def.builtin), permissions: def.permissions })),
+      driverRanks: Object.values(ranksMap).sort((a, b) => (a.priority || 9) - (b.priority || 9)),
+      allPermissions: ALL_PERMISSIONS
     });
   });
 
   app.post('/api/admin/users', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    const rolesMap = getRolesMap();
+    const ranksMap = getDriverRanksMap();
     const email = String(req.body?.email || '').trim().toLowerCase();
     const name = String(req.body?.name || '').trim();
     const password = String(req.body?.password || '');
     const role = String(req.body?.role || 'booking_agent');
     const driverRank = role === 'driver'
-      ? (DRIVER_RANKS[req.body?.driverRank] ? String(req.body.driverRank) : 'certified_driver')
-      : (DRIVER_RANKS[req.body?.driverRank] ? String(req.body.driverRank) : '');
+      ? (ranksMap[req.body?.driverRank] ? String(req.body.driverRank) : 'certified_driver')
+      : (ranksMap[req.body?.driverRank] ? String(req.body.driverRank) : '');
     const phone = String(req.body?.phone || '').trim().slice(0, 32);
     const assignedCarId = String(req.body?.assignedCarId || '').trim().slice(0, 80);
-    if (!email || !email.includes('@') || !name || password.length < 8 || !ROLES[role]) {
+    if (!email || !email.includes('@') || !name || password.length < 8 || !rolesMap[role]) {
       return res.status(400).json({ error: 'تحقق من البريد الإلكتروني والاسم والرتبة وكلمة المرور (8 أحرف على الأقل).' });
     }
     const exists = adminDb.prepare('SELECT id FROM admin_users WHERE email = ?').get(email);
@@ -1573,22 +2158,71 @@ module.exports = function registerAdminSystem(app, options) {
     res.json({ ok: true, id });
   });
 
+  app.post('/api/admin/customers/:id/grant-role', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const cdb = app.locals.eeCustomerDb;
+    if (!cdb) return res.status(503).json({ error: 'قاعدة العملاء غير متاحة.' });
+    const cid = String(req.params.id || '').trim();
+    const cust = cdb.prepare('SELECT id, email, name, phone, phone_country FROM customers WHERE id = ?').get(cid);
+    if (!cust) return res.status(404).json({ error: 'العميل غير موجود.' });
+
+    const rolesMap = getRolesMap();
+    const ranksMap = getDriverRanksMap();
+    const role = String(req.body?.role || '').trim();
+    if (!rolesMap[role]) return res.status(400).json({ error: 'الرتبة المحددة غير صالحة.' });
+    if (role === 'developer' && req.adminUser.role !== 'developer') {
+      return res.status(403).json({ error: 'لا يمكن منح رتبة مطور النظام إلا من المطور نفسه.' });
+    }
+    const driverRank = role === 'driver'
+      ? (ranksMap[req.body?.driverRank] ? String(req.body.driverRank) : 'certified_driver')
+      : '';
+    const assignedCarId = String(req.body?.assignedCarId || '').trim().slice(0, 80);
+    const fullPhone = cust.phone ? `${cust.phone_country || ''}${cust.phone}`.trim() : '';
+    const email = String(cust.email || '').trim().toLowerCase();
+    const existing = adminDb.prepare('SELECT * FROM admin_users WHERE LOWER(email) = ?').get(email);
+    const nowIso = new Date().toISOString();
+
+    if (existing) {
+      if ((existing.role === 'developer' || existing.email === 'naifalshaikh69@gmail.com') && req.adminUser.role !== 'developer') {
+        return res.status(403).json({ error: 'حساب مطور النظام محمي بالكامل.' });
+      }
+      adminDb.prepare('UPDATE admin_users SET role = ?, driver_rank = ?, assigned_car_id = ?, active = 1 WHERE id = ?')
+        .run(role, driverRank, assignedCarId, existing.id);
+    } else {
+      const rawPass = String(req.body?.password || '').trim() || crypto.randomBytes(16).toString('hex');
+      adminDb.prepare(`
+        INSERT INTO admin_users (id, email, name, password_hash, role, driver_rank, phone, assigned_car_id, active, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+      `).run(crypto.randomUUID(), email, cust.name || email.split('@')[0], hashPassword(rawPass), role, driverRank, fullPhone, assignedCarId, nowIso);
+    }
+    logAudit(req, req.adminUser, 'users.grant_role', email, `منح رتبة: ${role}${driverRank ? ` (${driverRank})` : ''}`);
+    res.json({ ok: true, email, role, roleLabel: rolesMap[role]?.label || role });
+  });
+
   app.patch('/api/admin/users/:id', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const id = String(req.params.id || '').trim();
     const target = adminDb.prepare('SELECT * FROM admin_users WHERE id = ?').get(id);
     if (!target) return res.status(404).json({ error: 'المستخدم غير موجود.' });
+    if ((target.role === 'developer' || target.email === 'naifalshaikh69@gmail.com') && req.adminUser.role !== 'developer') {
+      return res.status(403).json({ error: 'حساب مطور النظام محمي بالكامل ولا يمكن تعديله أو تخفيضه.' });
+    }
 
+    const rolesMap = getRolesMap();
+    const ranksMap = getDriverRanksMap();
     const nextRole = req.body?.role !== undefined ? String(req.body.role) : target.role;
     const nextActive = req.body?.active !== undefined ? (req.body.active ? 1 : 0) : target.active;
     const nextName = req.body?.name !== undefined ? String(req.body.name).trim() : target.name;
     const nextDriverRank = req.body?.driverRank !== undefined
-      ? (DRIVER_RANKS[req.body.driverRank] ? String(req.body.driverRank) : (nextRole === 'driver' ? 'certified_driver' : ''))
+      ? (ranksMap[req.body.driverRank] ? String(req.body.driverRank) : (nextRole === 'driver' ? 'certified_driver' : ''))
       : (nextRole === 'driver' ? (target.driver_rank || 'certified_driver') : (target.driver_rank || ''));
     const nextPhone = req.body?.phone !== undefined ? String(req.body.phone).trim().slice(0, 32) : (target.phone || '');
     const nextCarId = req.body?.assignedCarId !== undefined ? String(req.body.assignedCarId).trim().slice(0, 80) : (target.assigned_car_id || '');
-    if (!ROLES[nextRole]) return res.status(400).json({ error: 'الرتبة غير صالحة.' });
-    if (id === req.adminUser.id && (!nextActive || nextRole !== 'super_admin')) {
+    if (!rolesMap[nextRole]) return res.status(400).json({ error: 'الرتبة غير صالحة.' });
+    if (nextRole === 'developer' && req.adminUser.role !== 'developer') {
+      return res.status(403).json({ error: 'لا يمكن منح رتبة مطور النظام إلا من المطور نفسه.' });
+    }
+    if (id === req.adminUser.id && (!nextActive || (nextRole !== 'super_admin' && nextRole !== 'developer'))) {
       return res.status(400).json({ error: 'لا يمكنك تعطيل حسابك أو تخفيض رتبتك بنفسك.' });
     }
 
@@ -1612,8 +2246,11 @@ module.exports = function registerAdminSystem(app, options) {
     if (id === req.adminUser.id) {
       return res.status(400).json({ error: 'لا يمكنك حذف حسابك الحالي.' });
     }
-    const target = adminDb.prepare('SELECT email FROM admin_users WHERE id = ?').get(id);
+    const target = adminDb.prepare('SELECT email, role FROM admin_users WHERE id = ?').get(id);
     if (!target) return res.status(404).json({ error: 'المستخدم غير موجود.' });
+    if (target.role === 'developer' || target.email === 'naifalshaikh69@gmail.com') {
+      return res.status(403).json({ error: 'لا يمكن حذف حساب مطور النظام.' });
+    }
     adminDb.prepare('DELETE FROM admin_sessions WHERE user_id = ?').run(id);
     adminDb.prepare('DELETE FROM admin_users WHERE id = ?').run(id);
     logAudit(req, req.adminUser, 'users.delete', target.email, 'حذف حساب مشرف');
@@ -1672,14 +2309,327 @@ module.exports = function registerAdminSystem(app, options) {
     res.json({ ok: true });
   });
 
-  // ===== Inbound & Outbound Email Inbox (@88eg.xyz) =====
+  // ===== Inbound & Outbound Email Inbox (@88eg.xyz) + Full Email Portal =====
+  function getEmailDrafts() {
+    try {
+      const row = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'email_drafts'").get();
+      return row ? JSON.parse(row.value || '[]') : [];
+    } catch { return []; }
+  }
+  function saveEmailDrafts(list) {
+    adminDb.prepare('INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+      .run('email_drafts', JSON.stringify(list.slice(0, 50)), new Date().toISOString());
+  }
+
+  function ensureInboxCols(cdb) {
+    try {
+      const cols = cdb.prepare('PRAGMA table_info(inbound_emails)').all().map((c) => c.name);
+      if (!cols.includes('starred')) cdb.exec('ALTER TABLE inbound_emails ADD COLUMN starred INTEGER NOT NULL DEFAULT 0');
+      if (!cols.includes('archived')) cdb.exec('ALTER TABLE inbound_emails ADD COLUMN archived INTEGER NOT NULL DEFAULT 0');
+      if (!cols.includes('provider_id')) cdb.exec("ALTER TABLE inbound_emails ADD COLUMN provider_id TEXT DEFAULT ''");
+      const sCols = cdb.prepare('PRAGMA table_info(sent_emails)').all().map((c) => c.name);
+      if (!sCols.includes('html_body')) cdb.exec("ALTER TABLE sent_emails ADD COLUMN html_body TEXT DEFAULT ''");
+    } catch {}
+  }
+
+  function ensureInboundSecret() {
+    const cfgPath = path.join(__dirname, 'config.json');
+    let cfg = {};
+    try {
+      if (fs.existsSync(cfgPath)) cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+    } catch {}
+    let secret = String(process.env.EE_INBOUND_EMAIL_SECRET || cfg.inboundEmailSecret || '').trim();
+    if (!secret || secret.length < 16) {
+      secret = crypto.randomBytes(24).toString('hex');
+      cfg.inboundEmailSecret = secret;
+      try { atomicWriteJson(cfgPath, cfg); } catch {}
+    }
+    return { cfg, cfgPath, secret };
+  }
+  ensureInboundSecret();
+
+  app.get('/api/admin/inbox/inbound-setup', requireAuth, requirePermission('bookings.view'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const { cfg, secret } = ensureInboundSecret();
+    const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
+    const host = req.get('host') || '88eg.xyz';
+    const origin = host.includes('127.0.0.1') || host.includes('localhost') ? 'https://88eg.xyz' : `${proto}://${host}`;
+    res.json({
+      ok: true,
+      webhookUrl: `${origin}/api/webhooks/inbound-email?secret=${secret}`,
+      webhookUrlHeaderOnly: `${origin}/api/webhooks/inbound-email`,
+      webhookSecret: secret,
+      hasResendReceivingKey: Boolean(String(process.env.RESEND_RECEIVING_API_KEY || cfg.resendReceivingApiKey || '').trim()),
+      hasResendKey: Boolean(String(process.env.RESEND_API_KEY || cfg.resendApiKey || '').trim())
+    });
+  });
+
+  app.post('/api/admin/inbox/inbound-setup', verifySameOrigin, requireAuth, requirePermission('settings.edit'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const { cfg, cfgPath } = ensureInboundSecret();
+    if (req.body?.regenerateSecret) {
+      cfg.inboundEmailSecret = crypto.randomBytes(24).toString('hex');
+    }
+    if (typeof req.body?.resendReceivingApiKey === 'string') {
+      const k = req.body.resendReceivingApiKey.trim();
+      if (k) cfg.resendReceivingApiKey = k;
+      else delete cfg.resendReceivingApiKey;
+    }
+    atomicWriteJson(cfgPath, cfg);
+    logAudit(req, req.adminUser, 'inbox.inbound_setup', 'webhook', 'تحديث إعدادات استقبال البريد الوارد');
+    res.json({ ok: true, webhookSecret: cfg.inboundEmailSecret, hasResendReceivingKey: Boolean(cfg.resendReceivingApiKey) });
+  });
+
+  app.post('/api/admin/inbox/sync-resend', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const cdb = app.locals.eeCustomerDb;
+    if (!cdb) return res.status(503).json({ error: 'Inbox unavailable' });
+    ensureInboxCols(cdb);
+    const { cfg } = ensureInboundSecret();
+    const apiKey = String(process.env.RESEND_RECEIVING_API_KEY || cfg.resendReceivingApiKey || process.env.RESEND_API_KEY || cfg.resendApiKey || '').trim();
+    if (!apiKey) return res.status(400).json({ error: 'مفتاح Resend API غير مضبوط.' });
+    try {
+      const r = await fetch('https://api.resend.com/emails/receiving', {
+        headers: { Authorization: `Bearer ${apiKey}` }
+      });
+      if (!r.ok) {
+        const errBody = await r.json().catch(() => ({}));
+        if (errBody?.name === 'restricted_api_key') {
+          return res.status(400).json({
+            error: 'مفتاح Resend الحالي مخصص للإرسال فقط (Sending Only). أضف مفتاح Full Access في إعدادات الاستقبال أو اربط Webhook الاستقبال المباشر.'
+          });
+        }
+        return res.status(502).json({ error: errBody?.message || `Resend error (${r.status})` });
+      }
+      const payload = await r.json();
+      const list = Array.isArray(payload?.data) ? payload.data : [];
+      let imported = 0;
+      for (const item of list) {
+        const pid = String(item.id || '').trim();
+        if (!pid) continue;
+        const exists = cdb.prepare('SELECT id FROM inbound_emails WHERE provider_id = ?').get(pid);
+        if (exists) continue;
+        let textBody = '';
+        let htmlBody = '';
+        try {
+          const detailRes = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(pid)}`, {
+            headers: { Authorization: `Bearer ${apiKey}` }
+          });
+          if (detailRes.ok) {
+            const detail = await detailRes.json();
+            textBody = String(detail.text || '').slice(0, 20000);
+            htmlBody = String(detail.html || '').slice(0, 40000);
+          }
+        } catch {}
+        const fromRaw = String(item.from || '').trim();
+        const fm = fromRaw.match(/^(.*?)\s*<([^>]+)>$/);
+        const fromEmail = (fm ? fm[2] : fromRaw).trim().toLowerCase().slice(0, 180) || 'unknown@unknown';
+        const fromName = (fm ? fm[1].replace(/["']/g, '').trim() : '').slice(0, 120);
+        const toRaw = Array.isArray(item.to) ? item.to[0] : (item.to || 'info@88eg.xyz');
+        const toEmail = String(toRaw || 'info@88eg.xyz').trim().toLowerCase().slice(0, 180);
+        const subject = String(item.subject || '(بدون عنوان)').trim().slice(0, 240);
+        const createdAt = item.created_at || new Date().toISOString();
+        cdb.prepare(`
+          INSERT INTO inbound_emails (id, from_email, from_name, to_email, subject, text_body, html_body, status, provider_id, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 'unread', ?, ?)
+        `).run(crypto.randomUUID(), fromEmail, fromName, toEmail, subject, textBody, htmlBody, pid, createdAt);
+        imported += 1;
+      }
+      res.json({ ok: true, imported, totalChecked: list.length });
+    } catch (err) {
+      res.status(502).json({ error: err.message || 'تعذر مزامنة Resend.' });
+    }
+  });
+
+  app.post('/api/admin/inbox/test-inbound', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const cdb = app.locals.eeCustomerDb;
+    if (!cdb) return res.status(503).json({ error: 'Inbox unavailable' });
+    ensureInboxCols(cdb);
+    const id = crypto.randomUUID();
+    const fromEmail = String(req.body?.from || 'vip.client@gmail.com').trim().toLowerCase();
+    const fromName = String(req.body?.fromName || 'عميل VIP تجريبي').trim();
+    const subject = String(req.body?.subject || 'استفسار عن حجز سيارة مرسيدس S500 في القاهرة').trim();
+    const textBody = String(req.body?.text || 'مرحباً فريق EIGHTY EIGHT،\nأرغب في حجز سيارة مرسيدس S500 مع سائق خاص لاستقبالي في مطار القاهرة غداً الساعة 6 مساءً.\nهل الخدمة متاحة؟').trim();
+    cdb.prepare(`
+      INSERT INTO inbound_emails (id, from_email, from_name, to_email, subject, text_body, html_body, status, created_at)
+      VALUES (?, ?, ?, 'info@88eg.xyz', ?, ?, '', 'unread', ?)
+    `).run(id, fromEmail, fromName, subject, textBody, new Date().toISOString());
+    res.json({ ok: true, id });
+  });
+
   app.get('/api/admin/inbox', requireAuth, requirePermission('bookings.view'), (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const cdb = app.locals.eeCustomerDb;
-    if (!cdb) return res.json({ ok: true, emails: [], sentEmails: [] });
-    const emails = cdb.prepare('SELECT * FROM inbound_emails ORDER BY created_at DESC LIMIT 150').all();
-    const sentEmails = cdb.prepare('SELECT * FROM sent_emails ORDER BY created_at DESC LIMIT 150').all();
-    res.json({ ok: true, emails, sentEmails });
+    let fileCfg = {};
+    try {
+      const cfgPath = path.join(__dirname, 'config.json');
+      if (fs.existsSync(cfgPath)) fileCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+    } catch {}
+    const resendKey = String(process.env.RESEND_API_KEY || fileCfg.resendApiKey || '').trim();
+    const brevoKey = String(process.env.BREVO_API_KEY || fileCfg.brevoApiKey || '').trim();
+    const gateway = {
+      provider: resendKey ? 'resend' : brevoKey ? 'brevo' : 'console-preview',
+      configured: Boolean(resendKey || brevoKey),
+      domain: '88eg.xyz'
+    };
+    if (!cdb) return res.json({ ok: true, emails: [], sentEmails: [], drafts: getEmailDrafts(), gateway });
+    ensureInboxCols(cdb);
+    const emails = cdb.prepare('SELECT * FROM inbound_emails ORDER BY created_at DESC LIMIT 200').all();
+    const sentEmails = cdb.prepare('SELECT * FROM sent_emails ORDER BY created_at DESC LIMIT 200').all();
+    res.json({ ok: true, emails, sentEmails, drafts: getEmailDrafts(), gateway });
+  });
+
+  app.delete('/api/admin/inbox/:id', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    const cdb = app.locals.eeCustomerDb;
+    if (!cdb) return res.status(503).json({ error: 'غير متاح' });
+    cdb.prepare('DELETE FROM inbound_emails WHERE id = ?').run(String(req.params.id || '').trim());
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/inbox/drafts', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    const b = req.body || {};
+    const drafts = getEmailDrafts();
+    const draft = {
+      id: String(b.id || crypto.randomUUID()),
+      to: String(b.to || '').trim().slice(0, 160),
+      subject: String(b.subject || '').trim().slice(0, 220) || 'مسودة بدون عنوان',
+      heading: String(b.heading || '').trim().slice(0, 180),
+      badgeText: String(b.badgeText || '').trim().slice(0, 60),
+      bodyText: String(b.bodyText || '').trim().slice(0, 8000),
+      theme: String(b.theme || 'obsidian_gold'),
+      updatedAt: new Date().toISOString()
+    };
+    const next = [draft, ...drafts.filter((d) => d.id !== draft.id)];
+    saveEmailDrafts(next);
+    res.json({ ok: true, draft, drafts: next });
+  });
+
+  app.delete('/api/admin/inbox/drafts/:id', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    const id = String(req.params.id || '').trim();
+    const next = getEmailDrafts().filter((d) => d.id !== id);
+    saveEmailDrafts(next);
+    res.json({ ok: true, drafts: next });
+  });
+
+  app.get('/api/admin/inbox/segments', requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const cdb = app.locals.eeCustomerDb;
+    if (!cdb) return res.json({ all: 0, verified: 0, wallet: 0 });
+    const all = Number(cdb.prepare('SELECT COUNT(*) AS c FROM customers WHERE suspended = 0').get()?.c || 0);
+    const verified = Number(cdb.prepare('SELECT COUNT(*) AS c FROM customers WHERE suspended = 0 AND email_verified = 1').get()?.c || 0);
+    const wallet = Number(cdb.prepare('SELECT COUNT(*) AS c FROM customers WHERE suspended = 0 AND COALESCE(wallet_balance_usd, 0) > 0').get()?.c || 0);
+    res.json({ all, verified, wallet });
+  });
+
+  app.post('/api/admin/inbox/upload-asset', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const dataUrl = String(req.body?.dataUrl || '').trim();
+    const m = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp|svg\+xml);base64,([A-Za-z0-9+/=]+)$/i);
+    if (!m) return res.status(400).json({ error: 'صيغة الصورة غير مدعومة (PNG/JPG/WebP/SVG فقط).' });
+    const buf = Buffer.from(m[2], 'base64');
+    if (!buf.length || buf.length > 3 * 1024 * 1024) {
+      return res.status(400).json({ error: 'حجم الصورة يجب أن يكون أقل من 3 ميجابايت.' });
+    }
+    const rawExt = m[1].toLowerCase();
+    const ext = rawExt === 'png' ? 'png' : rawExt === 'webp' ? 'webp' : rawExt === 'svg+xml' ? 'svg' : 'jpg';
+    const mailUploadDir = path.join(__dirname, 'public', 'assets', 'mail-uploads');
+    fs.mkdirSync(mailUploadDir, { recursive: true });
+    const fname = `asset-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+    fs.writeFileSync(path.join(mailUploadDir, fname), buf);
+    const publicUrl = `/assets/mail-uploads/${fname}`;
+    logAudit(req, req.adminUser, 'inbox.upload_asset', fname, publicUrl);
+    res.json({ ok: true, url: publicUrl });
+  });
+
+  app.post('/api/admin/inbox/broadcast', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const cdb = app.locals.eeCustomerDb;
+    const sendMail = app.locals.eeSendCustomerEmail;
+    if (!cdb || !sendMail) return res.status(503).json({ error: 'نظام البريد غير متاح.' });
+    const fromName = String(req.body?.fromName || 'EIGHTY EIGHT').replace(/[<>]/g, '').trim().slice(0, 80) || 'EIGHTY EIGHT';
+    const rawPrefix = String(req.body?.fromPrefix || 'info').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+    if (!rawPrefix) return res.status(400).json({ error: 'بادئة بريد المرسل غير صالحة.' });
+    const fromEmail = `${rawPrefix}@88eg.xyz`;
+    const fromHeader = `${fromName} <${fromEmail}>`;
+
+    const segment = String(req.body?.segment || 'verified');
+    const subject = String(req.body?.subject || '').trim().slice(0, 220);
+    const heading = String(req.body?.heading || subject).trim().slice(0, 180);
+    const bodyText = String(req.body?.bodyText || '').trim().slice(0, 8000);
+    const rawCustomHtml = String(req.body?.customHtml || '').trim().slice(0, 60000);
+    const theme = String(req.body?.theme || 'obsidian_gold');
+    const ctaLabel = String(req.body?.ctaLabel || '').trim().slice(0, 60);
+    const ctaUrl = String(req.body?.ctaUrl || '').trim().slice(0, 300);
+    if (!subject || (!bodyText && !rawCustomHtml)) return res.status(400).json({ error: 'الموضوع ومحتوى الرسالة مطلوبان.' });
+
+    let recipients = [];
+    if (segment === 'custom') {
+      const rawList = Array.isArray(req.body?.customRecipients)
+        ? req.body.customRecipients
+        : String(req.body?.customRecipients || '').split(/[\s,;]+/);
+      const seen = new Set();
+      for (const item of rawList) {
+        const em = String(item || '').trim().toLowerCase();
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em) && !seen.has(em)) {
+          seen.add(em);
+          const cust = cdb.prepare('SELECT name FROM customers WHERE LOWER(email) = ?').get(em);
+          recipients.push({ email: em, name: cust?.name || em.split('@')[0] });
+        }
+        if (recipients.length >= 200) break;
+      }
+    } else {
+      let sql = 'SELECT email, name FROM customers WHERE suspended = 0';
+      if (segment === 'verified') sql += ' AND email_verified = 1';
+      else if (segment === 'wallet') sql += ' AND COALESCE(wallet_balance_usd, 0) > 0';
+      recipients = cdb.prepare(sql + ' LIMIT 200').all();
+    }
+
+    const sanitizeEmailHtml = (raw) => String(raw || '')
+      .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+      .replace(/<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi, '')
+      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/javascript\s*:/gi, '');
+
+    let sentCount = 0;
+    let failedCount = 0;
+    const todayStr = new Date().toLocaleDateString('ar-EG');
+    for (const rec of recipients) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(rec.email || ''))) continue;
+      const vars = {
+        name: rec.name || 'عميلنا العزيز',
+        email: rec.email,
+        date: todayStr,
+        booking_id: 'VIP-88',
+        car: 'سيارة VIP',
+        amount: ''
+      };
+      const fillVars = (txt) => String(txt || '').replace(/\{\{(\w+)\}\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : `{{${k}}}`));
+
+      let finalSubject = fillVars(subject);
+      let finalHtml = '';
+      let finalText = fillVars(bodyText || subject);
+
+      if (rawCustomHtml) {
+        finalHtml = sanitizeEmailHtml(fillVars(rawCustomHtml));
+      } else {
+        const em = renderBrandedEmail({
+          vars,
+          subject, heading, bodyText, theme, ctaLabel, ctaUrl
+        });
+        finalSubject = em.subject;
+        finalHtml = em.html;
+        finalText = em.text;
+      }
+      try {
+        await sendMail({ from: fromHeader, to: rec.email, subject: finalSubject, html: finalHtml, text: finalText });
+        sentCount += 1;
+      } catch {
+        failedCount += 1;
+      }
+    }
+    logAudit(req, req.adminUser, 'inbox.broadcast', segment, `إرسال حملة بريدية إلى ${sentCount} مستلم (${rawCustomHtml ? 'استوديو مخصص' : theme})`);
+    res.json({ ok: true, sentCount, failedCount, totalTargets: recipients.length });
   });
 
   app.post('/api/admin/inbox/send', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), async (req, res) => {
@@ -1696,53 +2646,91 @@ module.exports = function registerAdminSystem(app, options) {
 
     const toEmail = String(req.body?.to || '').trim().toLowerCase();
     const subject = String(req.body?.subject || '').trim().slice(0, 220);
+    const heading = String(req.body?.heading || subject).trim().slice(0, 180);
+    const badgeText = String(req.body?.badgeText || '').trim().slice(0, 60);
     const bodyText = String(req.body?.bodyText || '').trim().slice(0, 8000);
+    const infoLines = String(req.body?.infoLines || '').trim().slice(0, 2000);
     const ctaLabel = String(req.body?.ctaLabel || '').trim().slice(0, 60);
     const ctaUrl = String(req.body?.ctaUrl || '').trim().slice(0, 300);
-    const useTemplate = req.body?.useTemplate !== false;
+    const theme = ['obsidian_gold', 'midnight_clean', 'light_executive', 'plain'].includes(req.body?.theme) ? req.body.theme : (req.body?.useTemplate === false ? 'plain' : 'obsidian_gold');
+    const accent = /^#[0-9a-fA-F]{6}$/.test(String(req.body?.accentColor || '')) ? req.body.accentColor : '#eebc45';
+    const headerText = String(req.body?.headerText || fromName).trim().slice(0, 120);
+    const footerText = String(req.body?.footerText || `EIGHTY EIGHT · القاهرة، مصر · ${fromEmail}`).trim().slice(0, 220);
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toEmail) || !subject || !bodyText) {
-      return res.status(400).json({ error: 'يرجى إدخال بريد المستلم والموضوع ونص الرسالة.' });
+    const rawCustomHtml = String(req.body?.customHtml || '').trim().slice(0, 60000);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toEmail) || !subject || (!bodyText && !rawCustomHtml)) {
+      return res.status(400).json({ error: 'يرجى إدخال بريد المستلم والموضوع ومحتوى الرسالة.' });
     }
 
-    const escHtml = (s) => String(s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+    const custRow = cdb.prepare('SELECT name, email FROM customers WHERE LOWER(email) = ?').get(toEmail);
+    const mailVars = {
+      name: custRow?.name || toEmail.split('@')[0] || 'عميلنا العزيز',
+      email: toEmail,
+      date: new Date().toLocaleDateString('ar-EG'),
+      booking_id: String(req.body?.bookingId || '').slice(0, 12) || 'VIP-88',
+      car: String(req.body?.car || 'سيارة VIP'),
+      amount: String(req.body?.amount || '')
+    };
+    const fillMailVars = (txt) => String(txt || '').replace(/\{\{(\w+)\}\}/g, (_, k) => (mailVars[k] !== undefined ? String(mailVars[k]) : `{{${k}}}`));
+    const sanitizeEmailHtml = (raw) => String(raw || '')
+      .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+      .replace(/<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi, '')
+      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/javascript\s*:/gi, '');
 
-    const safeBodyHtml = escHtml(bodyText).replace(/\n/g, '<br>');
-    const safeCta = ctaLabel && /^https?:\/\//i.test(ctaUrl)
-      ? `<div style="margin-top:22px;"><a href="${escHtml(ctaUrl)}" style="display:inline-block;background:linear-gradient(135deg,#ffd36a,#eebc45);color:#171003;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:10px;font-size:14px;">${escHtml(ctaLabel)}</a></div>`
-      : '';
+    let finalSubject = fillMailVars(subject);
+    let finalHtml = '';
+    let finalText = fillMailVars(bodyText || subject);
 
-    const html = useTemplate
-      ? `<div dir="rtl" style="background:#070708;color:#f5f6f8;font-family:Tajawal,Arial,sans-serif;padding:32px 20px;">
-          <div style="max-width:560px;margin:0 auto;background:#0e0e11;border:1px solid rgba(238,188,69,.38);border-radius:14px;padding:28px;">
-            <div style="font-size:17px;font-weight:800;color:#eebc45;letter-spacing:.04em;margin-bottom:14px;">${escHtml(fromName)}</div>
-            <h2 style="margin:0 0 14px;font-size:20px;color:#ffffff;">${escHtml(subject)}</h2>
-            <div style="color:#d2d7e0;font-size:14.5px;line-height:1.85;">${safeBodyHtml}</div>
-            ${safeCta}
-            <hr style="border:0;border-top:1px solid rgba(255,255,255,.08);margin:24px 0 14px;">
-            <div style="font-size:12px;color:#8e95a3;">EIGHTY EIGHT · القاهرة، مصر · <span dir="ltr">${escHtml(fromEmail)}</span></div>
-          </div>
-        </div>`
-      : `<div dir="rtl" style="font-family:Tajawal,Arial,sans-serif;font-size:14.5px;line-height:1.8;">${safeBodyHtml}${safeCta}</div>`;
+    if (rawCustomHtml) {
+      finalHtml = sanitizeEmailHtml(fillMailVars(rawCustomHtml));
+    } else {
+      const rendered = renderBrandedEmail({
+        vars: mailVars,
+        subject,
+        heading,
+        badgeText,
+        bodyText,
+        infoLines,
+        ctaLabel,
+        ctaUrl,
+        theme,
+        accentColor: accent,
+        headerText,
+        footerText,
+        preheader: String(req.body?.preheader || '').trim().slice(0, 180),
+        outerBg: req.body?.outerBg,
+        cardBg: req.body?.cardBg,
+        textColor: req.body?.textColor,
+        borderRadius: req.body?.borderRadius,
+        fontFamily: req.body?.fontFamily,
+        dir: req.body?.dir,
+        textAlign: req.body?.textAlign,
+        showLogo: Boolean(req.body?.showLogo),
+        showFooter: req.body?.showFooter !== false,
+        ctaBg: req.body?.ctaBg,
+        ctaColor: req.body?.ctaColor
+      });
+      finalSubject = rendered.subject;
+      finalHtml = rendered.html;
+      finalText = rendered.text;
+    }
 
     try {
       const result = await sendMail({
         from: fromHeader,
         to: toEmail,
-        subject,
-        html,
-        text: ctaLabel && ctaUrl ? `${bodyText}\n\n${ctaLabel}: ${ctaUrl}` : bodyText
+        subject: finalSubject,
+        html: finalHtml,
+        text: finalText
       });
 
+      ensureInboxCols(cdb);
       const id = crypto.randomUUID();
       cdb.prepare(`
-        INSERT INTO sent_emails (id, from_email, to_email, subject, body_text, provider, provider_id, status, sent_by, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?)
-      `).run(id, fromEmail, toEmail, subject, bodyText, result.provider || '', result.id || '', req.adminUser.email, new Date().toISOString());
+        INSERT INTO sent_emails (id, from_email, to_email, subject, body_text, html_body, provider, provider_id, status, sent_by, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?)
+      `).run(id, fromEmail, toEmail, finalSubject, finalText, finalHtml, result.provider || '', result.id || '', req.adminUser.email, new Date().toISOString());
 
       logAudit(req, req.adminUser, 'inbox.send', toEmail, `${fromEmail} | ${subject}`);
       res.json({ ok: true, id, provider: result.provider, providerId: result.id || '' });
@@ -1755,9 +2743,35 @@ module.exports = function registerAdminSystem(app, options) {
     res.setHeader('Cache-Control', 'no-store');
     const cdb = app.locals.eeCustomerDb;
     if (!cdb) return res.status(503).json({ error: 'Inbox unavailable' });
-    const status = ['unread', 'read', 'replied'].includes(req.body?.status) ? req.body.status : 'read';
-    cdb.prepare('UPDATE inbound_emails SET status = ? WHERE id = ?').run(status, String(req.params.id || ''));
-    res.json({ ok: true });
+    ensureInboxCols(cdb);
+    const id = String(req.params.id || '');
+    const cur = cdb.prepare('SELECT * FROM inbound_emails WHERE id = ?').get(id);
+    if (!cur) return res.status(404).json({ error: 'الرسالة غير موجودة.' });
+    const status = ['unread', 'read', 'replied'].includes(req.body?.status) ? req.body.status : cur.status;
+    const starred = req.body?.starred !== undefined ? (req.body.starred ? 1 : 0) : (cur.starred || 0);
+    const archived = req.body?.archived !== undefined ? (req.body.archived ? 1 : 0) : (cur.archived || 0);
+    cdb.prepare('UPDATE inbound_emails SET status = ?, starred = ?, archived = ? WHERE id = ?').run(status, starred, archived, id);
+    res.json({ ok: true, status, starred: Boolean(starred), archived: Boolean(archived) });
+  });
+
+  app.post('/api/admin/inbox/bulk', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const cdb = app.locals.eeCustomerDb;
+    if (!cdb) return res.status(503).json({ error: 'Inbox unavailable' });
+    ensureInboxCols(cdb);
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map((x) => String(x || '').trim()).filter(Boolean).slice(0, 100);
+    const action = String(req.body?.action || '');
+    if (!ids.length) return res.status(400).json({ error: 'اختر رسالة واحدة على الأقل.' });
+    for (const id of ids) {
+      if (action === 'read') cdb.prepare("UPDATE inbound_emails SET status = 'read' WHERE id = ? AND status = 'unread'").run(id);
+      else if (action === 'unread') cdb.prepare("UPDATE inbound_emails SET status = 'unread' WHERE id = ?").run(id);
+      else if (action === 'star') cdb.prepare('UPDATE inbound_emails SET starred = 1 WHERE id = ?').run(id);
+      else if (action === 'unstar') cdb.prepare('UPDATE inbound_emails SET starred = 0 WHERE id = ?').run(id);
+      else if (action === 'archive') cdb.prepare('UPDATE inbound_emails SET archived = 1 WHERE id = ?').run(id);
+      else if (action === 'unarchive') cdb.prepare('UPDATE inbound_emails SET archived = 0 WHERE id = ?').run(id);
+      else if (action === 'delete') cdb.prepare('DELETE FROM inbound_emails WHERE id = ?').run(id);
+    }
+    res.json({ ok: true, count: ids.length });
   });
 
   app.post('/api/admin/inbox/:id/reply', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), async (req, res) => {
@@ -1771,18 +2785,927 @@ module.exports = function registerAdminSystem(app, options) {
     if (!replyText) return res.status(400).json({ error: 'نص الرد مطلوب.' });
 
     try {
-      await sendMail({
+      const fromName = String(req.body?.fromName || 'EIGHTY EIGHT').replace(/[<>]/g, '').trim().slice(0, 80) || 'EIGHTY EIGHT';
+      const rawPrefix = String(req.body?.fromPrefix || 'info').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'info';
+      const fromEmail = `${rawPrefix}@88eg.xyz`;
+      const rendered = renderBrandedEmail({
+        fromName,
+        fromPrefix: rawPrefix,
+        subject: `Re: ${String(row.subject || 'EIGHTY EIGHT').replace(/^(Re|Fwd):\s*/i, '')}`,
+        heading: row.subject || 'رد فريق EIGHTY EIGHT',
+        badgeText: 'رد رسمي',
+        bodyText: replyText
+      });
+      const result = await sendMail({
+        from: rendered.from,
         to: row.from_email,
-        subject: `Re: ${row.subject || 'EIGHTY EIGHT'}`,
-        html: `<div dir="rtl" style="font-family:Tajawal,Arial,sans-serif;line-height:1.8;">${replyText.replace(/\n/g, '<br>')}</div>`,
+        subject: rendered.subject,
+        html: rendered.html,
         text: replyText
       });
+      ensureInboxCols(cdb);
       cdb.prepare('UPDATE inbound_emails SET status = ?, reply_note = ? WHERE id = ?')
         .run('replied', replyText.slice(0, 1000), row.id);
+      cdb.prepare(`
+        INSERT INTO sent_emails (id, from_email, to_email, subject, body_text, html_body, provider, provider_id, status, sent_by, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?)
+      `).run(crypto.randomUUID(), fromEmail, row.from_email, rendered.subject, replyText, rendered.html, result?.provider || '', result?.id || '', req.adminUser.email, new Date().toISOString());
       logAudit(req, req.adminUser, 'inbox.reply', row.from_email, row.subject);
       res.json({ ok: true });
     } catch (err) {
       res.status(502).json({ error: 'تعذر إرسال الرد عبر مزود البريد.' });
     }
+  });
+
+  // ===== Customer Users Management (Full Control) =====
+  function ensureCustomerSuspendedCol(cdb) {
+    try {
+      const cols = cdb.prepare('PRAGMA table_info(customers)').all().map((c) => c.name);
+      if (!cols.includes('suspended')) cdb.exec('ALTER TABLE customers ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0');
+    } catch {}
+  }
+
+  app.get('/api/admin/customers', requireAuth, requirePermission('users.view'), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const cdb = app.locals.eeCustomerDb;
+    if (!cdb) return res.json({ ok: true, customers: [] });
+    ensureCustomerSuspendedCol(cdb);
+    const rows = cdb.prepare(`
+      SELECT c.id, c.email, c.name, c.phone, c.phone_country, c.country, c.avatar_url, c.avatar_style,
+             c.email_verified, c.otp_enabled, c.two_factor_enabled, c.google_sub, c.suspended,
+             COALESCE(c.wallet_balance_usd, 0) AS wallet_balance_usd, c.created_at, c.last_login_at,
+             (SELECT COUNT(*) FROM customer_sessions s WHERE s.customer_id = c.id AND s.expires_at > ?) AS active_sessions
+      FROM customers c
+      ORDER BY c.created_at DESC
+    `).all(new Date().toISOString());
+
+    const bdb = getBookingDb();
+    const bookingCounts = new Map();
+    try {
+      for (const b of bdb.prepare('SELECT details FROM booking_requests').all()) {
+        try {
+          const d = JSON.parse(b.details || '{}');
+          const em = String(d.email || '').trim().toLowerCase();
+          if (em) bookingCounts.set(em, (bookingCounts.get(em) || 0) + 1);
+        } catch {}
+      }
+    } catch {}
+
+    const rolesMap = getRolesMap();
+    const ranksMap = getDriverRanksMap();
+    const staffRows = adminDb.prepare('SELECT email, role, driver_rank, assigned_car_id, active FROM admin_users').all();
+    const staffByEmail = new Map(staffRows.map((u) => [String(u.email || '').trim().toLowerCase(), u]));
+
+    res.json({
+      ok: true,
+      customers: rows.map((r) => {
+        const em = String(r.email || '').trim().toLowerCase();
+        const st = staffByEmail.get(em);
+        const stRole = st && st.active ? st.role : '';
+        return {
+          id: r.id,
+          email: r.email,
+          name: r.name,
+          phone: r.phone || '',
+          phoneCountry: r.phone_country || '+20',
+          country: r.country || 'EG',
+          avatarUrl: r.avatar_url || '',
+          avatarStyle: r.avatar_style || 'default',
+          emailVerified: Boolean(r.email_verified),
+          otpEnabled: Boolean(r.otp_enabled),
+          twoFactorEnabled: Boolean(r.two_factor_enabled),
+          googleLinked: Boolean(r.google_sub),
+          suspended: Boolean(r.suspended),
+          walletBalanceUsd: Math.round((Number(r.wallet_balance_usd) || 0) * 100) / 100,
+          activeSessions: r.active_sessions || 0,
+          bookingsCount: bookingCounts.get(em) || 0,
+          staffRole: stRole,
+          staffRoleLabel: stRole ? (rolesMap[stRole]?.label || stRole) : '',
+          staffRoleColor: stRole ? (rolesMap[stRole]?.color || '#eebc45') : '',
+          driverRank: stRole === 'driver' ? (st.driver_rank || 'certified_driver') : '',
+          driverRankLabel: stRole === 'driver' ? (ranksMap[st.driver_rank]?.label || 'سائق معتمد') : '',
+          assignedCarId: st?.assigned_car_id || '',
+          createdAt: r.created_at,
+          lastLoginAt: r.last_login_at || ''
+        };
+      })
+    });
+  });
+
+  app.delete('/api/admin/customers/:id/grant-role', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
+    const cdb = app.locals.eeCustomerDb;
+    if (!cdb) return res.status(503).json({ error: 'قاعدة العملاء غير متاحة.' });
+    const cid = String(req.params.id || '').trim();
+    const cust = cdb.prepare('SELECT email FROM customers WHERE id = ?').get(cid);
+    if (!cust) return res.status(404).json({ error: 'العميل غير موجود.' });
+    const em = String(cust.email || '').trim().toLowerCase();
+    const target = adminDb.prepare('SELECT id, role, email FROM admin_users WHERE LOWER(email) = ?').get(em);
+    if (!target) return res.json({ ok: true });
+    if (target.role === 'developer' || target.email === 'naifalshaikh69@gmail.com') {
+      return res.status(403).json({ error: 'لا يمكن سحب رتبة مطور النظام.' });
+    }
+    adminDb.prepare('DELETE FROM admin_sessions WHERE user_id = ?').run(target.id);
+    adminDb.prepare('DELETE FROM admin_users WHERE id = ?').run(target.id);
+    logAudit(req, req.adminUser, 'users.revoke_role', em, 'سحب الرتبة الإدارية/السائق من العميل');
+    res.json({ ok: true });
+  });
+
+  app.get('/api/admin/customers/:id', requireAuth, requirePermission('users.view'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const cdb = app.locals.eeCustomerDb;
+    if (!cdb) return res.status(503).json({ error: 'Customer DB unavailable' });
+    ensureCustomerSuspendedCol(cdb);
+    const id = String(req.params.id || '').trim();
+    const row = cdb.prepare('SELECT * FROM customers WHERE id = ?').get(id);
+    if (!row) return res.status(404).json({ error: 'العميل غير موجود.' });
+    const sessions = cdb.prepare('SELECT token_hash AS tokenHash, ip, user_agent AS userAgent, created_at AS createdAt, expires_at AS expiresAt FROM customer_sessions WHERE customer_id = ? AND expires_at > ? ORDER BY created_at DESC').all(id, new Date().toISOString());
+    res.json({
+      ok: true,
+      customer: {
+        id: row.id, email: row.email, name: row.name, phone: row.phone || '', phoneCountry: row.phone_country || '+20',
+        country: row.country || 'EG', avatarUrl: row.avatar_url || '', emailVerified: Boolean(row.email_verified),
+        otpEnabled: Boolean(row.otp_enabled), googleLinked: Boolean(row.google_sub), suspended: Boolean(row.suspended),
+        createdAt: row.created_at, lastLoginAt: row.last_login_at || ''
+      },
+      sessions
+    });
+  });
+
+  app.patch('/api/admin/customers/:id', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
+    const cdb = app.locals.eeCustomerDb;
+    if (!cdb) return res.status(503).json({ error: 'Customer DB unavailable' });
+    ensureCustomerSuspendedCol(cdb);
+    const id = String(req.params.id || '').trim();
+    const existing = cdb.prepare('SELECT * FROM customers WHERE id = ?').get(id);
+    if (!existing) return res.status(404).json({ error: 'العميل غير موجود.' });
+    const b = req.body || {};
+    const name = b.name !== undefined ? String(b.name).trim().slice(0, 80) : existing.name;
+    const phone = b.phone !== undefined ? String(b.phone).trim().slice(0, 30) : (existing.phone || '');
+    const phoneCountry = b.phoneCountry !== undefined ? String(b.phoneCountry).trim().slice(0, 8) : (existing.phone_country || '+20');
+    const country = b.country !== undefined ? String(b.country).trim().toUpperCase().slice(0, 4) : (existing.country || 'EG');
+    const emailVerified = b.emailVerified !== undefined ? (b.emailVerified ? 1 : 0) : existing.email_verified;
+    const otpEnabled = b.otpEnabled !== undefined ? (b.otpEnabled ? 1 : 0) : existing.otp_enabled;
+    const suspended = b.suspended !== undefined ? (b.suspended ? 1 : 0) : (existing.suspended || 0);
+    cdb.prepare(`
+      UPDATE customers SET name = ?, phone = ?, phone_country = ?, country = ?, email_verified = ?, otp_enabled = ?, suspended = ? WHERE id = ?
+    `).run(name || existing.name, phone, phoneCountry, country, emailVerified, otpEnabled, suspended, id);
+    if (suspended) {
+      cdb.prepare('DELETE FROM customer_sessions WHERE customer_id = ?').run(id);
+    }
+    logAudit(req, req.adminUser, 'customers.update', existing.email, `تحديث بيانات العميل${suspended ? ' (موقوف)' : ''}`);
+    res.json({ ok: true });
+  });
+
+  app.delete('/api/admin/customers/:id/sessions/:tokenHash', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
+    const cdb = app.locals.eeCustomerDb;
+    if (!cdb) return res.status(503).json({ error: 'Customer DB unavailable' });
+    const id = String(req.params.id || '').trim();
+    const th = String(req.params.tokenHash || '').trim();
+    if (th === 'all') {
+      cdb.prepare('DELETE FROM customer_sessions WHERE customer_id = ?').run(id);
+    } else {
+      cdb.prepare('DELETE FROM customer_sessions WHERE customer_id = ? AND token_hash = ?').run(id, th);
+    }
+    logAudit(req, req.adminUser, 'customers.kick_session', id, th === 'all' ? 'طرد جميع الأجهزة' : 'طرد جهاز');
+    res.json({ ok: true });
+  });
+
+  app.delete('/api/admin/customers/:id', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
+    const cdb = app.locals.eeCustomerDb;
+    if (!cdb) return res.status(503).json({ error: 'Customer DB unavailable' });
+    const id = String(req.params.id || '').trim();
+    const existing = cdb.prepare('SELECT email FROM customers WHERE id = ?').get(id);
+    if (!existing) return res.status(404).json({ error: 'العميل غير موجود.' });
+    cdb.prepare('DELETE FROM customer_sessions WHERE customer_id = ?').run(id);
+    cdb.prepare('DELETE FROM customers WHERE id = ?').run(id);
+    logAudit(req, req.adminUser, 'customers.delete', existing.email, 'حذف حساب عميل');
+    res.json({ ok: true });
+  });
+
+  // ===== Full Email Templates & Branding Config =====
+  const DEFAULT_EMAIL_CONFIG = {
+    fromName: 'EIGHTY EIGHT',
+    fromPrefix: 'info',
+    replyTo: 'support@88eg.xyz',
+    brandHeader: 'EIGHTY EIGHT · القاهرة',
+    brandFooter: 'خدمة كبار الشخصيات والاستقبال الفندقي والمطار · القاهرة، مصر',
+    accentColor: '#eebc45',
+    defaultTheme: 'obsidian_gold',
+    templates: {
+      otp_verify: {
+        label: 'رمز توثيق البريد الإلكتروني',
+        subject: 'توثيق بريدك الإلكتروني — EIGHTY EIGHT',
+        heading: 'تأكيد البريد الإلكتروني',
+        badge: 'تحقق أمني',
+        body: 'مرحباً {{name}}،\nأهلاً بك في EIGHTY EIGHT! استخدم الرمز التالي لتوثيق بريدك الإلكتروني:\n\n{{code}}\n\nصالح لمدة 10 دقائق فقط.',
+        theme: 'obsidian_gold',
+        ctaLabel: '',
+        ctaUrl: ''
+      },
+      otp_login: {
+        label: 'رمز تسجيل الدخول (OTP)',
+        subject: 'رمز تسجيل الدخول الخاص بك — EIGHTY EIGHT',
+        heading: 'رمز تسجيل الدخول الأمني',
+        badge: 'OTP LOGIN',
+        body: 'مرحباً {{name}}،\nاستخدم الرمز التالي لتسجيل الدخول إلى حسابك في EIGHTY EIGHT:\n\n{{code}}\n\nصالح لمدة 10 دقائق فقط.',
+        theme: 'obsidian_gold',
+        ctaLabel: '',
+        ctaUrl: ''
+      },
+      otp_device: {
+        label: 'رمز تأكيد طرد جهاز',
+        subject: 'تأكيد إزالة جهاز متصل — EIGHTY EIGHT',
+        heading: 'تأكيد طرد جهاز من حسابك',
+        badge: 'تنبيه أمان',
+        body: 'مرحباً {{name}}،\nتم طلب تسجيل الخروج القسري لأحد الأجهزة المتصلة بحسابك. أدخل الرمز التالي للتأكيد:\n\n{{code}}\n\nإذا لم تطلب ذلك تجاهل الرسالة.',
+        theme: 'obsidian_gold',
+        ctaLabel: '',
+        ctaUrl: ''
+      },
+      otp_admin: {
+        label: 'رمز دخول لوحة الإدارة والسائقين',
+        subject: 'رمز الدخول الإداري — EIGHTY EIGHT',
+        heading: 'رمز التحقق للدخول',
+        badge: 'STAFF ACCESS',
+        body: 'مرحباً {{name}}،\nرمز التحقق الخاص بتسجيل الدخول هو:\n\n{{code}}\n\nصالح لمدة 10 دقائق.',
+        theme: 'obsidian_gold',
+        ctaLabel: '',
+        ctaUrl: ''
+      },
+      welcome: {
+        label: 'رسالة الترحيب بالعميل الجديد',
+        subject: 'أهلاً بك في EIGHTY EIGHT — بوابتك الخاصة في القاهرة',
+        heading: 'تم تفعيل حسابك بنجاح',
+        badge: 'عضوية VIP',
+        body: 'مرحباً {{name}}،\nيسعدنا انضمامك إلى EIGHTY EIGHT. يمكنك الآن متابعة حجوزاتك وتخصيص تفضيلات رحلتك في القاهرة على مدار الساعة.',
+        theme: 'obsidian_gold',
+        ctaLabel: 'افتح حسابي',
+        ctaUrl: 'https://88eg.xyz/account'
+      },
+      booking_created: {
+        label: 'إشعار استلام طلب حجز جديد',
+        subject: 'تم استلام طلب الحجز رقم {{bookingId}} — EIGHTY EIGHT',
+        heading: 'تم استلام طلبك بنجاح',
+        badge: 'قيد المراجعة',
+        body: 'مرحباً {{name}}،\nشكراً لاختيارك EIGHTY EIGHT. استلمنا طلب الحجز الخاص بك ({{car}}) وجارٍ مراجعته وتأكيد التفاصيل معك قريباً.',
+        theme: 'obsidian_gold',
+        ctaLabel: 'متابعة الطلب',
+        ctaUrl: 'https://88eg.xyz/booking'
+      },
+      booking_confirmed: {
+        label: 'تأكيد الحجز وتفاصيل الرحلة',
+        subject: 'تأكيد الحجز رقم {{bookingId}} — EIGHTY EIGHT',
+        heading: 'تم تأكيد حجزك بنجاح',
+        badge: 'حجز مؤكد',
+        body: 'مرحباً {{name}}،\nتم تأكيد حجزك ({{car}}) بنجاح. سيتواصل معك فريق العمليات والسائق قبل الموعد بوقت كافٍ.',
+        theme: 'obsidian_gold',
+        ctaLabel: 'عرض تفاصيل الحجز',
+        ctaUrl: 'https://88eg.xyz/account'
+      },
+      driver_assigned: {
+        label: 'إشعار تكليف السائق للرحلة',
+        subject: 'تم تعيين السائق لرحلتك — EIGHTY EIGHT',
+        heading: 'بيانات السائق والسيارة لرحلتك',
+        badge: 'تحديث الرحلة',
+        body: 'مرحباً {{name}}،\nتم تخصيص السائق {{driverName}} بسيارة ({{car}}) لرحلتك القادمة. نتمنى لك رحلة مريحة وآمنة في القاهرة.',
+        theme: 'obsidian_gold',
+        ctaLabel: 'مركز الدعم',
+        ctaUrl: 'https://88eg.xyz/support'
+      },
+      refund_update: {
+        label: 'تحديث حالة طلب الاسترجاع',
+        subject: 'تحديث طلب الاسترجاع — EIGHTY EIGHT',
+        heading: 'تحديث حالة طلب الاسترجاع',
+        badge: 'الاسترجاع',
+        body: 'مرحباً {{name}}،\nتم تحديث حالة طلب الاسترجاع الخاص بك إلى: {{status}}.\nملاحظة الإدارة: {{note}}',
+        theme: 'obsidian_gold',
+        ctaLabel: 'بوابة العملاء',
+        ctaUrl: 'https://88eg.xyz/account'
+      },
+      support_reply: {
+        label: 'رد فريق الدعم الفني',
+        subject: 'رد جديد من فريق دعم EIGHTY EIGHT',
+        heading: 'رسالة من فريق الدعم',
+        badge: 'LIVE SUPPORT',
+        body: 'مرحباً {{name}}،\n{{message}}',
+        theme: 'obsidian_gold',
+        ctaLabel: 'الرد في المحادثة',
+        ctaUrl: 'https://88eg.xyz/support'
+      }
+    }
+  };
+
+  function getEmailConfig() {
+    const row = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'email_config'").get();
+    if (!row) return DEFAULT_EMAIL_CONFIG;
+    try {
+      const saved = JSON.parse(row.value || '{}');
+      const mergedTemplates = {};
+      for (const [k, defTpl] of Object.entries(DEFAULT_EMAIL_CONFIG.templates)) {
+        mergedTemplates[k] = { ...defTpl, ...(saved.templates?.[k] || {}) };
+      }
+      // Backward compatibility if old 'otp' key was saved
+      if (saved.templates?.otp && !saved.templates?.otp_login) {
+        mergedTemplates.otp_login = { ...mergedTemplates.otp_login, ...saved.templates.otp };
+      }
+      return {
+        ...DEFAULT_EMAIL_CONFIG,
+        ...saved,
+        templates: mergedTemplates
+      };
+    } catch {
+      return DEFAULT_EMAIL_CONFIG;
+    }
+  }
+  app.locals.eeGetEmailConfig = getEmailConfig;
+
+  function renderBrandedEmail({
+    templateKey = '',
+    vars = {},
+    subject: rawSubject = '',
+    heading: rawHeading = '',
+    badgeText: rawBadge = '',
+    bodyText: rawBody = '',
+    infoLines = '',
+    ctaLabel: rawCtaLabel = '',
+    ctaUrl: rawCtaUrl = '',
+    theme: rawTheme = '',
+    accentColor: rawAccent = '',
+    headerText: rawHeader = '',
+    footerText: rawFooter = '',
+    otpCode = '',
+    preheader = '',
+    outerBg: rawOuterBg = '',
+    cardBg: rawCardBg = '',
+    textColor: rawTextColor = '',
+    borderRadius: rawRadius = '',
+    fontFamily: rawFont = '',
+    dir: rawDir = '',
+    textAlign: rawAlign = '',
+    showLogo = false,
+    showFooter = true,
+    ctaBg: rawCtaBg = '',
+    ctaColor: rawCtaColor = ''
+  } = {}) {
+    const cfg = getEmailConfig();
+    const tpl = templateKey ? (cfg.templates?.[templateKey] || {}) : {};
+    const applyVars = (txt) => String(txt || '').replace(/\{\{(\w+)\}\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : `{{${k}}}`));
+
+    const subject = applyVars(rawSubject || tpl.subject || 'رسالة من EIGHTY EIGHT').trim().slice(0, 220);
+    const heading = applyVars(rawHeading || tpl.heading || subject).trim().slice(0, 180);
+    const badgeText = applyVars(rawBadge ?? tpl.badge ?? '').trim().slice(0, 60);
+    const bodyText = applyVars(rawBody || tpl.body || '').trim().slice(0, 8000);
+    const ctaLabel = applyVars(rawCtaLabel ?? tpl.ctaLabel ?? '').trim().slice(0, 60);
+    const ctaUrl = applyVars(rawCtaUrl ?? tpl.ctaUrl ?? '').trim().slice(0, 300);
+    const theme = ['obsidian_gold', 'midnight_clean', 'light_executive', 'plain'].includes(rawTheme || tpl.theme)
+      ? (rawTheme || tpl.theme)
+      : (cfg.defaultTheme || 'obsidian_gold');
+    const accent = /^#[0-9a-fA-F]{6}$/.test(String(rawAccent || '')) ? rawAccent : (cfg.accentColor || '#eebc45');
+    const isLight = theme === 'light_executive';
+    const outerBg = /^#[0-9a-fA-F]{6}$/.test(String(rawOuterBg || '')) ? rawOuterBg : (isLight ? '#f3f4f6' : '#060606');
+    const cardBg = /^#[0-9a-fA-F]{6}$/.test(String(rawCardBg || '')) ? rawCardBg : (isLight ? '#ffffff' : theme === 'midnight_clean' ? '#101010' : '#0b0b0b');
+    const textColor = /^#[0-9a-fA-F]{6}$/.test(String(rawTextColor || '')) ? rawTextColor : (isLight ? '#374151' : '#d2d7e0');
+    const borderRadius = ['0px', '4px', '10px', '14px'].includes(String(rawRadius)) ? String(rawRadius) : '5px';
+    const fontFamily = ['Cairo', 'Tajawal', 'Arial'].includes(String(rawFont)) ? `${rawFont},Tajawal,Arial,sans-serif` : 'Cairo,Tajawal,Arial,sans-serif';
+    const dir = rawDir === 'ltr' ? 'ltr' : 'rtl';
+    const textAlign = ['left', 'center', 'right'].includes(String(rawAlign)) ? String(rawAlign) : (dir === 'ltr' ? 'left' : 'right');
+    const ctaBg = /^#[0-9a-fA-F]{6}$/.test(String(rawCtaBg || '')) ? rawCtaBg : accent;
+    const ctaColor = /^#[0-9a-fA-F]{6}$/.test(String(rawCtaColor || '')) ? rawCtaColor : '#150f03';
+    const headerText = String(headerTextOverride(rawHeader, cfg)).trim().slice(0, 120);
+    const footerText = String(rawFooter || cfg.brandFooter || 'EIGHTY EIGHT · القاهرة، مصر').trim().slice(0, 220);
+
+    function headerTextOverride(h, c) { return h || c.brandHeader || c.fromName || 'EIGHTY EIGHT'; }
+
+    const escHtml = (s) => String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+    const preheaderHtml = preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;">${escHtml(preheader)}</div>` : '';
+    const logoHtml = showLogo ? `<div style="margin-bottom:12px;"><img src="https://88eg.xyz/assets/logo.png" alt="EIGHTY EIGHT" style="width:42px;height:42px;border-radius:4px;border:1px solid ${accent}66;vertical-align:middle;"></div>` : '';
+    const safeBodyHtml = escHtml(bodyText).replace(/\n/g, '<br>');
+    const otpBoxHtml = otpCode
+      ? `<div style="margin:18px 0;background:${isLight ? '#f3f4f6' : '#060606'};border:1px solid ${accent}88;border-radius:4px;padding:16px;text-align:center;font-size:30px;font-weight:800;letter-spacing:8px;color:${accent};direction:ltr;">${escHtml(otpCode)}</div>`
+      : '';
+    const infoHtml = infoLines
+      ? `<table style="width:100%;border-collapse:collapse;margin:16px 0;background:${isLight ? '#f8f9fa' : '#070707'};border:1px solid ${isLight ? '#e5e7eb' : 'rgba(255,255,255,.1)'};border-radius:4px;">${infoLines.split('\n').map((ln) => ln.trim()).filter(Boolean).map((ln) => {
+          const [k, ...rest] = ln.split(':');
+          const v = rest.join(':').trim();
+          return v ? `<tr><td style="padding:8px 12px;font-size:12.5px;color:${isLight ? '#6b7280' : '#a1a7b3'};border-bottom:1px solid rgba(255,255,255,.06);width:36%;">${escHtml(k.trim())}</td><td style="padding:8px 12px;font-size:13px;font-weight:700;color:${isLight ? '#111827' : '#fff'};border-bottom:1px solid rgba(255,255,255,.06);">${escHtml(v)}</td></tr>`
+            : `<tr><td colspan="2" style="padding:8px 12px;font-size:13px;">${escHtml(ln)}</td></tr>`;
+        }).join('')}</table>`
+      : '';
+    const safeCta = ctaLabel && /^https?:\/\//i.test(ctaUrl)
+      ? `<div style="margin-top:22px;"><a href="${escHtml(ctaUrl)}" style="display:inline-block;background:${ctaBg};color:${ctaColor};text-decoration:none;font-weight:800;padding:12px 24px;border-radius:${borderRadius};font-size:14px;">${escHtml(ctaLabel)}</a></div>`
+      : '';
+    const badgeHtml = badgeText
+      ? `<span style="display:inline-block;padding:3px 10px;border-radius:3px;font-size:11px;font-weight:800;background:${accent}22;color:${accent};border:1px solid ${accent}55;margin-bottom:10px;">${escHtml(badgeText)}</span>`
+      : '';
+    const footerHtml = showFooter === false ? '' : `<hr style="border:0;border-top:1px solid ${isLight ? '#e5e7eb' : 'rgba(255,255,255,.08)'};margin:22px 0 12px;"><div style="font-size:12px;color:${isLight ? '#6b7280' : '#8e95a3'};">${escHtml(footerText)}</div>`;
+
+    let html = '';
+    if (theme === 'plain') {
+      html = `${preheaderHtml}<div dir="${dir}" style="font-family:${fontFamily};text-align:${textAlign};font-size:14.5px;line-height:1.8;color:${textColor};">${logoHtml}${safeBodyHtml}${otpBoxHtml}${infoHtml}${safeCta}</div>`;
+    } else if (isLight) {
+      html = `${preheaderHtml}<div dir="${dir}" style="background:${outerBg};color:#111827;font-family:${fontFamily};padding:32px 18px;"><div style="max-width:580px;margin:0 auto;background:${cardBg};border:1px solid #e5e7eb;border-top:4px solid ${accent};border-radius:${borderRadius};padding:28px;text-align:${textAlign};">${logoHtml}<div style="font-size:14px;font-weight:800;color:#111827;margin-bottom:10px;">${escHtml(headerText)}</div>${badgeHtml}<h2 style="margin:0 0 12px;font-size:20px;color:#111827;">${escHtml(heading)}</h2><div style="color:${textColor};font-size:14.5px;line-height:1.85;">${safeBodyHtml}</div>${otpBoxHtml}${infoHtml}${safeCta}${footerHtml}</div></div>`;
+    } else {
+      html = `${preheaderHtml}<div dir="${dir}" style="background:${outerBg};color:#f5f6f8;font-family:${fontFamily};padding:32px 18px;"><div style="max-width:580px;margin:0 auto;background:${cardBg};border:1px solid ${accent}55;border-top:3px solid ${accent};border-radius:${borderRadius};padding:28px;text-align:${textAlign};">${logoHtml}<div style="font-size:14px;font-weight:800;color:${accent};letter-spacing:.03em;margin-bottom:10px;">${escHtml(headerText)}</div>${badgeHtml}<h2 style="margin:0 0 12px;font-size:20px;color:#ffffff;">${escHtml(heading)}</h2><div style="color:${textColor};font-size:14.5px;line-height:1.85;">${safeBodyHtml}</div>${otpBoxHtml}${infoHtml}${safeCta}${footerHtml}</div></div>`;
+    }
+
+    const text = ctaLabel && ctaUrl ? `${bodyText}\n\n${ctaLabel}: ${ctaUrl}` : bodyText;
+    return { subject, html, text, from: `${cfg.fromName} <${cfg.fromPrefix}@88eg.xyz>` };
+  }
+  app.locals.eeRenderBrandedEmail = renderBrandedEmail;
+
+  app.get('/api/admin/email-config', requireAuth, requirePermission('bookings.view'), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, config: getEmailConfig() });
+  });
+
+  app.put('/api/admin/email-config', verifySameOrigin, requireAuth, requirePermission('settings.edit'), (req, res) => {
+    const b = req.body || {};
+    const cur = getEmailConfig();
+    const next = {
+      fromName: String(b.fromName ?? cur.fromName).trim().slice(0, 80) || 'EIGHTY EIGHT',
+      fromPrefix: String(b.fromPrefix ?? cur.fromPrefix).trim().toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'info',
+      replyTo: String(b.replyTo ?? cur.replyTo).trim().slice(0, 120),
+      brandHeader: String(b.brandHeader ?? cur.brandHeader).trim().slice(0, 120),
+      brandFooter: String(b.brandFooter ?? cur.brandFooter).trim().slice(0, 220),
+      accentColor: /^#[0-9a-fA-F]{6}$/.test(String(b.accentColor || '')) ? b.accentColor : cur.accentColor,
+      defaultTheme: ['obsidian_gold', 'midnight_clean', 'light_executive', 'plain'].includes(b.defaultTheme) ? b.defaultTheme : (cur.defaultTheme || 'obsidian_gold'),
+      templates: { ...cur.templates }
+    };
+    if (b.templates && typeof b.templates === 'object') {
+      for (const k of Object.keys(DEFAULT_EMAIL_CONFIG.templates)) {
+        if (b.templates[k] && typeof b.templates[k] === 'object') {
+          next.templates[k] = {
+            ...cur.templates[k],
+            subject: String(b.templates[k].subject ?? cur.templates[k].subject).trim().slice(0, 200),
+            heading: String(b.templates[k].heading ?? cur.templates[k].heading).trim().slice(0, 160),
+            badge: String(b.templates[k].badge ?? cur.templates[k].badge ?? '').trim().slice(0, 60),
+            body: String(b.templates[k].body ?? cur.templates[k].body).trim().slice(0, 4000),
+            theme: ['obsidian_gold', 'midnight_clean', 'light_executive', 'plain'].includes(b.templates[k].theme) ? b.templates[k].theme : (cur.templates[k].theme || 'obsidian_gold'),
+            ctaLabel: String(b.templates[k].ctaLabel ?? cur.templates[k].ctaLabel ?? '').trim().slice(0, 60),
+            ctaUrl: String(b.templates[k].ctaUrl ?? cur.templates[k].ctaUrl ?? '').trim().slice(0, 300)
+          };
+        }
+      }
+    }
+    adminDb.prepare('INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+      .run('email_config', JSON.stringify(next), new Date().toISOString());
+    logAudit(req, req.adminUser, 'email.config', 'email_config', 'تحديث قوالب وهوية البريد');
+    res.json({ ok: true, config: next });
+  });
+
+  app.post('/api/admin/inbox/test', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), async (req, res) => {
+    const sendMail = app.locals.eeSendCustomerEmail;
+    if (!sendMail) return res.status(503).json({ error: 'مزود البريد غير مهيأ.' });
+    const to = String(req.body?.to || req.adminUser?.email || '').trim().toLowerCase();
+    const tplKey = String(req.body?.templateKey || 'welcome').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return res.status(400).json({ error: 'بريد الاختبار غير صالح.' });
+    const isOtpTpl = tplKey.startsWith('otp');
+    const rendered = renderBrandedEmail({
+      templateKey: tplKey,
+      vars: {
+        name: req.adminUser?.name || 'عميل VIP',
+        code: '884920',
+        bookingId: 'EE-2026-88',
+        car: 'Mercedes-Benz S500',
+        driverName: 'كابتن أحمد',
+        status: 'مؤكد',
+        note: 'رسالة تجريبية',
+        message: 'هذا اختبار حي لقالب البريد.'
+      },
+      otpCode: isOtpTpl ? '884920' : ''
+    });
+    try {
+      const result = await sendMail({ from: rendered.from, to, subject: rendered.subject, html: rendered.html, text: rendered.text });
+      res.json({ ok: true, provider: result?.provider || 'sent' });
+    } catch (err) {
+      res.status(502).json({ error: err.message || 'تعذر إرسال بريد الاختبار.' });
+    }
+  });
+
+  // ===== Manual Wallet & Coupons System =====
+  app.post('/api/admin/customers/:id/wallet', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
+    const wallet = app.locals.eeCustomerWallet;
+    if (!wallet) return res.status(503).json({ error: 'نظام المحفظة غير متاح.' });
+    const id = String(req.params.id || '').trim();
+    const mode = req.body?.mode === 'debit' ? 'debit' : 'credit';
+    const rawAmt = Math.abs(Number(req.body?.amountUsd) || 0);
+    const desc = String(req.body?.description || (mode === 'credit' ? 'شحن رصيد يدوي من الإدارة' : 'خصم يدوي من الإدارة')).trim();
+    if (!rawAmt) return res.status(400).json({ error: 'يرجى إدخال مبلغ صحيح أكبر من 0.' });
+    try {
+      const r = wallet.adjust(id, mode === 'debit' ? -rawAmt : rawAmt, {
+        type: mode,
+        description: desc,
+        adminEmail: req.adminUser.email
+      });
+      logAudit(req, req.adminUser, `wallet.${mode}`, id, `$${rawAmt} | ${desc}`);
+      res.json(r);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/admin/wallet/transactions', requireAuth, requirePermission('users.view'), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const wallet = app.locals.eeCustomerWallet;
+    res.json({ ok: true, transactions: wallet ? wallet.getAllTransactions(150) : [] });
+  });
+
+  function validateCouponInternal(rawCode, subtotalUsd) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) return { valid: false, error: 'أدخل كود الخصم.' };
+    const row = adminDb.prepare('SELECT * FROM coupons WHERE code = ?').get(code);
+    if (!row || !row.active) return { valid: false, error: 'كود الخصم غير صالح أو غير مفعّل.' };
+    if (row.expires_at && row.expires_at < new Date().toISOString().slice(0, 10)) {
+      return { valid: false, error: 'انتهت صلاحية كود الخصم.' };
+    }
+    if (row.usage_limit > 0 && row.used_count >= row.usage_limit) {
+      return { valid: false, error: 'تم استنفاد الحد الأقصى لاستخدام هذا الكود.' };
+    }
+    const sub = Math.max(0, Number(subtotalUsd) || 0);
+    if (row.min_order_usd > 0 && sub < row.min_order_usd) {
+      return { valid: false, error: `الحد الأدنى للطلب لاستخدام هذا الكود هو $${row.min_order_usd}.` };
+    }
+    let discountUsd = row.type === 'fixed' ? Number(row.value) : (sub * Number(row.value)) / 100;
+    if (row.max_discount_usd > 0) discountUsd = Math.min(discountUsd, Number(row.max_discount_usd));
+    discountUsd = Math.round(Math.min(sub, Math.max(0, discountUsd)) * 100) / 100;
+    return {
+      valid: true,
+      code: row.code,
+      type: row.type,
+      value: row.value,
+      discountUsd,
+      finalUsd: Math.max(0, Math.round((sub - discountUsd) * 100) / 100)
+    };
+  }
+
+  app.locals.eeCoupons = {
+    validate: validateCouponInternal,
+    consume(code) {
+      const c = String(code || '').trim().toUpperCase();
+      if (!c) return;
+      adminDb.prepare('UPDATE coupons SET used_count = used_count + 1 WHERE code = ?').run(c);
+    }
+  };
+
+  app.post('/api/coupons/validate', verifySameOrigin, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const r = validateCouponInternal(req.body?.code, req.body?.subtotalUsd);
+    if (!r.valid) return res.status(400).json({ ok: false, error: r.error });
+    res.json({ ok: true, ...r });
+  });
+
+  app.get('/api/admin/coupons', requireAuth, requirePermission('bookings.view'), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const rows = adminDb.prepare('SELECT * FROM coupons ORDER BY created_at DESC').all();
+    res.json({ ok: true, coupons: rows });
+  });
+
+  app.post('/api/admin/coupons', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    const b = req.body || {};
+    const code = String(b.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+    const type = b.type === 'fixed' ? 'fixed' : 'percent';
+    const value = Math.max(0.5, Number(b.value) || 0);
+    if (!code || !value) return res.status(400).json({ error: 'كود الخصم والقيمة مطلوبان.' });
+    adminDb.prepare(`
+      INSERT INTO coupons (code, type, value, max_discount_usd, min_order_usd, usage_limit, used_count, expires_at, active, notes, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, ?, ?)
+      ON CONFLICT(code) DO UPDATE SET type = excluded.type, value = excluded.value, max_discount_usd = excluded.max_discount_usd,
+        min_order_usd = excluded.min_order_usd, usage_limit = excluded.usage_limit, expires_at = excluded.expires_at, active = 1, notes = excluded.notes
+    `).run(
+      code, type, value, Math.max(0, Number(b.maxDiscountUsd) || 0), Math.max(0, Number(b.minOrderUsd) || 0),
+      Math.max(0, Number(b.usageLimit) || 0), String(b.expiresAt || '').trim().slice(0, 20),
+      String(b.notes || '').trim().slice(0, 200), new Date().toISOString()
+    );
+    logAudit(req, req.adminUser, 'coupons.save', code, `${type}:${value}`);
+    res.json({ ok: true, code });
+  });
+
+  app.patch('/api/admin/coupons/:code', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const active = req.body?.active ? 1 : 0;
+    adminDb.prepare('UPDATE coupons SET active = ? WHERE code = ?').run(active, code);
+    res.json({ ok: true });
+  });
+
+  app.delete('/api/admin/coupons/:code', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    adminDb.prepare('DELETE FROM coupons WHERE code = ?').run(code);
+    logAudit(req, req.adminUser, 'coupons.delete', code, 'حذف كود خصم');
+    res.json({ ok: true });
+  });
+
+  // ===== Full Dynamic Pricing Rules =====
+  const DEFAULT_PRICING_RULES = {
+    extraStopUsd: 8,
+    weeklyDiscountPct: 12,
+    weekendMultiplierPct: 0,
+    defaultDepositUsd: 250,
+    selfDriveDiscountPct: 20,
+    driverDailyAddonUsd: 35,
+    hourlyRateFactorPct: 22
+  };
+
+  function getPricingRules() {
+    const row = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'pricing_rules'").get();
+    if (!row) return DEFAULT_PRICING_RULES;
+    try { return { ...DEFAULT_PRICING_RULES, ...JSON.parse(row.value || '{}') }; } catch { return DEFAULT_PRICING_RULES; }
+  }
+
+  app.get('/api/pricing-rules', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, rules: getPricingRules() });
+  });
+
+  function getAdvisorLimitsConfig() {
+    const gRow = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'advisorGuestLimit'").get();
+    const bRow = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'advisorAccountBonus'").get();
+    const guestLimit = Math.max(0, Math.min(500, Number(gRow?.value ?? 5) || 0));
+    const accountBonus = Math.max(0, Math.min(500, Number(bRow?.value ?? 10) || 0));
+    return { guestLimit, accountBonus };
+  }
+
+  function resolveAdvisorUsageKey(req) {
+    const custSess = typeof app.locals.eeGetCustomerSession === 'function' ? app.locals.eeGetCustomerSession(req) : null;
+    if (custSess?.customer?.id) {
+      return { key: `cust:${custSess.customer.id}`, authenticated: true };
+    }
+    return { key: `guest:${getClientIp(req)}`, authenticated: false };
+  }
+
+  app.locals.eeAdvisorQuota = {
+    getStatus(req) {
+      const { guestLimit, accountBonus } = getAdvisorLimitsConfig();
+      const { key, authenticated } = resolveAdvisorUsageKey(req);
+      const row = adminDb.prepare('SELECT used_count FROM advisor_usage WHERE usage_key = ?').get(key);
+      const used = Number(row?.used_count || 0);
+      const limit = authenticated ? (guestLimit + accountBonus) : guestLimit;
+      return { used, limit, remaining: Math.max(0, limit - used), authenticated, guestLimit, accountBonus };
+    },
+    consume(req) {
+      const { key } = resolveAdvisorUsageKey(req);
+      const nowIso = new Date().toISOString();
+      adminDb.prepare(`
+        INSERT INTO advisor_usage (usage_key, used_count, updated_at) VALUES (?, 1, ?)
+        ON CONFLICT(usage_key) DO UPDATE SET used_count = used_count + 1, updated_at = excluded.updated_at
+      `).run(key, nowIso);
+      return this.getStatus(req);
+    }
+  };
+
+  app.put('/api/admin/pricing-rules', verifySameOrigin, requireAuth, requirePermission('settings.edit'), (req, res) => {
+    const b = req.body || {};
+    const cur = getPricingRules();
+    const next = {
+      extraStopUsd: Math.max(0, Number(b.extraStopUsd ?? cur.extraStopUsd) || 0),
+      weeklyDiscountPct: Math.max(0, Math.min(70, Number(b.weeklyDiscountPct ?? cur.weeklyDiscountPct) || 0)),
+      weekendMultiplierPct: Math.max(0, Math.min(100, Number(b.weekendMultiplierPct ?? cur.weekendMultiplierPct) || 0)),
+      defaultDepositUsd: Math.max(0, Number(b.defaultDepositUsd ?? cur.defaultDepositUsd) || 0),
+      selfDriveDiscountPct: Math.max(0, Math.min(70, Number(b.selfDriveDiscountPct ?? cur.selfDriveDiscountPct) || 0)),
+      driverDailyAddonUsd: Math.max(0, Number(b.driverDailyAddonUsd ?? cur.driverDailyAddonUsd) || 0),
+      hourlyRateFactorPct: Math.max(5, Math.min(100, Number(b.hourlyRateFactorPct ?? cur.hourlyRateFactorPct) || 22))
+    };
+    adminDb.prepare('INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+      .run('pricing_rules', JSON.stringify(next), new Date().toISOString());
+    logAudit(req, req.adminUser, 'pricing.rules', 'pricing_rules', JSON.stringify(next));
+    res.json({ ok: true, rules: next });
+  });
+
+  // ===== Dedicated Driver Portal & Isolated Driver Auth =====
+  try {
+    const uCols = adminDb.prepare('PRAGMA table_info(admin_users)').all().map((c) => c.name);
+    if (!uCols.includes('driver_availability')) adminDb.exec("ALTER TABLE admin_users ADD COLUMN driver_availability TEXT DEFAULT 'available'");
+  } catch {}
+
+  function setDriverCookie(res, rawToken, req) {
+    const isHttps = req.secure || String(req.headers['x-forwarded-proto'] || '').includes('https');
+    res.setHeader('Set-Cookie', `${DRIVER_SESSION_COOKIE}=${encodeURIComponent(rawToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}${isHttps ? '; Secure' : ''}`);
+  }
+
+  function clearDriverCookie(res) {
+    res.setHeader('Set-Cookie', `${DRIVER_SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+  }
+
+  function getDriverSessionUser(req) {
+    const cookies = parseCookies(req.headers.cookie || '');
+    const raw = cookies[DRIVER_SESSION_COOKIE];
+    if (raw) {
+      const h = hashToken(raw);
+      const nowIso = new Date().toISOString();
+      const row = adminDb.prepare(`
+        SELECT u.* FROM admin_sessions s
+        JOIN admin_users u ON u.id = s.user_id
+        WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1 AND u.role = 'driver'
+      `).get(h, nowIso);
+      if (row) return row;
+    }
+    // Also check active admin/staff session cookie (ee_admin_session)
+    const adminSess = getSessionUser(req);
+    if (adminSess && ['driver', 'developer', 'super_admin'].includes(adminSess.role)) {
+      return adminSess;
+    }
+    // Also authenticate seamlessly via the main /account session (Google / OTP / Password)
+    if (typeof app.locals.eeGetCustomerSession === 'function') {
+      const custSess = app.locals.eeGetCustomerSession(req);
+      const em = String(custSess?.customer?.email || '').trim().toLowerCase();
+      if (em) {
+        const drv = adminDb.prepare("SELECT * FROM admin_users WHERE LOWER(email) = ? AND active = 1 AND role IN ('driver', 'developer', 'super_admin')").get(em);
+        if (drv) return drv;
+      }
+    }
+    return null;
+  }
+
+  function requireDriverAuth(req, res, next) {
+    const drv = getDriverSessionUser(req);
+    if (!drv) return res.status(401).json({ error: 'يرجى تسجيل الدخول بحسابك للوصول إلى منصة السائقين.' });
+    req.driverUser = drv;
+    next();
+  }
+
+  app.get('/driver-login', (req, res) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.setHeader('Cache-Control', 'no-store');
+    if (getDriverSessionUser(req)) return res.redirect(302, '/driver');
+    return res.redirect(302, '/account?next=/driver');
+  });
+
+  app.get('/driver', (req, res) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.setHeader('Cache-Control', 'no-store');
+    if (!getDriverSessionUser(req)) return res.redirect(302, '/account?next=/driver');
+    res.sendFile(path.join(publicDir, 'driver.html'));
+  });
+
+  app.post('/api/driver/auth/login', verifySameOrigin, loginLimiter, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    if (!email || !password) return res.status(400).json({ error: 'يرجى إدخال البريد الإلكتروني وكلمة المرور.' });
+    const user = adminDb.prepare('SELECT * FROM admin_users WHERE email = ? AND active = 1').get(email);
+    if (!user || !verifyPassword(password, user.password_hash)) {
+      return res.status(401).json({ error: 'بيانات الدخول غير صحيحة أو الحساب معطّل.' });
+    }
+    if (user.role !== 'driver') {
+      return res.status(403).json({ error: 'هذه المنصة مخصصة للسائقين فقط. يرجى استخدام بوابة الإدارة (/login).' });
+    }
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const nowIso = new Date().toISOString();
+    const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+    adminDb.prepare('INSERT INTO admin_sessions (token_hash, user_id, expires_at, ip, user_agent, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(hashToken(rawToken), user.id, expiresAt, getClientIp(req), String(req.headers['user-agent'] || '').slice(0, 240), nowIso);
+    adminDb.prepare('UPDATE admin_users SET last_login_at = ? WHERE id = ?').run(nowIso, user.id);
+    setDriverCookie(res, rawToken, req);
+    logAudit(req, user, 'driver.login', user.email, 'دخول منصة السائقين');
+    res.json({ ok: true });
+  });
+
+  app.post('/api/driver/auth/logout', verifySameOrigin, (req, res) => {
+    const cookies = parseCookies(req.headers.cookie || '');
+    if (cookies[DRIVER_SESSION_COOKIE]) {
+      adminDb.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').run(hashToken(cookies[DRIVER_SESSION_COOKIE]));
+    }
+    clearDriverCookie(res);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/driver/me', requireDriverAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const drv = req.driverUser;
+    const ranksMap = getDriverRanksMap();
+    const fleet = readEditableJson(fleetPath, { cars: [] }).cars || [];
+    const assignedCar = fleet.find((c) => c.id === drv.assigned_car_id) || null;
+    res.json({
+      ok: true,
+      driver: {
+        id: drv.id,
+        name: drv.name,
+        email: drv.email,
+        phone: drv.phone || '',
+        rank: drv.driver_rank || 'certified_driver',
+        rankLabel: ranksMap[drv.driver_rank]?.label || 'سائق معتمد',
+        availability: drv.driver_availability || 'available',
+        assignedCar
+      }
+    });
+  });
+
+  app.patch('/api/driver/availability', verifySameOrigin, requireDriverAuth, (req, res) => {
+    const avail = ['available', 'busy', 'off_duty'].includes(req.body?.availability) ? req.body.availability : 'available';
+    adminDb.prepare('UPDATE admin_users SET driver_availability = ? WHERE id = ?').run(avail, req.driverUser.id);
+    res.json({ ok: true, availability: avail });
+  });
+
+  app.get('/api/driver/tasks', requireDriverAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const bdb = getBookingDb();
+    const rows = bdb.prepare(`
+      SELECT * FROM booking_requests
+      WHERE (driver_id = ? OR extra_drivers LIKE ?) AND status != 'cancelled'
+      ORDER BY CASE WHEN pickup_date = '' THEN 1 ELSE 0 END, pickup_date ASC, pickup_time ASC, created_at DESC LIMIT 200
+    `).all(req.driverUser.id, `%${req.driverUser.id}%`);
+    res.json({
+      ok: true,
+      tasks: rows.map((row) => {
+        let details = {};
+        let extraCars = [];
+        try { details = JSON.parse(row.details); } catch {}
+        try { extraCars = JSON.parse(row.extra_cars || '[]'); } catch {}
+        return {
+          id: row.id,
+          status: row.status || 'pending',
+          driverStatus: row.driver_status || 'assigned',
+          carName: row.car_name || details.car || '',
+          extraCars: Array.isArray(extraCars) ? extraCars : [],
+          serviceType: row.service_type || 'car',
+          pickupDate: row.pickup_date || '',
+          pickupTime: row.pickup_time || '',
+          pickupLocation: row.pickup_location || '',
+          dropoffLocation: row.dropoff_location || '',
+          customerName: details.name || 'عميل VIP',
+          customerPhone: details.phone || '',
+          flightTicket: details.flightTicket || '',
+          passengers: details.passengers || '',
+          luggage: details.luggage || '',
+          staffNotes: row.staff_notes || '',
+          detailsText: details.details || ''
+        };
+      })
+    });
+  });
+
+  app.patch('/api/driver/tasks/:id/status', verifySameOrigin, requireDriverAuth, (req, res) => {
+    const id = String(req.params.id || '').trim();
+    const driverStatus = String(req.body?.driverStatus || '').trim();
+    if (!DRIVER_TASK_STATUSES.includes(driverStatus)) {
+      return res.status(400).json({ error: 'حالة المهمة غير صالحة.' });
+    }
+    const bdb = getBookingDb();
+    const existing = bdb.prepare('SELECT * FROM booking_requests WHERE id = ?').get(id);
+    if (!existing) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+    if (existing.driver_id !== req.driverUser.id && !String(existing.extra_drivers || '').includes(req.driverUser.id)) {
+      return res.status(403).json({ error: 'هذه المهمة غير مسندة إليك.' });
+    }
+    let nextNotes = existing.staff_notes || '';
+    const note = String(req.body?.note || '').trim().slice(0, 300);
+    if (note) {
+      const stamp = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+      nextNotes = `${nextNotes ? nextNotes + '\n' : ''}[السائق ${req.driverUser.name} ${stamp}]: ${note}`.slice(-1000);
+    }
+    bdb.prepare('UPDATE booking_requests SET driver_status = ?, staff_notes = ? WHERE id = ?').run(driverStatus, nextNotes, id);
+    logAudit(req, req.driverUser, 'driver.portal_task_update', id, driverStatus);
+    res.json({ ok: true, id, driverStatus, staffNotes: nextNotes });
+  });
+
+  app.get('/api/driver/chats', requireDriverAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const svc = app.locals.eeDriverChatService;
+    if (!svc) return res.json({ ok: true, threads: [] });
+    const rows = svc.listForDriver(req.driverUser.id);
+    res.json({
+      ok: true,
+      threads: rows.map((r) => ({
+        id: r.id,
+        subject: r.subject,
+        category: r.category,
+        customerName: r.customer_name,
+        customerPhone: r.customer_phone || '',
+        status: r.status,
+        updatedAt: r.updated_at
+      }))
+    });
+  });
+
+  app.get('/api/driver/chats/:id/messages', requireDriverAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const svc = app.locals.eeDriverChatService;
+    if (!svc) return res.status(404).json({ error: 'غير متاح' });
+    const data = svc.getMessages(req.driverUser.id, String(req.params.id || '').trim());
+    if (!data) return res.status(404).json({ error: 'المحادثة غير موجودة أو غير موجهة لك.' });
+    res.json({ ok: true, ...data });
+  });
+
+  app.post('/api/driver/chats/:id/messages', verifySameOrigin, requireDriverAuth, async (req, res) => {
+    const svc = app.locals.eeDriverChatService;
+    if (!svc) return res.status(503).json({ error: 'غير متاح' });
+    const body = String(req.body?.message || '').trim().slice(0, 2000);
+    if (!body) return res.status(400).json({ error: 'يرجى كتابة الرسالة.' });
+    const out = await svc.reply(req.driverUser, String(req.params.id || '').trim(), body);
+    if (!out) return res.status(404).json({ error: 'المحادثة غير موجودة.' });
+    res.json(out);
+  });
+
+  app.post('/api/driver/chats/ops', verifySameOrigin, requireDriverAuth, (req, res) => {
+    const svc = app.locals.eeDriverChatService;
+    if (!svc) return res.status(503).json({ error: 'غير متاح' });
+    const subject = String(req.body?.subject || '').trim().slice(0, 140) || 'تواصل مباشر مع الإدارة';
+    const body = String(req.body?.message || '').trim().slice(0, 2000);
+    if (!body) return res.status(400).json({ error: 'يرجى كتابة نص الرسالة.' });
+    const id = svc.createOpsDm(req.driverUser, subject, body);
+    res.json({ ok: true, id });
   });
 };

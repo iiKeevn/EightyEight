@@ -32,9 +32,15 @@
     if (e.target === modalBackdrop) closeAccModal();
   });
 
-  function navigateAfterAuth(customerObj) {
+  async function navigateAfterAuth(customerObj) {
+    if (nextUrl === '/driver' && customerObj?.isAdmin && ['driver', 'developer', 'super_admin'].includes(customerObj.adminRole)) {
+      try {
+        const chk = await fetch('/api/driver/me', { cache: 'no-store' });
+        if (chk.ok) { window.location.replace('/driver'); return; }
+      } catch {}
+    }
     if (nextUrl === '/admin' && customerObj?.isAdmin) {
-      window.location.replace('/admin');
+      window.location.replace(customerObj.adminRole === 'driver' ? '/driver' : '/admin');
       return;
     }
     window.location.reload();
@@ -99,6 +105,10 @@
 
     if (errorParam === 'registration_disabled') {
       showMsg('إنشاء الحسابات الجديدة متوقف حالياً من الإدارة.', true);
+    } else if (errorParam === 'account_suspended') {
+      showMsg('هذا الحساب موقوف حالياً. تواصل مع الإدارة للمساعدة.', true);
+    } else if (errorParam === 'google_already_linked') {
+      showMsg('حساب Google هذا مرتبط بحساب آخر بالفعل.', true);
     } else if (errorParam) {
       showMsg('تعذر إتمام تسجيل الدخول عبر Google، يرجى المحاولة مرة أخرى.', true);
     }
@@ -306,10 +316,13 @@
   }
 
   async function renderDashboard(customer, deniedAdmin = false) {
-    const [bookingsData, sessionsData] = await Promise.all([
+    const [bookingsData, sessionsData, walletData] = await Promise.all([
       api('/api/customer/bookings').catch(() => ({ bookings: [], refunds: [] })),
-      api('/api/customer/sessions').catch(() => ({ sessions: [] }))
+      api('/api/customer/sessions').catch(() => ({ sessions: [] })),
+      api('/api/customer/wallet').catch(() => ({ balanceUsd: customer.walletBalanceUsd || 0, transactions: [] }))
     ]);
+    const walletBal = Number(walletData?.balanceUsd ?? customer.walletBalanceUsd ?? 0);
+    const walletTx = Array.isArray(walletData?.transactions) ? walletData.transactions : [];
     let sessions = sessionsData.sessions || [];
     const countries = getCountryList();
     const { dial, iso, localNum } = splitPhoneAndDial(customer.phone, customer.phoneCountry);
@@ -326,9 +339,14 @@
     const currentCountryUpper = String(customer.country || 'EG').toUpperCase();
     const countryObj = countries.find((c) => c.iso.toUpperCase() === currentCountryUpper) || countries[0];
 
+    const _qp = new URLSearchParams(window.location.search);
+    const _linked = _qp.get('linked');
+    const _err = _qp.get('error');
     root.innerHTML = `
       <div class="acc-dash">
         ${deniedAdmin ? '<div class="acc-msg show err">حسابك مسجل بنجاح كعميل، ولا يمتلك صلاحية الوصول إلى لوحة الإدارة.</div>' : ''}
+        ${_linked === 'google' ? '<div class="acc-msg show ok">تم ربط حساب Google بحسابك بنجاح.</div>' : ''}
+        ${_err === 'google_already_linked' ? '<div class="acc-msg show err">حساب Google هذا مرتبط بحساب آخر بالفعل.</div>' : _err ? '<div class="acc-msg show err">تعذر إتمام الربط عبر Google، يرجى المحاولة مرة أخرى.</div>' : ''}
 
         <section class="acc-profile-card ticks">
           <span class="tk" aria-hidden="true"></span>
@@ -356,8 +374,9 @@
             </div>
           </div>
           <div class="acc-profile-actions">
-            ${customer.isAdmin ? `<a href="/admin" class="btn btn-primary" style="text-decoration:none;">${customer.adminRole === 'driver' ? 'مهام السائق وجدولي' : 'لوحة الإدارة'}</a>` : ''}
+            ${customer.isAdmin ? `<a href="${customer.adminRole === 'driver' ? '/driver' : '/admin'}" class="btn btn-primary" style="text-decoration:none;">${customer.adminRole === 'driver' ? 'منصة السائق ومهامي' : 'لوحة الإدارة'}</a>` : ''}
             <a href="/booking" class="btn ${customer.isAdmin ? 'btn-copy' : 'btn-primary'}" style="text-decoration:none;">حجز جديد</a>
+            ${!customer.hasGoogle ? '<a href="/api/customer/auth/google?mode=link" class="btn-copy" style="text-decoration:none;">ربط بـ Google</a>' : (customer.hasPassword ? '<button type="button" id="custUnlinkGoogleBtn" class="btn-copy">فك ربط Google</button>' : '')}
             <button type="button" id="custLogoutBtn" class="btn-copy">تسجيل الخروج</button>
           </div>
         </section>
@@ -375,54 +394,73 @@
             <span class="acc-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg></span>
             <div><strong id="accDevicesCount">${esc(sessions.length)}</strong><span>الأجهزة النشطة الآن</span></div>
           </div>
+          <div class="acc-stat">
+            <span class="acc-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg></span>
+            <div><strong dir="ltr" style="color:#eebc45;">$${esc(walletBal)}</strong><span>رصيد المحفظة</span></div>
+          </div>
         </div>
 
-        <section class="acc-list-card">
-          <form id="custProfileForm" class="acc-settings-form">
-            <h3 class="acc-settings-title">إعدادات الحساب</h3>
-            <div class="acc-profile-fields">
-              <div class="field">
-                <label for="pfName">الاسم الكامل</label>
-                <input type="text" id="pfName" class="ee-input" value="${esc(customer.name)}" required>
+        <div class="acc-settings-grid">
+          <section class="acc-settings-card">
+            <div class="acc-card-head">
+              <span class="acc-card-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg></span>
+              <div>
+                <h3>إعدادات الحساب والأمان</h3>
+                <small>الاسم الكامل، الدولة، الجوال والتحقق الأمني</small>
               </div>
-              <div class="field">
-                <label id="pfCountryLabel">الدولة</label>
-                <div class="acc-country-wrap" id="accCountryWrap">
-                  <input type="hidden" id="pfCountry" value="${esc(countryObj.iso.toUpperCase())}">
-                  <button type="button" class="acc-country-btn" id="accCountryBtn" aria-labelledby="pfCountryLabel accCountryLabel" aria-haspopup="listbox" aria-expanded="false">
-                    <span class="acc-country-val">
-                      <img class="acc-country-flag" id="accCountryFlag" src="https://flagcdn.com/w40/${esc(countryObj.iso)}.png" alt="${esc(countryObj.iso.toUpperCase())}">
-                      <span id="accCountryLabel">${esc(countryObj.name)}</span>
-                    </span>
-                    <svg class="acc-country-chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                  </button>
-                  <div class="acc-country-menu" id="accCountryMenu" role="listbox">
-                    <input type="search" class="ee-input acc-country-search" id="accCountrySearch" placeholder="ابحث عن الدولة...">
-                    <div class="acc-country-list" id="accCountryList"></div>
+            </div>
+            <form id="custProfileForm" class="acc-settings-form">
+              <div class="acc-profile-fields">
+                <div class="field">
+                  <label for="pfName">الاسم الكامل</label>
+                  <input type="text" id="pfName" class="ee-input" value="${esc(customer.name)}" required>
+                </div>
+                <div class="field">
+                  <label id="pfCountryLabel">الدولة</label>
+                  <div class="acc-country-wrap" id="accCountryWrap">
+                    <input type="hidden" id="pfCountry" value="${esc(countryObj.iso.toUpperCase())}">
+                    <button type="button" class="acc-country-btn" id="accCountryBtn" aria-labelledby="pfCountryLabel accCountryLabel" aria-haspopup="listbox" aria-expanded="false">
+                      <span class="acc-country-val">
+                        <img class="acc-country-flag" id="accCountryFlag" src="https://flagcdn.com/w40/${esc(countryObj.iso)}.png" alt="${esc(countryObj.iso.toUpperCase())}">
+                        <span id="accCountryLabel">${esc(countryObj.name)}</span>
+                      </span>
+                      <svg class="acc-country-chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </button>
+                    <div class="acc-country-menu" id="accCountryMenu" role="listbox">
+                      <input type="search" class="ee-input acc-country-search" id="accCountrySearch" placeholder="ابحث عن الدولة...">
+                      <div class="acc-country-list" id="accCountryList"></div>
+                    </div>
                   </div>
                 </div>
+                <div class="field acc-profile-phone">
+                  <label for="pfPhone">رقم الجوال</label>
+                  <input type="tel" id="pfPhone" data-ee-phone data-dial-code="${esc(dial)}" data-iso="${esc(iso)}" class="ee-input" dir="ltr" value="${esc(localNum)}" placeholder="114 200 9426">
+                </div>
               </div>
-              <div class="field acc-profile-phone">
-                <label for="pfPhone">رقم الجوال</label>
-                <input type="tel" id="pfPhone" data-ee-phone data-dial-code="${esc(dial)}" data-iso="${esc(iso)}" class="ee-input" dir="ltr" value="${esc(localNum)}" placeholder="114 200 9426">
+              <div class="acc-security-row">
+                <label class="acc-toggle-card">
+                  <span><strong style="display:block;font-size:13.5px;">التحقق عند تسجيل الدخول (OTP)</strong><small style="color:var(--titanium-dim);">اطلب رمز تحقق بعد إدخال كلمة المرور.</small></span>
+                  <span class="acc-switch">
+                    <input type="checkbox" id="pfOtpEnabled" ${customer.otpEnabled !== false ? 'checked' : ''}>
+                    <span class="acc-switch-track" aria-hidden="true"></span>
+                  </span>
+                </label>
               </div>
-            </div>
-            <h4 class="acc-security-title">الأمان</h4>
-            <div class="acc-security-row">
-              <label class="acc-toggle-card">
-                <span><strong style="display:block;font-size:13.5px;">التحقق عند تسجيل الدخول</strong><small style="color:var(--titanium-dim);">اطلب رمز تحقق بعد إدخال كلمة المرور.</small></span>
-                <span class="acc-switch">
-                  <input type="checkbox" id="pfOtpEnabled" ${customer.otpEnabled !== false ? 'checked' : ''}>
-                  <span class="acc-switch-track" aria-hidden="true"></span>
-                </span>
-              </label>
-              <button type="submit" class="btn btn-primary">حفظ الإعدادات</button>
-            </div>
-            <div id="profMsg" class="acc-msg" role="status"></div>
-          </form>
+              <div class="acc-form-actions">
+                <button type="submit" class="btn btn-primary">حفظ الإعدادات</button>
+              </div>
+              <div id="profMsg" class="acc-msg" role="status"></div>
+            </form>
+          </section>
 
-          <div class="acc-password-section">
-            <h4>${customer.hasPassword ? 'تغيير كلمة المرور' : 'تعيين كلمة مرور للحساب'}</h4>
+          <section class="acc-settings-card">
+            <div class="acc-card-head">
+              <span class="acc-card-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
+              <div>
+                <h4>${customer.hasPassword ? 'تغيير كلمة المرور' : 'تعيين كلمة مرور للحساب'}</h4>
+                <small>استخدم كلمة مرور قوية لا تقل عن 8 أحرف</small>
+              </div>
+            </div>
             <form id="custPassForm" class="acc-settings-form">
               <div class="acc-password-fields">
                 ${customer.hasPassword ? `
@@ -436,11 +474,13 @@
                   <input type="password" id="pfNewPass" class="ee-input" dir="ltr" autocomplete="new-password" required>
                 </div>
               </div>
-              <button type="submit" class="btn-copy acc-password-submit">${customer.hasPassword ? 'تحديث كلمة المرور' : 'حفظ كلمة المرور'}</button>
+              <div class="acc-form-actions">
+                <button type="submit" class="btn-copy acc-password-submit">${customer.hasPassword ? 'تحديث كلمة المرور' : 'حفظ كلمة المرور'}</button>
+              </div>
               <div id="passMsg" class="acc-msg" role="status"></div>
             </form>
-          </div>
-        </section>
+          </section>
+        </div>
 
         <section class="acc-list-card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
@@ -468,6 +508,27 @@
               <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
               <span>لا توجد حجوزات مرتبطة بحسابك حتى الآن.</span>
               <a href="/booking" class="btn btn-primary" style="text-decoration:none;height:40px;padding:0 18px;font-size:13px;">ابدأ حجزك الأول</a>
+            </div>
+          `}
+        </section>
+
+        <section class="acc-list-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <h3 style="margin:0;color:var(--ice);">محفظة العميل (<bdi dir="ltr">$${esc(walletBal)}</bdi>)</h3>
+            <span style="font-size:12px;color:var(--titanium-dim);">يُضاف الرصيد يدوياً من الإدارة ويمكن استخدامه مباشرة في الحجوزات</span>
+          </div>
+          ${walletTx.length ? walletTx.map((tx) => `
+            <div class="acc-item" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px;">
+              <div>
+                <strong style="color:${tx.type === 'credit' ? '#34d399' : '#f87171'};" dir="ltr">${tx.type === 'credit' ? '+' : '-'}$${esc(tx.amount_usd)}</strong>
+                <span style="margin-inline-start:8px;color:var(--titanium);">${esc(tx.description || (tx.type === 'credit' ? 'إضافة رصيد' : 'خصم حجز'))}</span>
+              </div>
+              <div style="font-size:12px;color:var(--titanium-dim);" dir="ltr">الرصيد بعد العملية: $${esc(tx.balance_after)} · ${esc(String(tx.created_at || '').slice(0, 10))}</div>
+            </div>
+          `).join('') : `
+            <div class="acc-empty">
+              <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+              <span>لا توجد حركات مالية في المحفظة حتى الآن.</span>
             </div>
           `}
         </section>
@@ -807,6 +868,16 @@
       }
     });
 
+    document.getElementById('custUnlinkGoogleBtn')?.addEventListener('click', async () => {
+      try {
+        await api('/api/customer/auth/google/unlink', { method: 'POST' });
+        showMsg('تم فك ربط حساب Google بنجاح.');
+        setTimeout(() => window.location.reload(), 650);
+      } catch (err) {
+        showMsg(err.message || 'تعذر فك ربط Google', true);
+      }
+    });
+
     document.getElementById('custLogoutBtn').addEventListener('click', async () => {
       await api('/api/customer/auth/logout', { method: 'POST' });
       window.location.reload();
@@ -818,8 +889,14 @@
     try {
       const me = await api('/api/customer/auth/me');
       if (me.authenticated && me.customer) {
+        if (nextUrl === '/driver' && me.customer.isAdmin && ['driver', 'developer', 'super_admin'].includes(me.customer.adminRole)) {
+          try {
+            const chk = await fetch('/api/driver/me', { cache: 'no-store' });
+            if (chk.ok) { window.location.replace('/driver'); return; }
+          } catch {}
+        }
         if (nextUrl === '/admin' && me.customer.isAdmin) {
-          window.location.replace('/admin');
+          window.location.replace(me.customer.adminRole === 'driver' ? '/driver' : '/admin');
           return;
         }
         await renderDashboard(me.customer, nextUrl === '/admin' && !me.customer.isAdmin);

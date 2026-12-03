@@ -297,6 +297,9 @@
     }
 
     sel.addEventListener('change', sync);
+    if ('MutationObserver' in window) {
+      new MutationObserver(sync).observe(sel, { childList: true });
+    }
     trigger.addEventListener('click', (e) => {
       e.stopPropagation();
       if (sel.disabled) return;
@@ -337,7 +340,20 @@
   function enhanceControls(root = document) {
     if (!root) return;
     root.querySelectorAll('input[type="number"]').forEach(enhanceNumberInput);
-    root.querySelectorAll('select.adm-select').forEach(enhanceSelectEl);
+    root.querySelectorAll('select:not([data-native-select])').forEach(enhanceSelectEl);
+  }
+
+  if ('MutationObserver' in window) {
+    const startObs = () => {
+      enhanceControls(document);
+      let obsT = null;
+      new MutationObserver(() => {
+        clearTimeout(obsT);
+        obsT = setTimeout(() => enhanceControls(document), 30);
+      }).observe(document.body, { childList: true, subtree: true });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startObs);
+    else startObs();
   }
 
   window.AdmUI = {

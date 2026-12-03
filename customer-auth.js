@@ -164,7 +164,9 @@ module.exports = function registerCustomerAuth(app, options) {
 
   async function sendCustomerEmail({ from, to, subject, html, text }) {
     const cfg = getConfig();
-    const senderFrom = from || cfg.mailFrom;
+    const mailCfg = typeof app.locals.eeGetEmailConfig === 'function' ? app.locals.eeGetEmailConfig() : null;
+    const defaultFrom = mailCfg ? `${mailCfg.fromName} <${mailCfg.fromPrefix}@88eg.xyz>` : cfg.mailFrom;
+    const senderFrom = from || defaultFrom;
     if (cfg.resendApiKey) {
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -215,6 +217,15 @@ module.exports = function registerCustomerAuth(app, options) {
   }
 
   function buildOtpEmailHtml(name, code, purpose) {
+    if (typeof app.locals.eeRenderBrandedEmail === 'function') {
+      const tplKey = purpose === 'login_otp' ? 'otp_login' : purpose === 'kick_session' ? 'otp_device' : 'otp_verify';
+      const rendered = app.locals.eeRenderBrandedEmail({
+        templateKey: tplKey,
+        vars: { name: name || 'عميلنا العزيز', code },
+        otpCode: code
+      });
+      return rendered.html;
+    }
     let title = 'تأكيد البريد الإلكتروني';
     let desc = 'أهلاً بك في EIGHTY EIGHT! استخدم الرمز التالي لتأكيد بريدك الإلكتروني:';
     if (purpose === 'login_otp') {
@@ -322,6 +333,22 @@ module.exports = function registerCustomerAuth(app, options) {
   if (!custCols.includes('phone_country')) db.exec("ALTER TABLE customers ADD COLUMN phone_country TEXT DEFAULT '+20'");
   if (!custCols.includes('avatar_style')) db.exec("ALTER TABLE customers ADD COLUMN avatar_style TEXT DEFAULT 'default'");
   if (!custCols.includes('google_avatar_url')) db.exec("ALTER TABLE customers ADD COLUMN google_avatar_url TEXT DEFAULT ''");
+  if (!custCols.includes('suspended')) db.exec('ALTER TABLE customers ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0');
+  if (!custCols.includes('wallet_balance_usd')) db.exec('ALTER TABLE customers ADD COLUMN wallet_balance_usd REAL NOT NULL DEFAULT 0');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS wallet_transactions (
+      id TEXT PRIMARY KEY,
+      customer_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      amount_usd REAL NOT NULL,
+      balance_after REAL NOT NULL,
+      description TEXT DEFAULT '',
+      admin_email TEXT DEFAULT '',
+      booking_id TEXT DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_wallet_tx_cust ON wallet_transactions(customer_id, created_at);
+  `);
   try {
     db.exec("UPDATE customers SET google_avatar_url = avatar_url WHERE google_sub IS NOT NULL AND avatar_url LIKE 'http%' AND (google_avatar_url IS NULL OR google_avatar_url = '')");
   } catch {}
@@ -338,12 +365,13 @@ module.exports = function registerCustomerAuth(app, options) {
     const row = db.prepare(`
       SELECT s.token_hash, s.created_at, s.expires_at, s.ip, s.user_agent, s.device_label, s.last_seen_at,
              c.id, c.email, c.name, c.phone, c.country, c.phone_country, c.avatar_url, c.avatar_style, c.google_avatar_url,
-             c.email_verified, c.google_sub, c.password_hash, c.otp_enabled, c.two_factor_enabled
+             c.email_verified, c.google_sub, c.password_hash, c.otp_enabled, c.two_factor_enabled,
+             COALESCE(c.suspended, 0) AS suspended, COALESCE(c.wallet_balance_usd, 0) AS wallet_balance_usd
       FROM customer_sessions s
       JOIN customers c ON c.id = s.customer_id
       WHERE s.token_hash = ? AND s.expires_at > ?
     `).get(sha256(rawToken), nowIso);
-    if (!row) return null;
+    if (!row || row.suspended) return null;
     // Enforce hard 7-day cap from created_at even if clock/DB differed
     if (Date.now() - new Date(row.created_at).getTime() > SESSION_TTL_MS) {
       db.prepare('DELETE FROM customer_sessions WHERE token_hash = ?').run(row.token_hash);
@@ -447,6 +475,7 @@ module.exports = function registerCustomerAuth(app, options) {
         hasPassword: Boolean(c.password_hash),
         otpEnabled: c.otp_enabled !== 0,
         twoFactorEnabled: Boolean(c.two_factor_enabled),
+        walletBalanceUsd: Math.round((Number(c.wallet_balance_usd) || 0) * 100) / 100,
         sessionExpiresAt: c.expires_at,
         isAdmin: Boolean(adminMatch),
         adminRole: adminMatch?.role || null,
@@ -675,7 +704,11 @@ module.exports = function registerCustomerAuth(app, options) {
     const verifier = base64Url(crypto.randomBytes(32));
     const challenge = base64Url(crypto.createHash('sha256').update(verifier).digest());
 
-    const payload = JSON.stringify({ state, verifier, redirectUri, exp: Date.now() + 10 * 60 * 1000 });
+    const mode = req.query.mode === 'link' ? 'link' : 'login';
+    const nextRaw = String(req.query.next || '').trim();
+    const safeNext = /^\/[a-zA-Z0-9/_-]*$/.test(nextRaw) ? nextRaw : '/account';
+    const loggedCust = mode === 'link' ? getCustomerSession(req) : null;
+    const payload = JSON.stringify({ state, verifier, redirectUri, mode, linkUserId: loggedCust?.id || '', next: safeNext, exp: Date.now() + 10 * 60 * 1000 });
     const sig = sha256(payload + cfg.googleClientSecret);
     res.setHeader('Set-Cookie', `${OAUTH_STATE_COOKIE}=${encodeURIComponent(base64Url(Buffer.from(payload)) + '.' + sig)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600`);
 
@@ -735,7 +768,21 @@ module.exports = function registerCustomerAuth(app, options) {
       let customer = db.prepare('SELECT * FROM customers WHERE google_sub = ? OR email = ?').get(profile.sub, email);
       const nowIso = new Date().toISOString();
       const shouldPreserveCustomAvatar = customer && customer.avatar_style && !['default', 'google'].includes(customer.avatar_style);
+      if (saved.mode === 'link' && saved.linkUserId) {
+        const conflict = db.prepare('SELECT id FROM customers WHERE google_sub = ? AND id != ?').get(profile.sub, saved.linkUserId);
+        if (conflict) return res.redirect('/account?error=google_already_linked');
+        const linkCust = db.prepare('SELECT * FROM customers WHERE id = ?').get(saved.linkUserId);
+        if (!linkCust) return res.redirect('/account?error=google_failed');
+        const googlePic = profile.picture || linkCust.google_avatar_url || '';
+        const keepCustom = linkCust.avatar_style && !['default', 'google'].includes(linkCust.avatar_style);
+        const nextAvatar = keepCustom ? linkCust.avatar_url : (googlePic || linkCust.avatar_url || '');
+        db.prepare('UPDATE customers SET google_sub = ?, avatar_url = ?, google_avatar_url = ?, email_verified = 1 WHERE id = ?')
+          .run(profile.sub, nextAvatar, googlePic, linkCust.id);
+        return res.redirect('/account?linked=google');
+      }
+
       if (customer) {
+        if (customer.suspended) return res.redirect('/account?error=account_suspended');
         const googlePic = profile.picture || customer.google_avatar_url || '';
         const nextAvatar = shouldPreserveCustomAvatar ? customer.avatar_url : (googlePic || customer.avatar_url || '');
         db.prepare('UPDATE customers SET google_sub = ?, name = ?, avatar_url = ?, google_avatar_url = ?, email_verified = 1 WHERE id = ?')
@@ -753,10 +800,21 @@ module.exports = function registerCustomerAuth(app, options) {
       }
 
       createCustomerSession(res, req, customer.id);
-      res.redirect('/account');
+      const targetNext = typeof saved.next === 'string' && /^\/[a-zA-Z0-9/_-]*$/.test(saved.next) ? saved.next : '/account';
+      res.redirect(targetNext);
     } catch {
       res.redirect('/account?error=google_failed');
     }
+  });
+
+  app.post('/api/customer/auth/google/unlink', verifySameOrigin, (req, res) => {
+    const cust = getCustomerSession(req);
+    if (!cust) return res.status(401).json({ error: 'غير مسجل الدخول' });
+    if (!cust.password_hash) {
+      return res.status(400).json({ error: 'أضف كلمة مرور لحسابك أولاً قبل فك ربط Google.' });
+    }
+    db.prepare("UPDATE customers SET google_sub = NULL, google_avatar_url = '', avatar_style = CASE WHEN avatar_style = 'google' THEN 'default' ELSE avatar_style END WHERE id = ?").run(cust.id);
+    res.json({ ok: true });
   });
 
   app.post('/api/customer/auth/logout', verifySameOrigin, (req, res) => {
@@ -955,6 +1013,51 @@ module.exports = function registerCustomerAuth(app, options) {
   });
 
   // ===== Customer My Bookings & Refund Requests =====
+  app.locals.eeCustomerWallet = {
+    getBalance(customerId) {
+      const r = db.prepare('SELECT COALESCE(wallet_balance_usd, 0) AS b FROM customers WHERE id = ?').get(String(customerId || ''));
+      return Math.round((Number(r?.b) || 0) * 100) / 100;
+    },
+    adjust(customerId, deltaUsd, { type = 'credit', description = '', adminEmail = '', bookingId = '' } = {}) {
+      const cid = String(customerId || '').trim();
+      const row = db.prepare('SELECT id, COALESCE(wallet_balance_usd, 0) AS b FROM customers WHERE id = ?').get(cid);
+      if (!row) throw new Error('العميل غير موجود.');
+      const amt = Math.round((Number(deltaUsd) || 0) * 100) / 100;
+      if (!amt) throw new Error('المبلغ يجب أن لا يساوي صفراً.');
+      const next = Math.round((Number(row.b) + amt) * 100) / 100;
+      if (next < 0) throw new Error('رصيد المحفظة غير كافٍ لهذه العملية.');
+      db.prepare('UPDATE customers SET wallet_balance_usd = ? WHERE id = ?').run(next, cid);
+      const txId = crypto.randomUUID();
+      db.prepare(`
+        INSERT INTO wallet_transactions (id, customer_id, type, amount_usd, balance_after, description, admin_email, booking_id, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(txId, cid, type, amt, next, String(description || '').slice(0, 220), String(adminEmail || '').slice(0, 120), String(bookingId || '').slice(0, 80), new Date().toISOString());
+      return { ok: true, txId, balanceUsd: next };
+    },
+    getTransactions(customerId, limit = 50) {
+      return db.prepare('SELECT * FROM wallet_transactions WHERE customer_id = ? ORDER BY created_at DESC LIMIT ?').all(String(customerId || ''), limit);
+    },
+    getAllTransactions(limit = 120) {
+      return db.prepare(`
+        SELECT w.*, c.name AS customer_name, c.email AS customer_email
+        FROM wallet_transactions w
+        LEFT JOIN customers c ON c.id = w.customer_id
+        ORDER BY w.created_at DESC LIMIT ?
+      `).all(limit);
+    }
+  };
+
+  app.get('/api/customer/wallet', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const cust = getCustomerSession(req);
+    if (!cust) return res.status(401).json({ error: 'يرجى تسجيل الدخول' });
+    res.json({
+      ok: true,
+      balanceUsd: Math.round((Number(cust.wallet_balance_usd) || 0) * 100) / 100,
+      transactions: app.locals.eeCustomerWallet.getTransactions(cust.id, 60)
+    });
+  });
+
   app.get('/api/customer/bookings', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const c = getCustomerSession(req);
@@ -991,10 +1094,10 @@ module.exports = function registerCustomerAuth(app, options) {
     res.json({ ok: true, bookings, refunds });
   });
 
-  // ===== Cloudflare Email Worker Inbound Webhook (@88eg.xyz) =====
-  app.post('/api/webhooks/inbound-email', (req, res) => {
+  // ===== Cloudflare Email Worker & Resend Inbound Webhook (@88eg.xyz) =====
+  app.post('/api/webhooks/inbound-email', async (req, res) => {
     const cfg = getConfig();
-    const provided = String(req.get('x-webhook-secret') || '');
+    const provided = String(req.get('x-webhook-secret') || req.query?.secret || req.get('authorization')?.replace(/^Bearer\s+/i, '') || '').trim();
     if (!cfg.inboundEmailSecret || cfg.inboundEmailSecret.length < 16) {
       return res.status(503).json({ error: 'Inbound webhook secret not configured.' });
     }
@@ -1003,12 +1106,41 @@ module.exports = function registerCustomerAuth(app, options) {
     if (!crypto.timingSafeEqual(a, b)) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
-    const fromEmail = String(req.body?.from || '').trim().slice(0, 180);
-    const fromName = String(req.body?.fromName || '').trim().slice(0, 120);
-    const toEmail = String(req.body?.to || 'info@88eg.xyz').trim().slice(0, 180);
-    const subject = String(req.body?.subject || '(بدون عنوان)').trim().slice(0, 240);
-    const textBody = String(req.body?.text || '').slice(0, 8000);
-    const htmlBody = String(req.body?.html || '').slice(0, 12000);
+
+    // Support both Resend `email.received` webhook and Cloudflare Email Worker JSON
+    const isResendEvent = req.body?.type === 'email.received' && req.body?.data;
+    const payload = isResendEvent ? req.body.data : (req.body || {});
+
+    const parseAddr = (raw) => {
+      const s = String(Array.isArray(raw) ? raw[0] : (raw || '')).trim();
+      const m = s.match(/^(.*?)\s*<([^>]+)>$/);
+      if (m) return { name: m[1].replace(/["']/g, '').trim(), email: m[2].trim().toLowerCase() };
+      return { name: '', email: s.toLowerCase() };
+    };
+
+    const fromParsed = parseAddr(payload.from);
+    const toParsed = parseAddr(payload.to || 'info@88eg.xyz');
+    const fromEmail = fromParsed.email.slice(0, 180);
+    const fromName = String(payload.fromName || fromParsed.name || '').trim().slice(0, 120);
+    const toEmail = (toParsed.email || 'info@88eg.xyz').slice(0, 180);
+    const subject = String(payload.subject || '(بدون عنوان)').trim().slice(0, 240);
+    let textBody = String(payload.text || '').slice(0, 20000);
+    let htmlBody = String(payload.html || '').slice(0, 40000);
+
+    // If Resend webhook sent only email_id metadata, try fetching full body from Resend Receiving API
+    if (isResendEvent && payload.email_id && !textBody && !htmlBody && cfg.resendApiKey) {
+      try {
+        const r = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(payload.email_id)}`, {
+          headers: { Authorization: `Bearer ${cfg.resendApiKey}` }
+        });
+        if (r.ok) {
+          const full = await r.json();
+          textBody = String(full.text || '').slice(0, 20000);
+          htmlBody = String(full.html || '').slice(0, 40000);
+        }
+      } catch {}
+    }
+
     if (!fromEmail) return res.status(400).json({ error: 'Missing from address' });
 
     const id = crypto.randomUUID();
@@ -1023,4 +1155,5 @@ module.exports = function registerCustomerAuth(app, options) {
   // Expose helper for admin inbox endpoints
   app.locals.eeCustomerDb = db;
   app.locals.eeSendCustomerEmail = sendCustomerEmail;
+  app.locals.eeGetCustomerSession = getCustomerSession;
 };
