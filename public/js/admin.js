@@ -689,6 +689,7 @@
               <option value="pending">قيد المراجعة</option>
               <option value="contacted">تم التواصل</option>
               <option value="confirmed">مؤكد</option>
+              <option value="completed">مكتمل</option>
               <option value="cancelled">ملغى</option>
             </select>
             <select id="bookDriverFilter" class="adm-select" style="width:155px;">
@@ -754,6 +755,7 @@
               <label>نوع الخدمة</label>
               <select id="bkService" class="adm-select">
                 <option value="car" ${(item?.serviceType || 'car') === 'car' ? 'selected' : ''}>سيارة بالسائق</option>
+                <option value="comfort" ${item?.serviceType === 'comfort' ? 'selected' : ''}>خدمة المطار (كمفورت / VIP)</option>
                 <option value="reception" ${item?.serviceType === 'reception' ? 'selected' : ''}>استقبال المطار</option>
                 <option value="farewell" ${item?.serviceType === 'farewell' ? 'selected' : ''}>توديع المطار</option>
                 <option value="both" ${item?.serviceType === 'both' ? 'selected' : ''}>سيارة + خدمة المطار</option>
@@ -3674,7 +3676,8 @@
         <div class="gm-toolbar">
           <input type="checkbox" id="gmSelectAll" style="accent-color:#eebc45;" title="تحديد الكل">
           <input type="search" id="inbSearch" class="adm-input" placeholder="ابحث في المحادثات..." style="flex:1;min-width:130px;height:34px;">
-          <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="gmSyncBtn" title="مزامنة الوارد من Resend">↻ مزامنة</button>
+          <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="gmSyncBtn" title="تحديث الرسائل الواردة من Cloudflare">↻ تحديث</button>
+          <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="gmCfSetupBtn" title="إعدادات ربط Cloudflare">ربط Cloudflare</button>
           ${activeFolder !== 'sent' ? `
             <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="gmBulkRead">كمقروء</button>
             <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="gmBulkArch">${activeFolder === 'archive' ? 'إلغاء الأرشفة' : 'أرشفة'}</button>
@@ -3748,18 +3751,17 @@
       document.getElementById('inbSearch')?.addEventListener('input', drawRows);
       document.getElementById('gmSyncBtn')?.addEventListener('click', async () => {
         const btn = document.getElementById('gmSyncBtn');
-        if (btn) { btn.disabled = true; btn.textContent = 'جارٍ المزامنة...'; }
+        if (btn) { btn.disabled = true; btn.textContent = 'جارٍ التحديث...'; }
         try {
-          const r = await api('/api/admin/inbox/sync-resend', { method: 'POST' });
-          showToast(`تمت المزامنة: ${r.imported || 0} رسالة جديدة`);
-          renderInbox();
-        } catch (err) {
-          showToast(err.message, 'danger');
-          setFolderUi('inbound_setup');
-          showInboundSetup();
+          await renderInbox();
+          showToast('تم تحديث البريد الوارد');
         } finally {
-          if (btn) { btn.disabled = false; btn.textContent = '↻ مزامنة'; }
+          if (btn) { btn.disabled = false; btn.textContent = '↻ تحديث'; }
         }
+      });
+      document.getElementById('gmCfSetupBtn')?.addEventListener('click', () => {
+        setFolderUi('inbound_setup');
+        showInboundSetup();
       });
       document.getElementById('gmSelectAll')?.addEventListener('change', (e) => {
         document.querySelectorAll('[data-gm-cb]').forEach((cb) => {
@@ -3786,9 +3788,51 @@
     async function showInboundSetup() {
       const info = await api('/api/admin/inbox/inbound-setup').catch(() => ({}));
       const cfWorkerSnippet = `export default {
-  async email(message, env) {
+  async email(message, env, ctx) {
     const raw = await new Response(message.raw).text();
-    await fetch("${info.webhookUrlHeaderOnly || 'https://88eg.xyz/api/webhooks/inbound-email'}", {
+    const subject = message.headers.get("subject") || "(بدون عنوان)";
+    const fromHeader = message.headers.get("from") || message.from;
+
+    const decodePart = (partRaw) => {
+      const m = partRaw.match(/Content-Transfer-Encoding:\\s*([^\\r\\n]+)/i);
+      const enc = (m?.[1] || "").trim().toLowerCase();
+      const bodyIdx = partRaw.search(/\\r?\\n\\r?\\n/);
+      let body = bodyIdx !== -1 ? partRaw.slice(bodyIdx).trim() : partRaw;
+      if (enc === "base64") {
+        try {
+          const bin = atob(body.replace(/\\s+/g, ""));
+          const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+          return new TextDecoder("utf-8").decode(bytes);
+        } catch {}
+      } else if (enc === "quoted-printable") {
+        try {
+          const cleaned = body.replace(/=\\r?\\n/g, "");
+          const bytes = [];
+          for (let i = 0; i < cleaned.length; i++) {
+            if (cleaned[i] === "=" && /^[0-9A-Fa-f]{2}$/.test(cleaned.slice(i + 1, i + 3))) {
+              bytes.push(parseInt(cleaned.slice(i + 1, i + 3), 16));
+              i += 2;
+            } else {
+              bytes.push(cleaned.charCodeAt(i));
+            }
+          }
+          return new TextDecoder("utf-8").decode(new Uint8Array(bytes));
+        } catch {}
+      }
+      return body;
+    };
+
+    const plainMatch = raw.match(/Content-Type:\\s*text\\/plain[\\s\\S]*?(?=\\r?\\n--|$)/i);
+    let cleanText = plainMatch ? decodePart(plainMatch[0]) : "";
+    if (!cleanText) {
+      const idx = raw.indexOf("\\r\\n\\r\\n");
+      cleanText = idx !== -1 ? raw.slice(idx + 4).trim() : raw;
+    }
+
+    const htmlMatch = raw.match(/Content-Type:\\s*text\\/html[\\s\\S]*?(?=\\r?\\n--|$)/i);
+    const htmlBody = htmlMatch ? decodePart(htmlMatch[0]) : "";
+
+    const res = await fetch("${info.webhookUrlHeaderOnly || 'https://88eg.xyz/api/webhooks/inbound-email'}", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -3796,54 +3840,87 @@
       },
       body: JSON.stringify({
         from: message.from,
+        fromName: fromHeader.replace(/<[^>]+>/g, "").replace(/["']/g, "").trim(),
         to: message.to,
-        subject: message.headers.get("subject") || "(بدون عنوان)",
-        text: raw.slice(0, 15000)
+        subject,
+        text: cleanText.slice(0, 18000),
+        html: htmlBody.slice(0, 35000)
       })
     });
+    console.log("inbound-email status:", res.status);
   }
 };`;
       wrap.innerHTML = `
         <div style="max-width:860px;display:grid;gap:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
             <div>
-              <h2 style="margin:0;font-size:17px;color:#fff;">إعدادات استقبال البريد الوارد (@88eg.xyz)</h2>
-              <small style="color:var(--muted);">ربط Resend Receiving أو Cloudflare Email Worker لوصول جميع الرسائل الواردة فوراً</small>
+              <h2 style="margin:0;font-size:17px;color:#fff;">ربط البريد الوارد عبر Cloudflare (@88eg.xyz)</h2>
+              <small style="color:var(--muted);">استقبال فوري لجميع رسائل info@88eg.xyz و support@88eg.xyz مع دعم الترميز العربي UTF-8</small>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" id="inbTestBtn" class="adm-btn adm-btn-ghost adm-btn-sm">محاكاة رسالة واردة تجريبية</button>
-              <button type="button" id="inbSyncNowBtn" class="adm-btn adm-btn-primary adm-btn-sm">↻ مزامنة Resend الآن</button>
+              <button type="button" id="inbTestBtn" class="adm-btn adm-btn-primary adm-btn-sm">محاكاة رسالة واردة تجريبية</button>
+              <button type="button" id="inbBackInboxBtn" class="adm-btn adm-btn-ghost adm-btn-sm">العودة للوارد</button>
+            </div>
+          </div>
+
+          <div class="adm-card" style="padding:14px;display:grid;gap:10px;border:1px solid rgba(238,188,69,.28);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="color:var(--gold);font-size:13.5px;">1) كود Cloudflare Email Worker الجاهز (يدعم العربية و HTML)</strong>
+              <button type="button" id="inbCopyCfBtn" class="adm-btn adm-btn-primary adm-btn-sm">نسخ كود Worker</button>
+            </div>
+            <small style="color:var(--muted);">في لوحة Cloudflare ← Workers ← افتح الـ Worker الخاص بالبريد ← الصق هذا الكود واضغط <strong>Deploy</strong>:</small>
+            <textarea id="inbCfCode" class="adm-textarea" rows="11" dir="ltr" readonly style="font-family:monospace;font-size:11.5px;">${esc(cfWorkerSnippet)}</textarea>
+          </div>
+
+          <div class="adm-card" style="padding:14px;display:grid;gap:8px;">
+            <strong style="color:var(--gold);font-size:13.5px;">2) تفعيل القاعدة في Cloudflare Email Routing</strong>
+            <div style="font-size:12.5px;color:var(--titanium);line-height:1.7;">
+              • افتح <strong>Email → Email Routing → Routing rules</strong> للدومين <code>88eg.xyz</code>.<br>
+              • فعّل قاعدة <strong>Catch-all</strong> (أو أضف قاعدة لـ <code>info@88eg.xyz</code> و<code>support@88eg.xyz</code>) واختر <strong>Send to a Worker</strong> ثم حدد الـ Worker.<br>
+              • تأكد أن الحالة <strong>Enabled</strong>، ثم أرسل رسالة من Gmail إلى <code>info@88eg.xyz</code>.
             </div>
           </div>
 
           <div class="adm-card" style="padding:14px;display:grid;gap:10px;">
-            <strong style="color:var(--gold);font-size:13.5px;">1) الربط الفوري عبر Resend Webhook (email.received)</strong>
-            <small style="color:var(--muted);">في لوحة Resend → Webhooks → Add Webhook، اختر حدث <code>email.received</code> والصق هذا الرابط:</small>
+            <strong style="color:var(--gold);font-size:13.5px;">3) بيانات Webhook والمفتاح السري (للمراجعة)</strong>
             <div style="display:flex;gap:6px;">
-              <input id="inbWhUrl" class="adm-input" dir="ltr" readonly value="${esc(info.webhookUrl || '')}">
+              <input id="inbWhUrl" class="adm-input" dir="ltr" readonly value="${esc(info.webhookUrlHeaderOnly || 'https://88eg.xyz/api/webhooks/inbound-email')}">
               <button type="button" id="inbCopyWhBtn" class="adm-btn adm-btn-ghost adm-btn-sm">نسخ الرابط</button>
             </div>
-          </div>
-
-          <div class="adm-card" style="padding:14px;display:grid;gap:10px;">
-            <strong style="color:var(--gold);font-size:13.5px;">2) مفتاح Resend Full Access (للمزامنة وجلب نص الرسائل)</strong>
-            <small style="color:var(--muted);">مفتاح Resend الحالي قد يكون للإرسال فقط (Sending Only). إذا أردت المزامنة المباشرة من Resend API أضف مفتاح Full Access هنا:</small>
             <div style="display:flex;gap:6px;">
-              <input id="inbResendRecKey" class="adm-input" dir="ltr" type="password" placeholder="${info.hasResendReceivingKey ? '•••••••• (محفوظ بالفعل)' : 're_xxxxxxxxx'}">
-              <button type="button" id="inbSaveRecKeyBtn" class="adm-btn adm-btn-primary adm-btn-sm">حفظ المفتاح</button>
+              <input id="inbWhSecret" class="adm-input" dir="ltr" readonly value="${esc(info.webhookSecret || '')}">
+              <button type="button" id="inbCopySecretBtn" class="adm-btn adm-btn-ghost adm-btn-sm">نسخ المفتاح</button>
             </div>
           </div>
 
-          <div class="adm-card" style="padding:14px;display:grid;gap:10px;">
-            <strong style="color:var(--gold);font-size:13.5px;">3) أو عبر Cloudflare Email Routing Worker</strong>
-            <textarea id="inbCfCode" class="adm-textarea" rows="8" dir="ltr" readonly style="font-family:monospace;font-size:11.5px;">${esc(cfWorkerSnippet)}</textarea>
-          </div>
+          <details class="adm-card" style="padding:12px 14px;">
+            <summary style="cursor:pointer;color:var(--muted);font-size:12.5px;font-weight:700;">خيار إضافي: المزامنة عبر Resend Receiving (اختياري)</summary>
+            <div style="display:grid;gap:10px;margin-top:10px;">
+              <div style="display:flex;gap:6px;">
+                <input id="inbResendRecKey" class="adm-input" dir="ltr" type="password" placeholder="${info.hasResendReceivingKey ? '•••••••• (محفوظ بالفعل)' : 're_xxxxxxxxx'}">
+                <button type="button" id="inbSaveRecKeyBtn" class="adm-btn adm-btn-ghost adm-btn-sm">حفظ المفتاح</button>
+                <button type="button" id="inbSyncNowBtn" class="adm-btn adm-btn-ghost adm-btn-sm">↻ مزامنة Resend</button>
+              </div>
+            </div>
+          </details>
         </div>
       `;
 
+      document.getElementById('inbBackInboxBtn')?.addEventListener('click', () => {
+        activeFolder = 'inbox';
+        renderInbox();
+      });
+      document.getElementById('inbCopyCfBtn')?.addEventListener('click', () => {
+        navigator.clipboard?.writeText(document.getElementById('inbCfCode')?.value || '');
+        showToast('تم نسخ كود Cloudflare Worker بنجاح');
+      });
       document.getElementById('inbCopyWhBtn')?.addEventListener('click', () => {
         navigator.clipboard?.writeText(document.getElementById('inbWhUrl')?.value || '');
         showToast('تم نسخ رابط Webhook بنجاح');
+      });
+      document.getElementById('inbCopySecretBtn')?.addEventListener('click', () => {
+        navigator.clipboard?.writeText(document.getElementById('inbWhSecret')?.value || '');
+        showToast('تم نسخ المفتاح السري بنجاح');
       });
       document.getElementById('inbTestBtn')?.addEventListener('click', async () => {
         await api('/api/admin/inbox/test-inbound', { method: 'POST', body: JSON.stringify({}) });

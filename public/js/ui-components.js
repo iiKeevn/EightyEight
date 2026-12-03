@@ -691,27 +691,34 @@
       const isAdmin = Boolean(c?.isAdmin || data.isAdmin);
       const adminRole = c?.adminRole || data.adminRole || '';
       if (isAdmin) {
-        const label = tr(adminRole === 'driver' ? 'مهام السائق' : 'الإدارة');
         const desktopNav = header.querySelector('.nav-links');
-        if (desktopNav && !desktopNav.querySelector('[data-ee-admin-link]')) {
-          const a = document.createElement('a');
-          a.href = '/admin';
-          a.dataset.eeAdminLink = '1';
-          if (pathNow.startsWith('/admin')) a.className = 'active';
-          a.textContent = label;
-          desktopNav.appendChild(a);
-        }
         const drawerNav = drawer?.querySelector('.ee-drawer-links');
-        if (drawerNav && !drawerNav.querySelector('[data-ee-admin-link]')) {
-          const a = document.createElement('a');
-          a.href = '/admin';
-          a.dataset.eeAdminLink = '1';
-          if (pathNow.startsWith('/admin')) a.className = 'active';
-          a.textContent = label;
-          const accLink = drawerNav.querySelector('a[href="/account"]');
-          if (accLink) accLink.after(a);
-          else drawerNav.prepend(a);
-        }
+        const navItemsToAdd = adminRole === 'driver'
+          ? [{ href: '/driver', label: tr('منصة السائقين'), attr: 'data-ee-driver-link' }]
+          : [
+              { href: '/driver', label: tr('منصة السائقين'), attr: 'data-ee-driver-link' },
+              { href: '/admin', label: tr('الإدارة'), attr: 'data-ee-admin-link' }
+            ];
+        navItemsToAdd.forEach((item) => {
+          if (desktopNav && !desktopNav.querySelector(`[${item.attr}]`)) {
+            const a = document.createElement('a');
+            a.href = item.href;
+            a.setAttribute(item.attr, '1');
+            if (pathNow.startsWith(item.href)) a.className = 'active';
+            a.textContent = item.label;
+            desktopNav.appendChild(a);
+          }
+          if (drawerNav && !drawerNav.querySelector(`[${item.attr}]`)) {
+            const a = document.createElement('a');
+            a.href = item.href;
+            a.setAttribute(item.attr, '1');
+            if (pathNow.startsWith(item.href)) a.className = 'active';
+            a.textContent = item.label;
+            const accLink = drawerNav.querySelector('a[href="/account"]');
+            if (accLink) accLink.after(a);
+            else drawerNav.prepend(a);
+          }
+        });
       }
     });
   }

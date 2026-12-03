@@ -242,7 +242,7 @@ module.exports = function registerBookingRequests(app, verifySameOrigin, limitSu
       String(carName || '').trim().slice(0, 120),
       JSON.stringify(cleanExtraCars),
       rentalOption === 'self_drive' ? 'self_drive' : 'with_driver',
-      ['car', 'comfort', 'both'].includes(serviceType) ? serviceType : 'car',
+      ['car', 'comfort', 'reception', 'farewell', 'both'].includes(serviceType) ? serviceType : 'car',
       String(pickupDate || '').trim().slice(0, 30),
       String(pickupTime || '').trim().slice(0, 20),
       String(pickupLocation || '').trim().slice(0, 180),
@@ -287,7 +287,7 @@ module.exports = function registerBookingRequests(app, verifySameOrigin, limitSu
     const id = String(req.params.id || '').trim();
     const row = find(id);
     if (!row) return res.status(404).json({ error: 'الحجز غير موجود.' });
-    if (row.status === 'cancelled' || row.driver_status === 'completed') {
+    if (row.status === 'cancelled' || row.status === 'completed' || row.driver_status === 'completed') {
       return res.status(400).json({ error: 'لا يمكن تعديل حجز ملغي أو مكتمل.' });
     }
     let parsed = {};

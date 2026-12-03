@@ -28,7 +28,7 @@
 
   const ST_LABELS = {
     assigned: 'تم التكليف',
-    on_the_way: 'في الطريق للعميل',
+    en_route: 'في الطريق للعميل',
     arrived: 'وصلت لموقع العميل',
     in_progress: 'الرحلة جارية',
     completed: 'مكتملة'
@@ -104,12 +104,17 @@
     if (activeTab === 'chats' && activeChatId) {
       await loadChatMessages(activeChatId, false);
     }
+    const openChatIds = Object.keys(openTaskChats).filter((id) => openTaskChats[id]);
+    if (openChatIds.length) {
+      await Promise.all(openChatIds.map((id) => loadTaskChat(id, false)));
+    }
     const nextSnapshot = JSON.stringify({
       av: meData?.availability,
       car: meData?.assignedCar?.id,
       tasks,
       chats,
-      msgs: activeMessages
+      msgs: activeMessages,
+      taskChats: openChatIds.map((id) => [id, taskChatCache[id] || []])
     });
     if (silent && nextSnapshot === lastSnapshot) return;
     lastSnapshot = nextSnapshot;
@@ -209,7 +214,7 @@
                     </div>
                   </div>
                   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:6px;border-top:1px solid rgba(255,255,255,.06);">
-                    ${['on_the_way', 'arrived', 'in_progress', 'completed'].map((st) => `
+                    ${['en_route', 'arrived', 'in_progress', 'completed'].map((st) => `
                       <button type="button" class="adm-btn ${t.driverStatus === st ? 'adm-btn-primary' : 'adm-btn-ghost'} adm-btn-sm" data-task-id="${esc(t.id)}" data-task-st="${st}">${esc(ST_LABELS[st])}</button>
                     `).join('')}
                     <button type="button" class="adm-btn ${openTaskChats[t.id] ? 'adm-btn-primary' : 'adm-btn-ghost'} adm-btn-sm" data-task-chat-toggle="${esc(t.id)}">محادثة العميل</button>

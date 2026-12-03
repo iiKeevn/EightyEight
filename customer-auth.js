@@ -431,9 +431,11 @@ module.exports = function registerCustomerAuth(app, options) {
     const customerAuthEnabled = controls.customerAuthEnabled !== false;
     const registrationEnabled = customerAuthEnabled && controls.customerRegistrationEnabled !== false;
     const googleEnabled = Boolean(cfg.googleClientId && cfg.googleClientSecret);
-    const adminSess = typeof app.locals.eeGetAdminSession === 'function'
+    const adminSess = (typeof app.locals.eeGetAdminSession === 'function'
       ? app.locals.eeGetAdminSession(req)
-      : null;
+      : null) || (typeof app.locals.eeGetDriverSession === 'function'
+      ? app.locals.eeGetDriverSession(req)
+      : null);
 
     if (!customerAuthEnabled) {
       return res.json({

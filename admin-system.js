@@ -1606,7 +1606,8 @@ module.exports = function registerAdminSystem(app, options) {
       return res.status(403).json({ error: 'ليس لديك صلاحية لتحديث حالة المهمة.' });
     }
     const id = String(req.params.id || '').trim();
-    const driverStatus = String(req.body?.driverStatus || '').trim();
+    const rawStatus = String(req.body?.driverStatus || '').trim();
+    const driverStatus = rawStatus === 'on_the_way' ? 'en_route' : rawStatus;
     if (!DRIVER_TASK_STATUSES.includes(driverStatus)) {
       return res.status(400).json({ error: 'حالة المهمة غير صالحة.' });
     }
@@ -3608,7 +3609,7 @@ module.exports = function registerAdminSystem(app, options) {
     // Also authenticate seamlessly via the main /account session (Google / OTP / Password)
     if (typeof app.locals.eeGetCustomerSession === 'function') {
       const custSess = app.locals.eeGetCustomerSession(req);
-      const em = String(custSess?.customer?.email || '').trim().toLowerCase();
+      const em = String(custSess?.email || custSess?.customer?.email || '').trim().toLowerCase();
       if (em) {
         const drv = adminDb.prepare("SELECT * FROM admin_users WHERE LOWER(email) = ? AND active = 1 AND role IN ('driver', 'developer', 'super_admin')").get(em);
         if (drv) return drv;
@@ -3619,16 +3620,16 @@ module.exports = function registerAdminSystem(app, options) {
   app.locals.eeGetDriverSession = getDriverSessionUser;
 
   function requireDriverAuth(req, res, next) {
+    const adm = getSessionUser(req);
+    if (adm && adm.role !== 'driver') {
+      req.driverUser = adm;
+      req.isDriverAdmin = true;
+      return next();
+    }
     const drv = getDriverSessionUser(req);
     if (drv) {
       req.driverUser = drv;
-      req.isDriverAdmin = false;
-      return next();
-    }
-    const adm = getSessionUser(req);
-    if (adm) {
-      req.driverUser = adm;
-      req.isDriverAdmin = true;
+      req.isDriverAdmin = Boolean(drv.role && drv.role !== 'driver');
       return next();
     }
     return res.status(401).json({ error: 'يرجى تسجيل الدخول بحسابك للوصول إلى منصة السائقين.' });
@@ -3760,7 +3761,8 @@ module.exports = function registerAdminSystem(app, options) {
 
   app.patch('/api/driver/tasks/:id/status', verifySameOrigin, requireDriverAuth, (req, res) => {
     const id = String(req.params.id || '').trim();
-    const driverStatus = String(req.body?.driverStatus || '').trim();
+    const rawStatus = String(req.body?.driverStatus || '').trim();
+    const driverStatus = rawStatus === 'on_the_way' ? 'en_route' : rawStatus;
     if (!DRIVER_TASK_STATUSES.includes(driverStatus)) {
       return res.status(400).json({ error: 'حالة المهمة غير صالحة.' });
     }

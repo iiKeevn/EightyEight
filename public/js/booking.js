@@ -405,6 +405,12 @@
     }
     const carFieldWrap = document.getElementById('bookCarFieldWrap');
     if (carFieldWrap) carFieldWrap.style.display = hasCar ? '' : 'none';
+    const visaWrapLabel = visaCheck?.closest('label');
+    if (visaWrapLabel) {
+      const showVisa = Boolean(chkAirportArrival?.checked);
+      visaWrapLabel.style.display = showVisa ? '' : 'none';
+      if (!showVisa && visaCheck) visaCheck.checked = false;
+    }
 
     const subtotalUsd = calcSubtotalUsd();
     let discountUsd = 0;
@@ -560,7 +566,7 @@
       const srvVal = serviceEl?.value || '';
       const arr = Boolean(chkAirportArrival?.checked);
       const dep = Boolean(chkAirportDeparture?.checked);
-      if (!arr && !dep && !srvVal.includes('باقة')) {
+      if (!arr && !dep) {
         serviceEl.value = 'سيارة بسائق خاص VIP';
         setActivePill(servicePills, 'data-service', serviceEl.value);
       } else if (!srvVal.includes('باقة')) {
@@ -857,20 +863,25 @@
 
     const tracking = new URL('/booking', location.origin);
     tracking.searchParams.set('request', order.id);
-    const state = order.status === 'confirmed'
-      ? t('مؤكد من الفريق', 'Confirmed by the team', 'Confirmée par l’équipe')
-      : order.status === 'cancelled'
-        ? t('ملغي', 'Cancelled')
-        : t('بانتظار تأكيد الفريق', 'Awaiting team review', 'En attente de l’équipe');
-    const stateColor = order.status === 'confirmed' ? '#34d399' : order.status === 'cancelled' ? '#f87171' : '#eebc45';
+    const state = order.status === 'completed'
+      ? t('مكتمل', 'Completed', 'Terminée')
+      : order.status === 'confirmed'
+        ? t('مؤكد من الفريق', 'Confirmed by the team', 'Confirmée par l’équipe')
+        : order.status === 'contacted'
+          ? t('تم التواصل معك', 'Contacted', 'Contacté')
+          : order.status === 'cancelled'
+            ? t('ملغي', 'Cancelled')
+            : t('بانتظار تأكيد الفريق', 'Awaiting team review', 'En attente de l’équipe');
+    const stateColor = (order.status === 'confirmed' || order.status === 'completed') ? '#34d399' : order.status === 'contacted' ? '#38bdf8' : order.status === 'cancelled' ? '#f87171' : '#eebc45';
     const drvSteps = [
       ['assigned', 'تم التكليف'],
-      ['on_the_way', 'في الطريق'],
+      ['en_route', 'في الطريق'],
       ['arrived', 'وصل السائق'],
       ['in_progress', 'الرحلة جارية'],
       ['completed', 'مكتملة']
     ];
-    const curStep = Math.max(0, drvSteps.findIndex(([k]) => k === (order.driverStatus || 'assigned')));
+    const normDrvSt = order.driverStatus === 'on_the_way' ? 'en_route' : (order.driverStatus || 'assigned');
+    const curStep = Math.max(0, drvSteps.findIndex(([k]) => k === normDrvSt));
     const pct = Math.round((curStep / (drvSteps.length - 1)) * 100);
 
     const targetEl = pinnedCard || orderStatus;
@@ -1256,7 +1267,7 @@
           rentalOption: activeRentalOption,
           couponCode: appliedCoupon?.code || '',
           useWallet: Boolean(useWalletCheck?.checked),
-          serviceType: serviceEl?.value?.includes('باقة') ? 'both' : serviceEl?.value?.includes('المطار') || serviceEl?.value?.includes('الاستقبال القياسي') ? 'comfort' : 'car',
+          serviceType: serviceEl?.value?.includes('باقة') ? 'both' : serviceEl?.value === 'استقبال المطار' ? 'reception' : serviceEl?.value === 'توديع المطار' ? 'farewell' : (serviceEl?.value?.includes('المطار') || serviceEl?.value?.includes('الاستقبال القياسي')) ? 'comfort' : 'car',
           pickupDate: pickupEl?.value || '',
           dropoffLocation: addressEl?.value?.trim() || '',
           priceUsd: Number(document.getElementById('summaryEstimate')?.dataset.usd) || 0,
