@@ -143,17 +143,17 @@
       try { admLeafletMap.remove(); } catch {}
       admLeafletMap = null;
     }
+    const overviewBounds = [[-59, -178], [81, 178]];
     const map = L.map(el, {
-      center: [26, 22],
-      zoom: 2,
+      zoomSnap: 0.25,
       minZoom: 1,
       maxZoom: 7,
       maxBounds: [[-80, -180], [85, 180]],
       maxBoundsViscosity: 0.75,
       scrollWheelZoom: false
-    });
+    }).fitBounds(overviewBounds, { padding: [16, 16], animate: false });
     admLeafletMap = map;
-    window.EEBasemap?.(map);
+    window.EEBasemap?.(map, { renderWorldCopies: true });
 
     const ISO3_TO_2 = {
       EGY:'EG',SAU:'SA',ARE:'AE',KWT:'KW',QAT:'QA',BHR:'BH',OMN:'OM',JOR:'JO',LBN:'LB',IRQ:'IQ',
