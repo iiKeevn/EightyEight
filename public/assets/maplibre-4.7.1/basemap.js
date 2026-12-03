@@ -6,6 +6,7 @@ window.EEBasemap = function addBasemap(map, { renderWorldCopies = false, style =
     positron: { ar: 'فاتح هادئ', en: 'Light muted', background: '#c5e8ff' },
     fiord: { ar: 'أزرق ليلي', en: 'Midnight blue', background: '#38435c' },
     bright: { ar: 'ألوان زاهية', en: 'Bright', background: '#a0c8f0' },
+    classic: { ar: 'كلاسيكي (قريب من القديم)', en: 'Classic streets', background: '#aad3df', sourceStyle: 'bright' },
     forest: { ar: 'أخضر داكن', en: 'Dark forest', background: '#193e43', sourceStyle: 'dark' }
   };
   const container = map.getContainer();
@@ -36,6 +37,25 @@ window.EEBasemap = function addBasemap(map, { renderWorldCopies = false, style =
       const dark = ['dark', 'fiord', 'forest'].includes(theme);
       const name = ['coalesce', ['get', `name:${lang}`], ['get', `name_${lang}`], ['get', 'name']];
       const baseLayers = glMap.getStyle().layers;
+      const streetLayer = 'ee-neighborhood-streets';
+      if (!details && glMap.getLayer(streetLayer)) glMap.removeLayer(streetLayer);
+      if (details && !glMap.getLayer(streetLayer)) {
+        const lastRoad = baseLayers.findLastIndex((item) => item.type === 'line' && item['source-layer'] === 'transportation');
+        glMap.addLayer({
+          id: streetLayer,
+          type: 'line',
+          source: 'openmaptiles',
+          'source-layer': 'transportation',
+          minzoom: 14,
+          filter: ['in', ['get', 'class'], ['literal', ['minor', 'service']]],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': dark ? '#788897' : '#ffffff',
+            'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.85, 16, 1.9, 18, 3.4],
+            'line-opacity': 0.95
+          }
+        }, baseLayers[lastRoad + 1]?.id);
+      }
       const labels = [
         { id: 'ee-street-detail', sourceLayer: 'transportation_name', minzoom: 14, field: name, size: 11, placement: 'line' },
         { id: 'ee-place-detail', sourceLayer: 'poi', minzoom: 15, field: name, size: 11, placement: 'point' },
@@ -66,7 +86,24 @@ window.EEBasemap = function addBasemap(map, { renderWorldCopies = false, style =
           ['waterway', 'line-color', forest ? '#3e8580' : '#327596'],
           ['landuse_park', 'fill-color', forest ? '#315641' : '#214535'],
           ['landcover_wood', 'fill-color', forest ? '#294d38' : '#214032'],
-          ['highway_motorway_inner', 'line-color', forest ? '#9b794d' : '#73644f']
+          ['highway_minor', 'line-color', forest ? '#687c71' : '#647488'],
+          ['highway_major_inner', 'line-color', forest ? '#b0a57a' : '#9eaeba'],
+          ['highway_motorway_inner', 'line-color', forest ? '#d3a665' : '#c29a68']
+        ];
+        for (const [id, property, color] of colors) {
+          if (glMap.getLayer(id)) glMap.setPaintProperty(id, property, color);
+        }
+      }
+      if (theme === 'classic') {
+        const colors = [
+          ['background', 'background-color', '#f2efe9'],
+          ['water', 'fill-color', '#aad3df'],
+          ['highway-minor', 'line-color', '#ffffff'],
+          ['highway-minor-casing', 'line-color', '#b8b2aa'],
+          ['highway-secondary-tertiary', 'line-color', '#fff2b5'],
+          ['highway-primary', 'line-color', '#fcd68a'],
+          ['highway-trunk', 'line-color', '#f7b988'],
+          ['highway-motorway', 'line-color', '#e892a2']
         ];
         for (const [id, property, color] of colors) {
           if (glMap.getLayer(id)) glMap.setPaintProperty(id, property, color);
