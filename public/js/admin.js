@@ -150,7 +150,7 @@
       maxZoom: 7,
       maxBounds: [[-80, -180], [85, 180]],
       maxBoundsViscosity: 0.75,
-      scrollWheelZoom: false
+      scrollWheelZoom: true
     }).fitBounds(overviewBounds, { padding: [16, 16], animate: false });
     admLeafletMap = map;
     window.EEBasemap?.(map, { renderWorldCopies: true });
