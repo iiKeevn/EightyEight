@@ -37,9 +37,9 @@
 
   function getCountryFlagHtml(code) {
     const clean = String(code || '').toUpperCase().trim();
-    if (!clean) return '<span class="flag-code">INT</span>';
-    const iso = clean.toLowerCase();
-    return `<img class="flag-img" src="https://flagcdn.com/w40/${iso}.png" srcset="https://flagcdn.com/w80/${iso}.png 2x" alt="${clean}" loading="lazy" onerror="this.outerHTML='<span class=\\'flag-code\\'>${clean}</span>'">`;
+    if (!/^[A-Z]{2}$/.test(clean)) return '<span class="flag-code">INT</span>';
+    const iso = clean === 'UK' ? 'gb' : clean.toLowerCase();
+    return `<img class="flag-img" src="/assets/admin-flags/${iso}.png" alt="${clean}" loading="lazy" onerror="this.outerHTML='<span class=\\'flag-code\\'>${clean}</span>'">`;
   }
 
   function escapeHtml(value) {

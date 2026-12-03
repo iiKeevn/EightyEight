@@ -1349,7 +1349,7 @@
       ccWrap.className = 'ee-cc-wrap';
       ccWrap.innerHTML = `
         <button type="button" class="ee-cc-btn" aria-haspopup="listbox" aria-expanded="false">
-          <img class="ee-cc-flag" src="https://flagcdn.com/w80/${initialCountry.iso}.png" alt="${initialCountry.iso.toUpperCase()}">
+          <img class="ee-cc-flag" src="/assets/admin-flags/${initialCountry.iso}.png" alt="${initialCountry.iso.toUpperCase()}">
           <span class="en" dir="ltr">${initialCountry.code}</span>
           <svg class="ee-cc-chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
@@ -1385,7 +1385,7 @@
         listEl.innerHTML = items.map((c) => `
           <button type="button" class="ee-cc-opt ${input.dataset.dialCode === c.code && c.iso === (input.dataset.iso || 'eg') ? 'active' : ''}" data-iso="${c.iso}" data-code="${c.code}">
             <span class="ee-cc-opt-main">
-              <img class="ee-cc-flag" src="https://flagcdn.com/w80/${c.iso}.png" alt="${c.iso.toUpperCase()}">
+              <img class="ee-cc-flag" src="/assets/admin-flags/${c.iso}.png" alt="${c.iso.toUpperCase()}">
               <span>${isEn ? c.en : c.name}</span>
             </span>
             <span class="en" dir="ltr" style="color:var(--ice);font-weight:700;">${c.code}</span>
@@ -1396,7 +1396,7 @@
           opt.addEventListener('click', () => {
             input.dataset.dialCode = opt.dataset.code;
             input.dataset.iso = opt.dataset.iso;
-            btn.querySelector('.ee-cc-flag').src = `https://flagcdn.com/w80/${opt.dataset.iso}.png`;
+            btn.querySelector('.ee-cc-flag').src = `/assets/admin-flags/${opt.dataset.iso}.png`;
             btn.querySelector('.ee-cc-flag').alt = opt.dataset.iso.toUpperCase();
             btn.querySelector('span').textContent = opt.dataset.code;
             ccWrap.classList.remove('open');
