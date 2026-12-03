@@ -7,8 +7,23 @@ window.EEBasemap = function addBasemap(map, { renderWorldCopies = false, style =
   });
   try {
     layer.addTo(map);
+    const glMap = layer.getMaplibreMap();
+    if (style === 'dark') {
+      glMap.once('style.load', () => {
+        const colors = [
+          ['background', 'background-color', '#101216'],
+          ['water', 'fill-color', '#15354f'],
+          ['waterway', 'line-color', '#327596'],
+          ['landuse_park', 'fill-color', '#214535'],
+          ['landcover_wood', 'fill-color', '#214032'],
+          ['highway_motorway_inner', 'line-color', '#73644f']
+        ];
+        for (const [id, property, color] of colors) {
+          if (glMap.getLayer(id)) glMap.setPaintProperty(id, property, color);
+        }
+      });
+    }
     if (renderWorldCopies) {
-      const glMap = layer.getMaplibreMap();
       const canvas = glMap.getCanvas();
       const clipToWorld = () => {
         const west = glMap.project([-180, 0]).x;
