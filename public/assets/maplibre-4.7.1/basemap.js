@@ -4,24 +4,24 @@ window.EEBasemap = function addBasemap(map, { renderWorldCopies = false } = {}) 
 
   maplibregl.setWorkerUrl('/assets/maplibre-4.7.1/maplibre-gl-csp-worker.js');
   const layer = L.maplibreGL({
-    style: 'https://tiles.openfreemap.org/styles/bright',
+    style: 'https://tiles.openfreemap.org/styles/dark',
     renderWorldCopies
   });
 
   try {
     layer.addTo(map);
     const glMap = layer.getMaplibreMap();
-    map.getContainer().style.backgroundColor = '#aad3df';
+    map.getContainer().style.backgroundColor = '#101820';
     glMap.once('style.load', () => {
       const colors = [
-        ['background', 'background-color', '#f2efe9'],
-        ['water', 'fill-color', '#aad3df'],
-        ['highway-minor', 'line-color', '#ffffff'],
-        ['highway-minor-casing', 'line-color', '#b8b2aa'],
-        ['highway-secondary-tertiary', 'line-color', '#fff2b5'],
-        ['highway-primary', 'line-color', '#fcd68a'],
-        ['highway-trunk', 'line-color', '#f7b988'],
-        ['highway-motorway', 'line-color', '#e892a2']
+        ['background', 'background-color', '#0b0b0c'],
+        ['water', 'fill-color', '#101820'],
+        ['waterway', 'line-color', '#39586c'],
+        ['landuse_park', 'fill-color', '#1b2b23'],
+        ['landcover_wood', 'fill-color', '#19271e'],
+        ['highway_minor', 'line-color', '#626b75'],
+        ['highway_major_inner', 'line-color', '#9a9ea5'],
+        ['highway_motorway_inner', 'line-color', '#b58f55']
       ];
       for (const [id, property, color] of colors) {
         if (glMap.getLayer(id)) glMap.setPaintProperty(id, property, color);
@@ -29,6 +29,12 @@ window.EEBasemap = function addBasemap(map, { renderWorldCopies = false } = {}) 
       if (!glMap.getSource('openmaptiles')) return;
       const name = ['coalesce', ['get', `name:${lang}`], ['get', `name_${lang}`], ['get', 'name']];
       const baseLayers = glMap.getStyle().layers;
+      for (const item of baseLayers) {
+        if (item.type !== 'symbol' || !item.layout?.['text-field'] || item.layout['icon-image']) continue;
+        glMap.setPaintProperty(item.id, 'text-color', item['source-layer'] === 'water_name' ? '#a6d3eb' : '#e2e6eb');
+        glMap.setPaintProperty(item.id, 'text-halo-color', '#101216');
+        glMap.setPaintProperty(item.id, 'text-halo-width', 1.2);
+      }
       const streetLayer = 'ee-neighborhood-streets';
       if (!glMap.getLayer(streetLayer)) {
         const lastRoad = baseLayers.findLastIndex((item) => item.type === 'line' && item['source-layer'] === 'transportation');
@@ -41,7 +47,7 @@ window.EEBasemap = function addBasemap(map, { renderWorldCopies = false } = {}) 
           filter: ['in', ['get', 'class'], ['literal', ['minor', 'service']]],
           layout: { 'line-cap': 'round', 'line-join': 'round' },
           paint: {
-            'line-color': '#ffffff',
+            'line-color': '#77818d',
             'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.85, 16, 1.9, 18, 3.4],
             'line-opacity': 0.95
           }
@@ -59,7 +65,7 @@ window.EEBasemap = function addBasemap(map, { renderWorldCopies = false } = {}) 
         glMap.addLayer({
           id, type: 'symbol', source: 'openmaptiles', 'source-layer': sourceLayer, minzoom,
           layout: { 'symbol-placement': placement, 'text-field': field, 'text-font': ['Noto Sans Regular'], 'text-size': size },
-          paint: { 'text-color': '#29343b', 'text-halo-color': '#f6f5ef', 'text-halo-width': 1 }
+          paint: { 'text-color': '#e2e6eb', 'text-halo-color': '#101216', 'text-halo-width': 1 }
         });
       }
     });
