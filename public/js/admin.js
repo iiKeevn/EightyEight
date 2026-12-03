@@ -106,9 +106,10 @@
 
   // ===== Tab Renderers =====
   function renderCountryFlag(code) {
-    const c = String(code || '').toLowerCase();
+    const normalized = String(code || '').trim().toLowerCase();
+    const c = normalized === 'uk' ? 'gb' : normalized;
     if (!/^[a-z]{2}$/.test(c) || c === 'xx') return '';
-    return `<img class="adm-rank-flag" src="https://flagcdn.com/w80/${esc(c)}.png" alt="${esc(c.toUpperCase())}">`;
+    return `<img class="adm-rank-flag" src="/assets/admin-flags/${c}.png" width="20" height="14" alt="" onerror="this.remove()">`;
   }
 
   const COUNTRY_COORDS = {

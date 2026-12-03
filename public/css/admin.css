@@ -319,7 +319,7 @@ button,input,select,textarea{font-family:inherit}
 .adm-rank-item{display:grid;gap:6px}
 .adm-rank-top{display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:8px}
 .adm-rank-name{display:inline-flex;align-items:center;gap:8px;font-weight:700}
-.adm-rank-flag{width:20px;height:14px;border-radius:3px;object-fit:contain;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
+.adm-rank-flag{width:20px;height:14px;flex-shrink:0;vertical-align:middle;object-fit:contain}
 .adm-progress{height:7px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden}
 .adm-progress > i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--gold),var(--gold-strong))}
 .adm-dev-pills{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
