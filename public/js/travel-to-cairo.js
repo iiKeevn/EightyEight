@@ -386,7 +386,8 @@
   function renderZoomCities() {
     if (!map) return;
     const visibleCities = new Set();
-    const showCities = map.getZoom() >= 5;
+    const z = map.getZoom();
+    const showCities = z >= 4;
 
     const bounds = map.getBounds();
     const { city: activeCity } = getSelectedContext();
@@ -395,7 +396,7 @@
 
     for (const c of showCities ? data.countries : []) {
       for (const ct of c.cities) {
-        if (count >= 45) break;
+        if (count >= 90) break;
         if (activeMode === 'air' && activeCity && ct.iata === activeCity.iata) continue;
         if (activeHubIata && ct.iata === activeHubIata) continue;
         if (!bounds.contains([ct.lat, ct.lng])) continue;
@@ -409,9 +410,22 @@
           color: '#eebc45',
           weight: 1.4,
           fillColor: '#0b0b0d',
-          fillOpacity: 0.92
+          fillOpacity: 0,
+          opacity: 0
         }).addTo(cityZoomLayer);
         cityMarkers.set(key, cm);
+        if (motionPreference.matches) {
+          cm.setStyle({ opacity: 1, fillOpacity: 0.92 });
+        } else {
+          const staggerDelay = Math.min(420, count * 18);
+          setTimeout(() => {
+            if (cityZoomLayer.hasLayer(cm)) {
+              const el = cm.getElement?.();
+              if (el) el.style.transition = 'opacity .35s ease, fill-opacity .35s ease';
+              cm.setStyle({ opacity: 1, fillOpacity: 0.92 });
+            }
+          }, staggerDelay);
+        }
         cm.bindTooltip(
           `${getCountryFlagHtml(c.code)}<span>${cityName(ct)} (${ct.iata})</span>`,
           { direction: 'auto', offset: [0, 0], className: 'ee-map-tip' }
@@ -438,8 +452,8 @@
     map = L.map('flightMap', {
       zoomControl: false,
       fadeAnimation: !motionPreference.matches,
-      markerZoomAnimation: false,
-      zoomAnimation: false,
+      markerZoomAnimation: !motionPreference.matches,
+      zoomAnimation: !motionPreference.matches,
       inertia: true,
       inertiaDeceleration: 1700,
       inertiaMaxSpeed: 1600,
@@ -453,13 +467,17 @@
       maxBoundsViscosity: 1.0
     }).setView([29, 34], 3);
     L.control.zoom({ position: 'bottomleft' }).addTo(map);
-    window.EEBasemap?.(map, { renderWorldCopies: true });
+    window.EEBasemap?.(map, { renderWorldCopies: false });
     routeLayers.addTo(map);
     cityZoomLayer.addTo(map);
     let cityRefreshFrame;
     map.on('zoomend moveend', () => {
       cancelAnimationFrame(cityRefreshFrame);
-      cityRefreshFrame = requestAnimationFrame(renderZoomCities);
+      cityRefreshFrame = requestAnimationFrame(() => {
+        renderZoomCities();
+        cityZoomLayer.eachLayer((l) => { if (typeof l.redraw === 'function') l.redraw(); });
+        routeLayers.eachLayer((l) => { if (typeof l.redraw === 'function') l.redraw(); });
+      });
     });
     if ('ResizeObserver' in window) {
       new ResizeObserver(() => map.invalidateSize({ animate: false, pan: false, debounceMoveend: true }))
@@ -525,6 +543,21 @@
       iconAnchor: [10, 10]
     });
     const marker = L.marker(segments[0][0], { icon: planeIcon, interactive: false, zIndexOffset: 1100 }).addTo(routeLayers);
+    const jetTrail = L.polyline([], {
+      color: '#ffe599',
+      weight: 2.6,
+      opacity: 0.72,
+      dashArray: '4 5',
+      interactive: false
+    }).addTo(routeLayers);
+    const caiRing = L.circleMarker(segments[segments.length - 1][2], {
+      radius: 6,
+      color: '#eebc45',
+      weight: 2,
+      opacity: 0,
+      fillOpacity: 0,
+      interactive: false
+    }).addTo(routeLayers);
     const totalPts = [];
     segments.forEach(([a, m, b]) => {
       for (let i = 0; i <= 80; i++) {
@@ -549,9 +582,17 @@
       const next = totalPts[idx + 1] || cur;
       if (cur && Number.isFinite(cur[0]) && Number.isFinite(cur[1])) {
         marker.setLatLng(cur);
+        jetTrail.setLatLngs(totalPts.slice(Math.max(0, idx - 14), idx + 1));
       }
       const el = marker.getElement();
       if (el) el.style.opacity = elapsed > durationMs ? '0.25' : '1';
+      if (elapsed > durationMs) {
+        const pT = (elapsed - durationMs) / pauseMs;
+        caiRing.setRadius(6 + pT * 18);
+        caiRing.setStyle({ opacity: Math.max(0, 0.85 * (1 - pT)) });
+      } else {
+        caiRing.setStyle({ opacity: 0 });
+      }
       const svgEl = el?.querySelector('svg');
       if (svgEl && (next[0] !== cur[0] || next[1] !== cur[1])) {
         const angle = (Math.atan2(next[1] - cur[1], next[0] - cur[0]) * 180) / Math.PI;
@@ -560,6 +601,57 @@
       planeAnimId = requestAnimationFrame(step);
     };
     planeAnimId = requestAnimationFrame(step);
+  }
+
+  function sweepFlightArcs() {
+    if (motionPreference.matches) return;
+    requestAnimationFrame(() => {
+      routeLayers.eachLayer((layer) => {
+        if (typeof layer.getElement !== 'function') return;
+        const el = layer.getElement();
+        if (!el || !el.classList?.contains('fl-arc') || typeof el.getTotalLength !== 'function') return;
+        const len = Math.max(1, Math.round(el.getTotalLength()));
+        el.style.transition = 'none';
+        el.style.strokeDasharray = `${len} ${len}`;
+        el.style.strokeDashoffset = `${len}`;
+        void el.getBoundingClientRect();
+        el.style.transition = 'stroke-dashoffset .72s cubic-bezier(.16, 1, .3, 1)';
+        el.style.strokeDashoffset = '0';
+        const restore = () => {
+          el.style.transition = '';
+          el.style.strokeDasharray = '';
+          el.style.strokeDashoffset = '';
+        };
+        el.addEventListener('transitionend', restore, { once: true });
+        setTimeout(restore, 800);
+      });
+    });
+  }
+
+  function pulseAirportPair(originLatLng, caiLatLng) {
+    if (motionPreference.matches || !map) return;
+    [originLatLng, caiLatLng].forEach((pt) => {
+      if (!pt) return;
+      const ring = L.circleMarker(pt, {
+        radius: 6,
+        color: '#eebc45',
+        weight: 2.2,
+        opacity: 0.95,
+        fillColor: '#eebc45',
+        fillOpacity: 0.25,
+        interactive: false
+      }).addTo(routeLayers);
+      const t0 = performance.now();
+      const anim = (now) => {
+        const p = Math.min(1, (now - t0) / 850);
+        if (!routeLayers.hasLayer(ring)) return;
+        ring.setRadius(6 + p * 24);
+        ring.setStyle({ opacity: 0.95 * (1 - p), fillOpacity: 0.25 * (1 - p) });
+        if (p < 1) requestAnimationFrame(anim);
+        else routeLayers.removeLayer(ring);
+      };
+      requestAnimationFrame(anim);
+    });
   }
 
   function drawFlightPath(country, city, flight) {
@@ -634,6 +726,8 @@
     }
 
     makeDotPinMarker(cai, `${cairo()} (CAI)`, 'fl-pin-cai', caiTr, 1000);
+    sweepFlightArcs();
+    pulseAirportPair(start, cai);
     const boundsKey = boundsCoords.map((c) => `${c[0].toFixed(2)},${c[1].toFixed(2)}`).join('|');
     if (lastBoundsKey !== boundsKey) {
       lastBoundsKey = boundsKey;

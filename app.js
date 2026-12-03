@@ -60,7 +60,7 @@ app.use((_req, res, next) => {
       "script-src 'self' 'unsafe-inline' https://unpkg.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com",
       "font-src 'self' https://fonts.gstatic.com data:",
-      "img-src 'self' data: blob: https://tiles.openfreemap.org https://flagcdn.com https://pics.avs.io https://images.kiwi.com https://*.googleusercontent.com https://lh3.googleusercontent.com",
+      "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://tiles.openfreemap.org https://flagcdn.com https://pics.avs.io https://images.kiwi.com https://*.googleusercontent.com https://lh3.googleusercontent.com",
       "connect-src 'self' https://tiles.openfreemap.org https://router.project-osrm.org https://api.ipify.org https://open.er-api.com",
       "frame-ancestors 'none'",
       "object-src 'none'",
@@ -403,6 +403,96 @@ require('./ui-translations')(app, getGeminiApiKey, getConfiguredAiModel);
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'EIGHTY EIGHT' });
+});
+
+const cairoLegCache = new Map();
+async function fetchOsrmSingleLeg(a, b) {
+  const key = `${a.lat.toFixed(5)},${a.lng.toFixed(5)}->${b.lat.toFixed(5)},${b.lng.toFixed(5)}`;
+  if (cairoLegCache.has(key)) return cairoLegCache.get(key);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 7000);
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&steps=false&geometries=geojson`;
+    const r = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'EightyEight/1.0' } });
+    clearTimeout(timer);
+    if (!r.ok) return null;
+    const j = await r.json();
+    const rt = j?.routes?.[0];
+    if (rt?.geometry?.coordinates?.length >= 2) {
+      const out = {
+        coords: rt.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
+        distance: Number(rt.distance || 0),
+        duration: Number(rt.duration || 0)
+      };
+      if (cairoLegCache.size > 1200) cairoLegCache.clear();
+      cairoLegCache.set(key, out);
+      return out;
+    }
+  } catch {
+    clearTimeout(timer);
+  }
+  return null;
+}
+
+app.post('/api/cairo-route', async (req, res) => {
+  const rawPts = Array.isArray(req.body?.points) ? req.body.points : [];
+  const pts = rawPts
+    .map((p) => ({ lat: Number(p?.lat), lng: Number(p?.lng) }))
+    .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+    .slice(0, 15);
+  if (pts.length < 2) return res.status(400).json({ error: 'At least 2 points required.' });
+
+  const legs = new Array(pts.length - 1).fill(null);
+  const legKey = (a, b) => `${a.lat.toFixed(5)},${a.lng.toFixed(5)}->${b.lat.toFixed(5)},${b.lng.toFixed(5)}`;
+  let missingCount = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const cached = cairoLegCache.get(legKey(pts[i], pts[i + 1]));
+    if (cached) legs[i] = cached;
+    else missingCount += 1;
+  }
+
+  if (missingCount > 0) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 7500);
+    try {
+      const coordStr = pts.map((p) => `${p.lng},${p.lat}`).join(';');
+      const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&steps=true&geometries=geojson`;
+      const r = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'EightyEight/1.0' } });
+      clearTimeout(timer);
+      if (r.ok) {
+        const j = await r.json();
+        const rt = j?.routes?.[0];
+        if (rt?.legs?.length === pts.length - 1) {
+          rt.legs.forEach((leg, i) => {
+            if (legs[i]) return;
+            const coords = [];
+            (leg.steps || []).forEach((st) => {
+              (st?.geometry?.coordinates || []).forEach(([lng, lat]) => {
+                const prev = coords[coords.length - 1];
+                if (!prev || prev[0] !== lat || prev[1] !== lng) coords.push([lat, lng]);
+              });
+            });
+            if (coords.length >= 2) {
+              const out = { coords, distance: Number(leg.distance || 0), duration: Number(leg.duration || 0) };
+              if (cairoLegCache.size > 1200) cairoLegCache.clear();
+              cairoLegCache.set(legKey(pts[i], pts[i + 1]), out);
+              legs[i] = out;
+            }
+          });
+        }
+      }
+    } catch {
+      clearTimeout(timer);
+    }
+
+    for (let i = 0; i < legs.length; i++) {
+      if (!legs[i]) {
+        legs[i] = await fetchOsrmSingleLeg(pts[i], pts[i + 1]);
+      }
+    }
+  }
+
+  res.json({ ok: true, legs });
 });
 
 const airlineLogoCache = new Map();

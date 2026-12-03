@@ -3324,3 +3324,74 @@ html, body { overflow-x: clip; max-width: 100%; }
   .cs-layout { grid-template-columns: 1fr !important; gap: 14px !important; }
   .cs-spec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 }
+
+/* Booking Overhaul: Steps Bar, Dynamic Packages, Car Preview, Sticky Summary */
+.bk-steps-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 18px; margin-bottom: 18px; border-radius: 6px;
+  background: linear-gradient(135deg, rgba(238,188,69,.06), rgba(10,10,11,.94));
+  border: 1px solid rgba(238,188,69,.22);
+}
+.bk-step { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--titanium-dim); }
+.bk-step span {
+  width: 24px; height: 24px; border-radius: 4px; display: grid; place-items: center;
+  background: #141416; border: 1px solid rgba(255,255,255,.12); font-weight: 800; font-size: 12px; color: #fff;
+}
+.bk-step.active strong { color: #fff; }
+.bk-step.active span { background: #eebc45; border-color: #eebc45; color: #140f03; }
+.bk-step-line { flex: 1; height: 1px; background: linear-gradient(90deg, rgba(238,188,69,.35), rgba(255,255,255,.08)); }
+
+.bk-pkg-card {
+  position: relative; transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+  border: 1px solid rgba(255,255,255,.09);
+}
+.bk-pkg-card:hover { border-color: rgba(238,188,69,.45); transform: translateY(-2px); }
+.bk-pkg-card.active {
+  border-color: #eebc45 !important;
+  box-shadow: 0 0 0 1px rgba(238,188,69,.35), 0 14px 32px rgba(0,0,0,.55);
+  background: linear-gradient(155deg, rgba(238,188,69,.11), #0b0b0c) !important;
+}
+.bk-pkg-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.bk-pkg-badge {
+  display: inline-flex; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 800;
+  background: rgba(238,188,69,.14); color: #eebc45; border: 1px solid rgba(238,188,69,.35);
+}
+.bk-pkg-price { font-size: 12px; font-weight: 800; color: #34d399; }
+.bk-pkg-feats { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 5px; font-size: 12px; color: #cbd5e1; }
+.bk-pkg-feats li { display: flex; align-items: center; gap: 6px; }
+.bk-pkg-feats li::before { content: '✓'; color: #eebc45; font-weight: 900; }
+
+.bk-car-preview:not([hidden]) {
+  display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 10px 12px;
+  border-radius: 5px; background: #09090b; border: 1px solid rgba(238,188,69,.26);
+}
+.bk-car-preview img { width: 92px; height: 58px; object-fit: cover; border-radius: 4px; border: 1px solid rgba(255,255,255,.1); flex-shrink: 0; }
+.bk-wallet-row:not([hidden]) { display: flex !important; }
+#authRequiredBanner[hidden] { display: none !important; }
+.bk-coupon-card {
+  margin-top: 16px; padding: 16px; border-radius: 5px;
+  border: 1px solid rgba(238,188,69,.26);
+  background: linear-gradient(145deg, rgba(238,188,69,.05), #09090b);
+}
+.bk-added-car {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 5px;
+  background: #0a0a0c; border: 1px solid rgba(238,188,69,.28);
+}
+.bk-added-car img { width: 54px; height: 36px; object-fit: cover; border-radius: 3px; flex-shrink: 0; }
+.is-loading { position: relative; pointer-events: none; opacity: .82; }
+.is-loading::before {
+  content: ''; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.25); border-top-color: currentColor;
+  display: inline-block; vertical-align: middle; margin-inline-end: 8px;
+  animation: eeSpin .7s linear infinite;
+}
+@keyframes eeSpin { to { transform: rotate(360deg); } }
+@media (min-width: 960px) {
+  .booking-summary { position: sticky !important; top: 92px !important; }
+}
+@media (max-width: 640px) {
+  .bk-steps-bar { padding: 10px 12px; gap: 6px; }
+  .bk-step strong { font-size: 11.5px; }
+  .bk-car-preview:not([hidden]) { flex-direction: column; align-items: flex-start; }
+  .bk-car-preview img { width: 100%; height: 130px; }
+}

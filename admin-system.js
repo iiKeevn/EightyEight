@@ -483,6 +483,7 @@ module.exports = function registerAdminSystem(app, options) {
     }
     return null;
   }
+  app.locals.eeGetDriverSession = getDriverSessionUser;
 
   function appendCookie(res, cookieStr) {
     const prev = res.getHeader('Set-Cookie');
@@ -744,9 +745,9 @@ module.exports = function registerAdminSystem(app, options) {
         }
         if (!vsid) {
           vsid = crypto.randomBytes(10).toString('hex');
+          // Fixed 30-min session window so returning later starts a new visit entry
+          setCookies.push(`ee_vsid=${encodeURIComponent(vsid)}; Max-Age=1800; Path=/; SameSite=Lax; HttpOnly`);
         }
-        // Sliding 30-min session cookie so each new entry increments visitEntries (مرات الزيارة)
-        setCookies.push(`ee_vsid=${encodeURIComponent(vsid)}; Max-Age=1800; Path=/; SameSite=Lax; HttpOnly`);
         if (req.res && !req.res.headersSent && setCookies.length) {
           const prev = req.res.getHeader('Set-Cookie');
           const merged = Array.isArray(prev) ? [...prev, ...setCookies] : prev ? [prev, ...setCookies] : setCookies;
@@ -779,13 +780,13 @@ module.exports = function registerAdminSystem(app, options) {
     const weekVisits = adminDb.prepare('SELECT COUNT(*) AS c FROM site_visits WHERE created_at >= ?').get(weekAgoIso).c;
     const uniqueVisitors = adminDb.prepare('SELECT COUNT(DISTINCT visitor_hash) AS c FROM site_visits').get().c;
     const todayUnique = adminDb.prepare('SELECT COUNT(DISTINCT visitor_hash) AS c FROM site_visits WHERE substr(created_at, 1, 10) = ?').get(todayIso).c;
-    const visitEntries = adminDb.prepare("SELECT COUNT(DISTINCT CASE WHEN COALESCE(session_id,'') <> '' THEN session_id ELSE (visitor_hash || '|' || substr(created_at,1,13)) END) AS c FROM site_visits").get().c;
-    const todayVisitEntries = adminDb.prepare("SELECT COUNT(DISTINCT CASE WHEN COALESCE(session_id,'') <> '' THEN session_id ELSE (visitor_hash || '|' || substr(created_at,1,13)) END) AS c FROM site_visits WHERE substr(created_at, 1, 10) = ?").get(todayIso).c;
+    const visitEntries = adminDb.prepare("SELECT COUNT(DISTINCT (CASE WHEN COALESCE(session_id,'') <> '' THEN session_id ELSE visitor_hash END || '|' || substr(created_at,1,13))) AS c FROM site_visits").get().c;
+    const todayVisitEntries = adminDb.prepare("SELECT COUNT(DISTINCT (CASE WHEN COALESCE(session_id,'') <> '' THEN session_id ELSE visitor_hash END || '|' || substr(created_at,1,13))) AS c FROM site_visits WHERE substr(created_at, 1, 10) = ?").get(todayIso).c;
 
     const worldCountries = adminDb.prepare(`
       SELECT country_code AS countryCode, MAX(country_name) AS countryName,
              COUNT(*) AS visits,
-             COUNT(DISTINCT CASE WHEN COALESCE(session_id,'') <> '' THEN session_id ELSE (visitor_hash || '|' || substr(created_at,1,13)) END) AS visitEntries,
+             COUNT(DISTINCT (CASE WHEN COALESCE(session_id,'') <> '' THEN session_id ELSE visitor_hash END || '|' || substr(created_at,1,13))) AS visitEntries,
              COUNT(DISTINCT visitor_hash) AS uniqueVisitors
       FROM site_visits
       WHERE created_at >= ?
@@ -817,7 +818,7 @@ module.exports = function registerAdminSystem(app, options) {
     const trendRows = adminDb.prepare(`
       SELECT substr(created_at, 1, 10) AS day,
              COUNT(*) AS visits,
-             COUNT(DISTINCT CASE WHEN COALESCE(session_id,'') <> '' THEN session_id ELSE (visitor_hash || '|' || substr(created_at,1,13)) END) AS visitEntries,
+             COUNT(DISTINCT (CASE WHEN COALESCE(session_id,'') <> '' THEN session_id ELSE visitor_hash END || '|' || substr(created_at,1,13))) AS visitEntries,
              COUNT(DISTINCT visitor_hash) AS uniqueVisitors
       FROM site_visits
       WHERE created_at >= ?
@@ -1325,6 +1326,7 @@ module.exports = function registerAdminSystem(app, options) {
           dropoffLocation: row.dropoff_location || '',
           priceUsd: Number(row.price_usd) || 0,
           driverStatus: row.driver_status || 'assigned',
+          customerAvatarUrl: details.customerAvatarUrl || (typeof app.locals.eeGetCustomerAvatarByEmail === 'function' ? app.locals.eeGetCustomerAvatarByEmail(details.email) : '') || '',
           details
         };
       })
@@ -1403,7 +1405,7 @@ module.exports = function registerAdminSystem(app, options) {
     res.setHeader('Cache-Control', 'no-store');
     const id = String(req.params.id || '').trim();
     const b = req.body || {};
-    const allowed = ['pending', 'contacted', 'confirmed', 'cancelled'];
+    const allowed = ['pending', 'contacted', 'confirmed', 'completed', 'cancelled'];
     if (b.status !== undefined && !allowed.includes(b.status)) {
       return res.status(400).json({ error: 'حالة الحجز غير صالحة.' });
     }
@@ -1453,16 +1455,33 @@ module.exports = function registerAdminSystem(app, options) {
       extraCarsJson = JSON.stringify(b.extraCars.map((c) => String(c || '').trim()).filter(Boolean).slice(0, 10));
     }
 
+    let nextDetailsJson = existing.details || '{}';
+    try {
+      const dObj = JSON.parse(existing.details || '{}');
+      if (b.customerName !== undefined) dObj.name = String(b.customerName).trim().slice(0, 120);
+      if (b.customerPhone !== undefined) dObj.phone = String(b.customerPhone).trim().slice(0, 30);
+      if (b.customerEmail !== undefined) dObj.email = String(b.customerEmail).trim().toLowerCase().slice(0, 140);
+      if (b.passengers !== undefined) dObj.passengers = Math.max(1, Math.min(15, Number(b.passengers) || 1));
+      if (b.luggage !== undefined) dObj.luggage = Math.max(0, Math.min(20, Number(b.luggage) || 0));
+      if (b.flightTicket !== undefined) dObj.flightTicket = String(b.flightTicket).trim().slice(0, 100);
+      if (b.airportTier !== undefined) dObj.airportTier = b.airportTier === 'vip' ? 'vip' : 'comfort';
+      if (b.durationDays !== undefined) dObj.durationDays = Math.max(1, Math.min(60, Number(b.durationDays) || 1));
+      if (b.customerNotes !== undefined) dObj.notes = String(b.customerNotes).trim().slice(0, 1000);
+      if (b.carName !== undefined) dObj.car = carName;
+      if (Array.isArray(b.extraCars)) dObj.extraCars = JSON.parse(extraCarsJson);
+      nextDetailsJson = JSON.stringify(dObj);
+    } catch {}
+
     bdb.prepare(`
       UPDATE booking_requests
       SET status = ?, staff_notes = ?, confirmed_at = ?, car_id = ?, car_name = ?,
           driver_id = ?, driver_name = ?, extra_drivers = ?, extra_cars = ?, service_type = ?, pickup_date = ?, pickup_time = ?,
-          pickup_location = ?, dropoff_location = ?, price_usd = ?, driver_status = ?
+          pickup_location = ?, dropoff_location = ?, price_usd = ?, driver_status = ?, details = ?
       WHERE id = ?
     `).run(
       nextStatus, nextNotes, confirmedAt, carId, carName,
       driverId, driverName, extraDriversJson, extraCarsJson, serviceType, pickupDate, pickupTime,
-      pickupLocation, dropoffLocation, priceUsd, driverStatus, id
+      pickupLocation, dropoffLocation, priceUsd, driverStatus, nextDetailsJson, id
     );
 
     logAudit(req, req.adminUser, 'bookings.update', id, `الحالة: ${nextStatus}${driverName ? ` | السائق: ${driverName}` : ''}`);
@@ -1961,8 +1980,85 @@ module.exports = function registerAdminSystem(app, options) {
     res.json({ ok: true });
   });
 
-  // ===== Comfort & Site Settings =====
+  // ===== Comfort, Booking Packages & Site Settings =====
   const comfortPath = path.join(editableDataDir, 'comfort.json');
+  const packagesPath = path.join(editableDataDir, 'booking-packages.json');
+  const DEFAULT_BOOKING_PACKAGES = [
+    {
+      id: 'airport',
+      title: 'استقبال مطار VIP + سيارة فاخرة',
+      badge: 'الأكثر طلباً',
+      description: 'استقبال من باب الطائرة مع تخليص الإجراءات (القياسية / VIP) وسيارة بسائق خاص إلى فندقك مباشرة.',
+      service: 'both',
+      airportTier: 'comfort',
+      defaultCar: '',
+      priceUsd: 0,
+      features: ['استقبال من باب الطائرة', 'تسهيل الجوازات والحقائب', 'سيارة حديثة بسائق خاص'],
+      active: true
+    },
+    {
+      id: 'day',
+      title: 'سيارة بسائق خاص ليوم كامل',
+      badge: 'مرونة كاملة',
+      description: 'تنقّل بين محطاتك في القاهرة والزمالك والتجمع بسيارة فاخرة 2025–2027 وسائق خاص محترف.',
+      service: 'car',
+      airportTier: 'comfort',
+      defaultCar: '',
+      priceUsd: 0,
+      features: ['سائق خاص محترف', 'تنقلات مفتوحة داخل القاهرة', 'أحدث موديلات 2025–2027'],
+      active: true
+    },
+    {
+      id: 'family',
+      title: 'باقة العائلات وكبار الشخصيات',
+      badge: 'VIP عائلي',
+      description: 'استقبال مطار سريع وسيارة SUV أو فان فاخرة بسائق حسب عدد الركاب والحقائب بأقصى راحة.',
+      service: 'both',
+      airportTier: 'vip',
+      defaultCar: '',
+      priceUsd: 0,
+      features: ['استقبال المطار أو صالة VIP', 'سيارة SUV / فان عائلية واسعة', 'أولوية وتنسيق فوري 24/7'],
+      active: true
+    }
+  ];
+
+  function readBookingPackages() {
+    const raw = readEditableJson(packagesPath, null);
+    if (Array.isArray(raw?.packages) && raw.packages.length) return raw.packages;
+    return DEFAULT_BOOKING_PACKAGES;
+  }
+
+  app.get('/api/booking-packages', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const all = readBookingPackages();
+    res.json({ ok: true, packages: all.filter((p) => p.active !== false) });
+  });
+
+  app.get('/api/admin/booking-packages', requireAuth, requirePermission('bookings.view'), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, packages: readBookingPackages() });
+  });
+
+  app.put('/api/admin/booking-packages', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const list = Array.isArray(req.body?.packages) ? req.body.packages : [];
+    const cleaned = list.slice(0, 20).map((p, idx) => ({
+      id: String(p.id || `pkg_${idx + 1}`).trim().replace(/[^a-z0-9_-]/gi, '').slice(0, 40) || `pkg_${idx + 1}`,
+      title: String(p.title || '').trim().slice(0, 120),
+      badge: String(p.badge || '').trim().slice(0, 40),
+      description: String(p.description || '').trim().slice(0, 400),
+      service: ['car', 'reception', 'farewell', 'both'].includes(p.service) ? p.service : 'both',
+      airportTier: p.airportTier === 'vip' ? 'vip' : 'comfort',
+      defaultCar: String(p.defaultCar || '').trim().slice(0, 120),
+      priceUsd: Math.max(0, Number(p.priceUsd) || 0),
+      features: (Array.isArray(p.features) ? p.features : String(p.features || '').split('\n'))
+        .map((x) => String(x || '').trim().slice(0, 90)).filter(Boolean).slice(0, 8),
+      active: p.active !== false
+    })).filter((p) => p.title);
+    atomicWriteJson(packagesPath, { packages: cleaned });
+    logAudit(req, req.adminUser, 'booking_packages.update', 'booking-packages.json', `تحديث ${cleaned.length} باقات`);
+    res.json({ ok: true, packages: cleaned });
+  });
 
   app.get('/api/admin/settings', requireAuth, requirePermission('settings.view'), (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -1998,7 +2094,7 @@ module.exports = function registerAdminSystem(app, options) {
         bookingRule: body.comfort.bookingRule !== undefined ? String(body.comfort.bookingRule).trim() : prev.bookingRule,
         pricing: nextComfortPricing,
         tiers: {
-          comfort: { label: 'كمفورت (المسار السريع)', ...nextComfortPricing },
+          comfort: { label: 'الاستقبال القياسي (الإنهاء الفوري)', ...nextComfortPricing },
           vip: nextVipPricing
         }
       };
@@ -3520,25 +3616,35 @@ module.exports = function registerAdminSystem(app, options) {
     }
     return null;
   }
+  app.locals.eeGetDriverSession = getDriverSessionUser;
 
   function requireDriverAuth(req, res, next) {
     const drv = getDriverSessionUser(req);
-    if (!drv) return res.status(401).json({ error: 'يرجى تسجيل الدخول بحسابك للوصول إلى منصة السائقين.' });
-    req.driverUser = drv;
-    next();
+    if (drv) {
+      req.driverUser = drv;
+      req.isDriverAdmin = false;
+      return next();
+    }
+    const adm = getSessionUser(req);
+    if (adm) {
+      req.driverUser = adm;
+      req.isDriverAdmin = true;
+      return next();
+    }
+    return res.status(401).json({ error: 'يرجى تسجيل الدخول بحسابك للوصول إلى منصة السائقين.' });
   }
 
   app.get('/driver-login', (req, res) => {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     res.setHeader('Cache-Control', 'no-store');
-    if (getDriverSessionUser(req)) return res.redirect(302, '/driver');
+    if (getDriverSessionUser(req) || getSessionUser(req)) return res.redirect(302, '/driver');
     return res.redirect(302, '/account?next=/driver');
   });
 
   app.get('/driver', (req, res) => {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     res.setHeader('Cache-Control', 'no-store');
-    if (!getDriverSessionUser(req)) return res.redirect(302, '/account?next=/driver');
+    if (!getDriverSessionUser(req) && !getSessionUser(req)) return res.redirect(302, '/account?next=/driver');
     res.sendFile(path.join(publicDir, 'driver.html'));
   });
 
@@ -3580,15 +3686,21 @@ module.exports = function registerAdminSystem(app, options) {
     const ranksMap = getDriverRanksMap();
     const fleet = readEditableJson(fleetPath, { cars: [] }).cars || [];
     const assignedCar = fleet.find((c) => c.id === drv.assigned_car_id) || null;
+    const driversList = req.isDriverAdmin
+      ? adminDb.prepare("SELECT id, name, driver_rank FROM admin_users WHERE role = 'driver' AND active = 1 ORDER BY name ASC").all()
+          .map((d) => ({ id: d.id, name: d.name, rankLabel: ranksMap[d.driver_rank]?.label || 'سائق' }))
+      : [];
     res.json({
       ok: true,
+      isAdmin: Boolean(req.isDriverAdmin),
+      driversList,
       driver: {
         id: drv.id,
         name: drv.name,
         email: drv.email,
         phone: drv.phone || '',
         rank: drv.driver_rank || 'certified_driver',
-        rankLabel: ranksMap[drv.driver_rank]?.label || 'سائق معتمد',
+        rankLabel: req.isDriverAdmin ? 'صلاحية الإدارة الكاملة' : (ranksMap[drv.driver_rank]?.label || 'سائق معتمد'),
         availability: drv.driver_availability || 'available',
         assignedCar
       }
@@ -3604,11 +3716,16 @@ module.exports = function registerAdminSystem(app, options) {
   app.get('/api/driver/tasks', requireDriverAuth, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const bdb = getBookingDb();
-    const rows = bdb.prepare(`
-      SELECT * FROM booking_requests
-      WHERE (driver_id = ? OR extra_drivers LIKE ?) AND status != 'cancelled'
-      ORDER BY CASE WHEN pickup_date = '' THEN 1 ELSE 0 END, pickup_date ASC, pickup_time ASC, created_at DESC LIMIT 200
-    `).all(req.driverUser.id, `%${req.driverUser.id}%`);
+    const filterDriverId = req.isDriverAdmin ? String(req.query?.driverId || '').trim() : '';
+    const rows = req.isDriverAdmin
+      ? (filterDriverId
+          ? bdb.prepare("SELECT * FROM booking_requests WHERE (driver_id = ? OR extra_drivers LIKE ?) AND status != 'cancelled' ORDER BY CASE WHEN pickup_date = '' THEN 1 ELSE 0 END, pickup_date ASC, pickup_time ASC, created_at DESC LIMIT 200").all(filterDriverId, `%${filterDriverId}%`)
+          : bdb.prepare("SELECT * FROM booking_requests WHERE status != 'cancelled' ORDER BY CASE WHEN pickup_date = '' THEN 1 ELSE 0 END, pickup_date ASC, pickup_time ASC, created_at DESC LIMIT 200").all())
+      : bdb.prepare(`
+          SELECT * FROM booking_requests
+          WHERE (driver_id = ? OR extra_drivers LIKE ?) AND status != 'cancelled'
+          ORDER BY CASE WHEN pickup_date = '' THEN 1 ELSE 0 END, pickup_date ASC, pickup_time ASC, created_at DESC LIMIT 200
+        `).all(req.driverUser.id, `%${req.driverUser.id}%`);
     res.json({
       ok: true,
       tasks: rows.map((row) => {
@@ -3620,6 +3737,8 @@ module.exports = function registerAdminSystem(app, options) {
           id: row.id,
           status: row.status || 'pending',
           driverStatus: row.driver_status || 'assigned',
+          driverId: row.driver_id || '',
+          driverName: row.driver_name || '',
           carName: row.car_name || details.car || '',
           extraCars: Array.isArray(extraCars) ? extraCars : [],
           serviceType: row.service_type || 'car',
@@ -3648,18 +3767,22 @@ module.exports = function registerAdminSystem(app, options) {
     const bdb = getBookingDb();
     const existing = bdb.prepare('SELECT * FROM booking_requests WHERE id = ?').get(id);
     if (!existing) return res.status(404).json({ error: 'المهمة غير موجودة.' });
-    if (existing.driver_id !== req.driverUser.id && !String(existing.extra_drivers || '').includes(req.driverUser.id)) {
+    if (!req.isDriverAdmin && existing.driver_id !== req.driverUser.id && !String(existing.extra_drivers || '').includes(req.driverUser.id)) {
       return res.status(403).json({ error: 'هذه المهمة غير مسندة إليك.' });
     }
     let nextNotes = existing.staff_notes || '';
     const note = String(req.body?.note || '').trim().slice(0, 300);
     if (note) {
       const stamp = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
-      nextNotes = `${nextNotes ? nextNotes + '\n' : ''}[السائق ${req.driverUser.name} ${stamp}]: ${note}`.slice(-1000);
+      const actor = req.isDriverAdmin ? `الإدارة ${req.driverUser.name}` : `السائق ${req.driverUser.name}`;
+      nextNotes = `${nextNotes ? nextNotes + '\n' : ''}[${actor} ${stamp}]: ${note}`.slice(-1000);
     }
-    bdb.prepare('UPDATE booking_requests SET driver_status = ?, staff_notes = ? WHERE id = ?').run(driverStatus, nextNotes, id);
+    const nextBookingStatus = req.isDriverAdmin && ['pending', 'contacted', 'confirmed', 'completed', 'cancelled'].includes(req.body?.bookingStatus)
+      ? req.body.bookingStatus
+      : existing.status;
+    bdb.prepare('UPDATE booking_requests SET driver_status = ?, status = ?, staff_notes = ? WHERE id = ?').run(driverStatus, nextBookingStatus, nextNotes, id);
     logAudit(req, req.driverUser, 'driver.portal_task_update', id, driverStatus);
-    res.json({ ok: true, id, driverStatus, staffNotes: nextNotes });
+    res.json({ ok: true, id, driverStatus, status: nextBookingStatus, staffNotes: nextNotes });
   });
 
   app.get('/api/driver/chats', requireDriverAuth, (req, res) => {

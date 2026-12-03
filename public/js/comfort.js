@@ -19,7 +19,7 @@
     visaFeeUsd: 30,
     pricing: { singleUsd: 20, coupleUsd: 35, groupPerPersonUsd: 15, groupMinPersons: 3 },
     tiers: {
-      comfort: { label: 'كمفورت (المسار السريع)', singleUsd: 20, coupleUsd: 35, groupPerPersonUsd: 15, groupMinPersons: 3 },
+      comfort: { label: 'الاستقبال القياسي (الإنهاء الفوري)', singleUsd: 20, coupleUsd: 35, groupPerPersonUsd: 15, groupMinPersons: 3 },
       vip: { label: 'مميزة VIP (صالة كبار الشخصيات)', singleUsd: 45, coupleUsd: 80, groupPerPersonUsd: 35, groupMinPersons: 3 }
     }
   };
@@ -83,7 +83,7 @@
     const tierPricing = comfortData.tiers?.[activeTier] || comfortData.pricing || { singleUsd: 20, coupleUsd: 35, groupPerPersonUsd: 15, groupMinPersons: 3 };
     const p = tierPricing;
     if (rateHintEl) {
-      rateHintEl.textContent = `${activeTier === 'vip' ? 'فئة مميزة VIP' : 'فئة كمفورت'} (فرد ${fmtMoney(p.singleUsd)} · فردين ${fmtMoney(p.coupleUsd)} · مجموعات ${fmtMoney(p.groupPerPersonUsd)}/فرد)`;
+      rateHintEl.textContent = `${activeTier === 'vip' ? 'فئة مميزة VIP' : 'الفئة القياسية'} (فرد ${fmtMoney(p.singleUsd)} · فردين ${fmtMoney(p.coupleUsd)} · مجموعات ${fmtMoney(p.groupPerPersonUsd)}/فرد)`;
     }
     let baseOneWay = p.singleUsd;
     if (persons === 2) baseOneWay = p.coupleUsd;
@@ -161,14 +161,14 @@
     bookBtn.addEventListener('click', () => {
       const state = calculate();
       const labels = {
-        arrival: 'استقبال كمفورت (المطار)',
-        departure: 'توديع كمفورت (المطار)',
-        both: 'استقبال + توديع كمفورت (المطار)'
+        arrival: 'استقبال المطار',
+        departure: 'توديع المطار',
+        both: 'استقبال + توديع المطار'
       };
       const serviceParam = state.type === 'arrival' ? 'reception' : (state.type === 'departure' ? 'farewell' : 'both');
       const guestName = boardInput?.value.trim() || '';
       const estFormatted = fmtMoney(state.total);
-      const tierLabel = activeTier === 'vip' ? 'مميزة VIP' : 'كمفورت';
+      const tierLabel = activeTier === 'vip' ? 'مميزة VIP' : 'الاستقبال القياسي';
       const noteText = `خدمة المطار (${tierLabel}): ${labels[state.type]} | عدد الأفراد: ${state.persons} | الفيزا: ${state.needVisa ? 'نعم' : 'لا'} | التقدير: ${estFormatted}${guestName ? ` | الاسم على اللوحة: ${guestName}` : ''}`;
       const qp = new URLSearchParams({
         service: serviceParam,

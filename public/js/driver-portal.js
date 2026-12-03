@@ -36,13 +36,29 @@
 
   let activeTab = 'tasks'; // tasks | chats | vehicle
   let activeFilter = 'active';
+  let adminDriverFilter = '';
   let meData = null;
+  let isAdminPortal = false;
+  let driversList = [];
   let tasks = [];
   let chats = [];
   let activeChatId = '';
   let activeMessages = [];
+  const openTaskChats = {};
+  const taskChatCache = {};
+  const taskCustAvatar = {};
   let prevTaskCount = -1;
   let prevChatCount = -1;
+
+  async function loadTaskChat(taskId, shouldRender = true) {
+    try {
+      const r = await api(`/api/booking-requests/${encodeURIComponent(taskId)}/messages`);
+      taskChatCache[taskId] = r.messages || [];
+      if (r.customerAvatarUrl) taskCustAvatar[taskId] = r.customerAvatarUrl;
+      if (shouldRender) render();
+    } catch {}
+  }
+  let lastSnapshot = '';
 
   function playDriverPing() {
     try {
@@ -62,12 +78,15 @@
   }
 
   async function loadAll(silent = false) {
+    const tq = adminDriverFilter ? `?driverId=${encodeURIComponent(adminDriverFilter)}` : '';
     const [mRes, tRes, cRes] = await Promise.all([
       api('/api/driver/me'),
-      api('/api/driver/tasks'),
+      api(`/api/driver/tasks${tq}`),
       api('/api/driver/chats').catch(() => ({ threads: [] }))
     ]);
     meData = mRes.driver;
+    isAdminPortal = Boolean(mRes.isAdmin);
+    driversList = Array.isArray(mRes.driversList) ? mRes.driversList : [];
     tasks = tRes.tasks || [];
     chats = cRes.threads || [];
     if (silent && ((prevTaskCount >= 0 && tasks.length > prevTaskCount) || (prevChatCount >= 0 && chats.length > prevChatCount))) {
@@ -85,6 +104,15 @@
     if (activeTab === 'chats' && activeChatId) {
       await loadChatMessages(activeChatId, false);
     }
+    const nextSnapshot = JSON.stringify({
+      av: meData?.availability,
+      car: meData?.assignedCar?.id,
+      tasks,
+      chats,
+      msgs: activeMessages
+    });
+    if (silent && nextSnapshot === lastSnapshot) return;
+    lastSnapshot = nextSnapshot;
     render();
   }
 
@@ -108,6 +136,21 @@
     const shown = activeFilter === 'completed' ? doneTasks : activeFilter === 'all' ? tasks : activeTasks;
 
     root.innerHTML = `
+      ${isAdminPortal ? `
+        <div style="margin-bottom:14px;padding:12px 16px;border-radius:5px;border:1px solid rgba(238,188,69,.38);background:rgba(238,188,69,.08);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <strong style="color:var(--gold);font-size:13.5px;">وضع التحكم الإداري الكامل على منصة السائقين</strong>
+            <div style="font-size:12px;color:var(--titanium);">يمكنك استعراض جميع رحلات السائقين، تغيير الحالات، ومراسلة العملاء مباشرة.</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <select id="drvAdminFilterSel" class="adm-select" style="width:auto;height:36px;">
+              <option value="">جميع السائقين (${tasks.length})</option>
+              ${driversList.map((d) => `<option value="${esc(d.id)}" ${adminDriverFilter === d.id ? 'selected' : ''}>${esc(d.name)} — ${esc(d.rankLabel)}</option>`).join('')}
+            </select>
+            <a href="/admin" class="adm-btn adm-btn-ghost adm-btn-sm">لوحة الإدارة</a>
+          </div>
+        </div>
+      ` : ''}
       <div class="kpi-grid">
         <div class="kpi-card"><div class="kpi-label">المهام النشطة</div><div class="kpi-val">${activeTasks.length}</div><div class="kpi-sub">بانتظار التنفيذ أو جارية</div></div>
         <div class="kpi-card"><div class="kpi-label">رحلات اليوم</div><div class="kpi-val">${todayTasks.length}</div><div class="kpi-sub" dir="ltr">${todayStr}</div></div>
@@ -143,6 +186,7 @@
                     <div>
                       <strong style="font-size:15.5px;color:#fff;">${esc(t.customerName)}</strong>
                       <span style="margin-inline-start:8px;font-size:12px;color:var(--gold);" dir="ltr">#${esc(String(t.id).slice(0, 8))}</span>
+                      ${t.driverName ? `<span style="margin-inline-start:8px;font-size:11.5px;color:#38bdf8;">(${esc(t.driverName)})</span>` : ''}
                     </div>
                     <span class="badge badge-${t.driverStatus === 'completed' ? 'confirmed' : t.driverStatus === 'in_progress' ? 'contacted' : 'pending'}">${esc(ST_LABELS[t.driverStatus] || t.driverStatus)}</span>
                   </div>
@@ -168,8 +212,42 @@
                     ${['on_the_way', 'arrived', 'in_progress', 'completed'].map((st) => `
                       <button type="button" class="adm-btn ${t.driverStatus === st ? 'adm-btn-primary' : 'adm-btn-ghost'} adm-btn-sm" data-task-id="${esc(t.id)}" data-task-st="${st}">${esc(ST_LABELS[st])}</button>
                     `).join('')}
+                    <button type="button" class="adm-btn ${openTaskChats[t.id] ? 'adm-btn-primary' : 'adm-btn-ghost'} adm-btn-sm" data-task-chat-toggle="${esc(t.id)}">محادثة العميل</button>
                     <input type="text" class="adm-input" placeholder="ملاحظة سريعة للإدارة..." data-task-note="${esc(t.id)}" style="flex:1;min-width:170px;height:34px;">
                   </div>
+                  ${openTaskChats[t.id] ? `
+                    <div style="margin-top:6px;padding:12px;border-radius:5px;border:1px solid rgba(56,189,248,.28);background:#07090d;display:grid;gap:8px;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <strong style="font-size:12.5px;color:#38bdf8;">محادثة مباشرة مع العميل (${esc(t.customerName)})</strong>
+                        <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-task-chat-refresh="${esc(t.id)}" style="font-size:11px;padding:3px 8px;">تحديث</button>
+                      </div>
+                      <div style="max-height:200px;overflow-y:auto;display:grid;gap:6px;padding:8px;background:#050507;border:1px solid rgba(255,255,255,.06);border-radius:4px;">
+                        ${(taskChatCache[t.id] && taskChatCache[t.id].length) ? taskChatCache[t.id].map((m) => {
+                          const isDriver = m.sender_role === 'driver';
+                          const isCust = m.sender_role === 'customer';
+                          const isStaff = m.sender_role === 'staff';
+                          const isSys = m.sender_role === 'system';
+                          if (isSys) return `<div style="text-align:center;font-size:11px;color:var(--muted);">${esc(m.message)}</div>`;
+                          const isSelf = isAdminPortal ? isStaff : isDriver; // Self on LEFT (justify-self:end in RTL), others on RIGHT (justify-self:start)
+                          const isBrandSender = /EIGHTY\s*EIGHT|العمليات|الكونسيرج/i.test(String(m.sender_name || ''));
+                          const isEmblem = isStaff || isDriver;
+                          const avSrc = isStaff
+                            ? (isBrandSender ? '/assets/logo-square-512.png?v=20261203-v11' : '/assets/avatar-admin.png?v=20261203-v11')
+                            : isDriver
+                              ? '/assets/avatar-driver.png?v=20261203-v11'
+                              : (taskCustAvatar[t.id] || '/assets/avatar-customer.png?v=20261203-v11');
+                          const avHtml = isEmblem
+                            ? `<img src="${esc(avSrc)}" alt="${esc(m.sender_name)}" style="width:30px;height:30px;object-fit:contain;background:transparent;flex:0 0 30px;">`
+                            : `<img src="${esc(avSrc)}" alt="${esc(m.sender_name)}" onerror="this.src='/assets/avatar-customer.png?v=20261203-v11'" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid rgba(238,188,69,.55);background:#050506;flex:0 0 28px;">`;
+                          return `<div style="justify-self:${isSelf ? 'end' : 'start'};max-width:86%;display:flex;align-items:flex-end;gap:7px;flex-direction:${isSelf ? 'row-reverse' : 'row'};">${avHtml}<div style="padding:7px 10px;border-radius:6px;background:${isDriver ? 'rgba(56,189,248,.12)' : (isCust ? 'rgba(238,188,69,.12)' : '#121318')};border:1px solid ${isDriver ? 'rgba(56,189,248,.32)' : (isCust ? 'rgba(238,188,69,.28)' : 'var(--border-soft)')};"><div style="font-size:10.5px;color:${isDriver ? '#38bdf8' : (isCust ? '#eebc45' : '#34d399')};font-weight:700;">${esc(m.sender_name)}</div><div style="font-size:12.5px;color:#fff;white-space:pre-wrap;">${esc(m.message)}</div></div></div>`;
+                        }).join('') : '<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px;">لا توجد رسائل مع العميل بعد. اكتب رسالة للبدء.</div>'}
+                      </div>
+                      <form data-task-chat-form="${esc(t.id)}" style="display:flex;gap:8px;">
+                        <input type="text" class="adm-input" data-task-chat-inp="${esc(t.id)}" placeholder="اكتب رسالة للعميل تظهر له في صفحة الحجز..." style="flex:1;height:36px;" required>
+                        <button type="submit" class="adm-btn adm-btn-primary adm-btn-sm">إرسال</button>
+                      </form>
+                    </div>
+                  ` : ''}
                 </div>
               `;
             }).join('') : '<div style="padding:24px;text-align:center;color:var(--muted);">لا توجد مهام في هذا القسم حالياً.</div>'}
@@ -198,13 +276,29 @@
               `).join('') : '<div style="padding:16px;color:var(--muted);font-size:12.5px;">لا توجد محادثات موجهة إليك حالياً.</div>'}
             </div>
             <div style="display:flex;flex-direction:column;gap:10px;min-height:320px;">
-              <div class="adm-chat-msgs" id="drvChatMsgs" style="flex:1;max-height:360px;overflow-y:auto;">
-                ${activeChatId ? (activeMessages.length ? activeMessages.map((m) => `
-                  <div class="adm-chat-msg from-${esc(m.senderRole)}">
-                    <div class="adm-chat-meta"><strong>${esc(m.senderName)} (${m.senderRole === 'driver' ? 'أنت' : m.senderRole === 'ai' ? 'المستشار الذكي AI' : m.senderRole === 'support' ? 'الإدارة' : 'العميل'})</strong></div>
-                    <div>${esc(m.body).replace(/\n/g, '<br>')}</div>
-                  </div>
-                `).join('') : '<div style="color:var(--muted);padding:16px;">لا توجد رسائل بعد.</div>') : '<div style="color:var(--muted);padding:16px;">اختر محادثة من القائمة لعرضها والرد عليها.</div>'}
+              <div class="adm-chat-msgs" id="drvChatMsgs" style="flex:1;max-height:360px;overflow-y:auto;display:grid;gap:8px;align-content:start;">
+                ${activeChatId ? (activeMessages.length ? activeMessages.map((m) => {
+                  const isSelf = m.senderRole === 'driver';
+                  const isSupport = m.senderRole === 'support' || m.senderRole === 'ai';
+                  const isEmblem = isSupport || isSelf;
+                  const avSrc = isSupport
+                    ? '/assets/logo-square-512.png?v=20261203-v11'
+                    : isSelf
+                      ? '/assets/avatar-driver.png?v=20261203-v11'
+                      : '/assets/avatar-customer.png?v=20261203-v11';
+                  const av = isEmblem
+                    ? `<img src="${avSrc}" alt="${esc(m.senderName)}" style="width:30px;height:30px;object-fit:contain;background:transparent;flex:0 0 30px;">`
+                    : `<img src="${avSrc}" alt="${esc(m.senderName)}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid rgba(238,188,69,.55);background:#050506;flex:0 0 28px;">`;
+                  return `
+                    <div style="justify-self:${isSelf ? 'end' : 'start'};max-width:86%;display:flex;align-items:flex-end;gap:7px;flex-direction:${isSelf ? 'row-reverse' : 'row'};">
+                      ${av}
+                      <div class="adm-chat-msg from-${esc(m.senderRole)}" style="margin:0;">
+                        <div class="adm-chat-meta"><strong>${esc(m.senderName)} (${m.senderRole === 'driver' ? 'أنت' : m.senderRole === 'ai' ? 'المستشار الذكي AI' : m.senderRole === 'support' ? 'الإدارة' : 'العميل'})</strong></div>
+                        <div>${esc(m.body).replace(/\n/g, '<br>')}</div>
+                      </div>
+                    </div>
+                  `;
+                }).join('') : '<div style="color:var(--muted);padding:16px;">لا توجد رسائل بعد.</div>') : '<div style="color:var(--muted);padding:16px;">اختر محادثة من القائمة لعرضها والرد عليها.</div>'}
               </div>
               ${activeChatId ? `
                 <form id="drvChatReplyForm" style="display:flex;gap:8px;">
@@ -243,6 +337,11 @@
       });
     });
 
+    document.getElementById('drvAdminFilterSel')?.addEventListener('change', async (e) => {
+      adminDriverFilter = e.target.value || '';
+      await loadAll();
+    });
+
     root.querySelectorAll('[data-df]').forEach((b) => {
       b.addEventListener('click', () => { activeFilter = b.dataset.df; render(); });
     });
@@ -258,6 +357,42 @@
         });
         showToast(`تم تحديث حالة المهمة إلى: ${ST_LABELS[driverStatus]}`);
         await loadAll();
+      });
+    });
+
+    root.querySelectorAll('[data-task-chat-toggle]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const id = b.dataset.taskChatToggle;
+        openTaskChats[id] = !openTaskChats[id];
+        if (openTaskChats[id]) await loadTaskChat(id, false);
+        render();
+      });
+    });
+
+    root.querySelectorAll('[data-task-chat-refresh]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        await loadTaskChat(b.dataset.taskChatRefresh, true);
+      });
+    });
+
+    root.querySelectorAll('[data-task-chat-form]').forEach((f) => {
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = f.dataset.taskChatForm;
+        const inp = root.querySelector(`[data-task-chat-inp="${id}"]`);
+        const message = inp?.value?.trim();
+        if (!message) return;
+        inp.disabled = true;
+        try {
+          await api(`/api/booking-requests/${encodeURIComponent(id)}/messages`, {
+            method: 'POST',
+            body: JSON.stringify({ message })
+          });
+          inp.value = '';
+          await loadTaskChat(id, true);
+        } finally {
+          inp.disabled = false;
+        }
       });
     });
 
@@ -330,5 +465,5 @@
     if (document.hidden) return;
     if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
     loadAll(true).catch(() => {});
-  }, 6000);
+  }, 10000);
 })();

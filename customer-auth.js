@@ -387,6 +387,16 @@ module.exports = function registerCustomerAuth(app, options) {
   }
 
   app.locals.eeGetCustomerSession = getCustomerSession;
+  app.locals.eeGetCustomerAvatarByEmail = (email) => {
+    const clean = String(email || '').trim().toLowerCase();
+    if (!clean) return '';
+    try {
+      const r = db.prepare('SELECT avatar_url, google_avatar_url FROM customers WHERE lower(email) = ?').get(clean);
+      return r?.avatar_url || r?.google_avatar_url || '';
+    } catch {
+      return '';
+    }
+  };
   app.locals.eeEnsureCustomerSessionForAdmin = (req, res, adminUser) => {
     const email = String(adminUser?.email || '').trim().toLowerCase();
     if (!email) return;
@@ -1156,4 +1166,14 @@ module.exports = function registerCustomerAuth(app, options) {
   app.locals.eeCustomerDb = db;
   app.locals.eeSendCustomerEmail = sendCustomerEmail;
   app.locals.eeGetCustomerSession = getCustomerSession;
+  app.locals.eeGetCustomerAvatarByEmail = (email) => {
+    const clean = String(email || '').trim().toLowerCase();
+    if (!clean) return '';
+    try {
+      const r = db.prepare('SELECT avatar_url, google_avatar_url FROM customers WHERE lower(email) = ?').get(clean);
+      return r?.avatar_url || r?.google_avatar_url || '';
+    } catch {
+      return '';
+    }
+  };
 };

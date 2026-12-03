@@ -174,10 +174,16 @@
       refreshSelect(selectEl);
       return selectRegistry.get(selectEl);
     }
+    if (selectEl.nextElementSibling?.classList?.contains('ee-cselect')) {
+      selectEl.nextElementSibling.remove();
+    }
 
     const { searchable = false, searchPlaceholder = 'ابحث بالاسم...' } = options;
 
+    selectEl.dataset.eeEnhanced = '1';
+    selectEl.dataset.eeSelectReady = '1';
     selectEl.classList.add('ee-native-select');
+    selectEl.style.display = '';
     selectEl.tabIndex = -1;
     selectEl.setAttribute('aria-hidden', 'true');
 
@@ -498,7 +504,7 @@
   const NAV_ITEMS = [
     { href: '/', label: 'الرئيسية', match: (p) => p === '/', navKey: 'navShowHome' },
     { href: '/fleet', label: 'الأسطول', match: (p) => p.includes('fleet'), navKey: 'navShowFleet', pageKey: 'fleetPageEnabled' },
-    { href: '/comfort', label: 'المسار السريع', match: (p) => p.includes('comfort'), navKey: 'navShowComfort', pageKey: 'comfortPageEnabled' },
+    { href: '/comfort', label: 'خدمة المطار', match: (p) => p.includes('comfort'), navKey: 'navShowComfort', pageKey: 'comfortPageEnabled' },
     { href: '/travel-to-cairo', label: 'الوصول للقاهرة', match: (p) => p.includes('travel-to-cairo') || p.includes('flights'), navKey: 'navShowTravel', pageKey: 'travelPageEnabled' },
     { href: '/cairo-map', label: 'خريطة القاهرة', match: (p) => p.includes('cairo-map'), navKey: 'navShowMap', pageKey: 'cairoMapEnabled' },
     { href: '/advisor', label: 'المستشار الذكي', match: (p) => p.includes('advisor'), navKey: 'navShowAdvisor', pageKey: 'advisorEnabled' }
@@ -1433,7 +1439,15 @@
 
   function initCustomSelects(root = document) {
     (root || document).querySelectorAll('select:not([data-native-select]):not(.ee-native-skip)').forEach((sel) => {
-      if (sel.dataset.eeSelectReady || sel.dataset.eeEnhanced || sel.closest('.ee-select-wrap') || sel.closest('.ee-cselect')) return;
+      if (
+        sel.dataset.eeSelectReady ||
+        sel.dataset.eeEnhanced ||
+        sel.classList.contains('ee-native-select') ||
+        sel.closest('.ee-select-wrap') ||
+        sel.closest('.ee-cselect') ||
+        sel.nextElementSibling?.classList?.contains('ee-select') ||
+        sel.nextElementSibling?.classList?.contains('ee-cselect')
+      ) return;
       sel.dataset.eeSelectReady = '1';
       sel.style.display = 'none';
 

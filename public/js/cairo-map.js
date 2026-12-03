@@ -507,6 +507,20 @@
       poly.on('mouseout', () => {
         poly.setStyle({ weight: 1.4, opacity: 0.45, fillOpacity: 0.05, dashArray: '5 5' });
       });
+      if (!motionPreference.matches) {
+        poly.once('add', () => {
+          const el = poly.getElement?.();
+          if (el && typeof el.getTotalLength === 'function') {
+            const len = Math.max(1, Math.round(el.getTotalLength()));
+            el.style.strokeDasharray = `${len} ${len}`;
+            el.style.strokeDashoffset = `${len}`;
+            requestAnimationFrame(() => {
+              el.style.strokeDashoffset = '0';
+              setTimeout(() => { el.style.strokeDasharray = '5 5'; el.style.strokeDashoffset = ''; }, 780);
+            });
+          }
+        });
+      }
 
       const targetPointId = findPointIdForZone(z);
       const zonePopup = `
@@ -546,6 +560,7 @@
 
     if (pt.id === addedStopId) cls += ' ee-pin-new';
     const stopIdx = stops.indexOf(pt.id);
+    if (stopIdx === 0 || (stops.length > 1 && stopIdx === stops.length - 1)) cls += ' ee-pin-radar';
     const badge = stopIdx !== -1 ? `<span class="ee-stop-badge">${stopIdx + 1}</span>` : '';
 
     return L.divIcon({
@@ -724,6 +739,34 @@
     }
     dragFromIdx = null;
   });
+
+  function focusStopOnMap(stopId) {
+    const pt = locData.points.find((p) => p.id === stopId);
+    if (!pt || !map) return;
+    map.flyTo([pt.lat, pt.lng], Math.max(map.getZoom(), 13), {
+      animate: !motionPreference.matches,
+      duration: 0.65
+    });
+    if (!motionPreference.matches) {
+      const flashIcon = L.divIcon({
+        className: '',
+        html: '<div class="ee-focus-flash" style="width:36px;height:36px;border-radius:50%;border:2px solid #eebc45;background:rgba(238,188,69,.22);"></div>',
+        iconSize: [36, 36],
+        iconAnchor: [18, 18]
+      });
+      const fm = L.marker([pt.lat, pt.lng], { icon: flashIcon, interactive: false, zIndexOffset: 1100 }).addTo(map);
+      setTimeout(() => map.removeLayer(fm), 880);
+    }
+  }
+
+  stopsListEl.addEventListener('click', (e) => {
+    const infoEl = e.target.closest('.stop-info, .stop-num');
+    const item = e.target.closest('.stop-item');
+    if (infoEl && item && !e.target.closest('.stop-ctrl')) {
+      const idx = Number(item.dataset.stopIdx);
+      if (stops[idx]) focusStopOnMap(stops[idx]);
+    }
+  });
   stopsListEl.addEventListener('dragend', () => {
     dragFromIdx = null;
     stopsListEl.querySelectorAll('.stop-item').forEach((el) => el.classList.remove('is-dragging', 'drag-over'));
@@ -803,6 +846,7 @@
       }
       stops = ordered;
       renderAll();
+      focusStopOnMap(stops[0]);
       window.EEUI?.showToast('تم ترتيب المحطات لأقصر مسافة');
     });
   }
@@ -880,36 +924,125 @@
   if (carEl) carEl.addEventListener('change', updateCostAndTiming);
   document.addEventListener('ee:currency-change', updateCostAndTiming);
 
-  function animateLegLines(lines) {
-    if (motionPreference.matches) return;
-    requestAnimationFrame(() => {
-      lines.forEach((line, idx) => {
-        const pathEl = line.getElement();
-        if (!pathEl || typeof pathEl.getTotalLength !== 'function') return;
-        const len = Math.max(1, Math.round(pathEl.getTotalLength()));
-        pathEl.style.transition = 'none';
-        pathEl.style.strokeDasharray = `${len} ${len}`;
-        pathEl.style.strokeDashoffset = `${len}`;
-        void pathEl.getBoundingClientRect();
-        pathEl.style.transition = `stroke-dashoffset .52s ${idx * 110}ms cubic-bezier(.16, 1, .3, 1)`;
-        pathEl.style.strokeDashoffset = '0';
-        const restoreDash = () => {
-          pathEl.style.transition = '';
-          pathEl.style.strokeDasharray = '';
-          pathEl.style.strokeDashoffset = '';
-        };
-        pathEl.addEventListener('transitionend', restoreDash, { once: true });
-        setTimeout(restoreDash, 620 + idx * 110);
-      });
-    });
+  let activeAnimIds = [];
+  function cancelRouteAnims() {
+    activeAnimIds.forEach((id) => cancelAnimationFrame(id));
+    activeAnimIds = [];
   }
 
+  function animateProgressiveLeg(coords, coreLine, glow, flow, color, delayMs = 0) {
+    if (motionPreference.matches || coords.length < 2) {
+      coreLine.setLatLngs(coords);
+      glow.setStyle({ opacity: 0.25 });
+      flow.setStyle({ opacity: 0.85 });
+      return;
+    }
+    coreLine.setLatLngs([coords[0]]);
+    const headDot = L.circleMarker(coords[0], {
+      radius: 5.5,
+      color: '#ffffff',
+      weight: 2,
+      fillColor: color,
+      fillOpacity: 1,
+      interactive: false
+    }).addTo(routeGroup);
+
+    const durationMs = Math.min(950, Math.max(480, coords.length * 2.2));
+    let startAt = null;
+    const step = (now) => {
+      if (!routeGroup.hasLayer(coreLine)) {
+        routeGroup.removeLayer(headDot);
+        return;
+      }
+      if (startAt === null) startAt = now + delayMs;
+      if (now < startAt) {
+        activeAnimIds.push(requestAnimationFrame(step));
+        return;
+      }
+      const t = Math.min(1, (now - startAt) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 2.2);
+      const endIdx = Math.max(1, Math.min(coords.length - 1, Math.floor(eased * (coords.length - 1))));
+      const slice = coords.slice(0, endIdx + 1);
+      coreLine.setLatLngs(slice);
+      headDot.setLatLng(slice[slice.length - 1]);
+
+      if (t < 1) {
+        activeAnimIds.push(requestAnimationFrame(step));
+      } else {
+        coreLine.setLatLngs(coords);
+        routeGroup.removeLayer(headDot);
+        const gEl = glow.getElement?.();
+        const fEl = flow.getElement?.();
+        if (gEl) gEl.style.transition = 'opacity .35s ease';
+        if (fEl) fEl.style.transition = 'opacity .35s ease';
+        glow.setStyle({ opacity: 0.25 });
+        flow.setStyle({ opacity: 0.85 });
+      }
+    };
+    activeAnimIds.push(requestAnimationFrame(step));
+  }
+
+  let vipCarRaf = null;
+  function stopVipCarPreview() {
+    if (vipCarRaf) { cancelAnimationFrame(vipCarRaf); vipCarRaf = null; }
+  }
+  function startVipCarPreview(allCoords, startDelayMs = 0) {
+    stopVipCarPreview();
+    if (motionPreference.matches || !Array.isArray(allCoords) || allCoords.length < 2) return;
+    const carIcon = L.divIcon({
+      className: 'ee-vip-car',
+      html: `<svg width="20" height="20" viewBox="0 0 24 24" fill="#eebc45" stroke="#070708" stroke-width="1.4"><rect x="7" y="2" width="10" height="20" rx="4"/><rect x="8.5" y="6" width="7" height="4" rx="1" fill="#0b0b0d"/><rect x="8.5" y="14" width="7" height="3.5" rx="1" fill="#0b0b0d"/><circle cx="9.2" cy="3.5" r="1" fill="#fff7d6"/><circle cx="14.8" cy="3.5" r="1" fill="#fff7d6"/></svg>`,
+      iconSize: [20, 20],
+      iconAnchor: [10, 10]
+    });
+    const carMarker = L.marker(allCoords[0], { icon: carIcon, interactive: false, zIndexOffset: 1200 }).addTo(routeGroup);
+    const totalPts = allCoords;
+    const durationMs = Math.min(18000, Math.max(6500, totalPts.length * 16));
+    const pauseMs = 900;
+    const cycleMs = durationMs + pauseMs;
+    const startAt = performance.now() + startDelayMs;
+    const step = (now) => {
+      if (!routeGroup.hasLayer(carMarker)) return;
+      if (now < startAt) {
+        const el = carMarker.getElement();
+        if (el) el.style.opacity = '0';
+        vipCarRaf = requestAnimationFrame(step);
+        return;
+      }
+      const elapsed = (now - startAt) % cycleMs;
+      const progress = Math.min(1, elapsed / durationMs);
+      const idx = Math.max(0, Math.min(totalPts.length - 2, Math.floor(progress * (totalPts.length - 1))));
+      const cur = totalPts[idx];
+      const next = totalPts[idx + 1] || cur;
+      if (cur && Number.isFinite(cur[0]) && Number.isFinite(cur[1])) {
+        carMarker.setLatLng(cur);
+      }
+      const el = carMarker.getElement();
+      if (el) {
+        el.style.opacity = elapsed > durationMs ? '0.25' : '1';
+        const svgEl = el.querySelector('svg');
+        if (svgEl && (next[0] !== cur[0] || next[1] !== cur[1])) {
+          const dLat = next[0] - cur[0];
+          const dLng = (next[1] - cur[1]) * Math.cos((cur[0] * Math.PI) / 180);
+          const angle = (Math.atan2(dLng, dLat) * 180) / Math.PI;
+          svgEl.style.transform = `rotate(${angle.toFixed(1)}deg)`;
+        }
+      }
+      vipCarRaf = requestAnimationFrame(step);
+    };
+    vipCarRaf = requestAnimationFrame(step);
+  }
+
+  const legRouteCache = new Map();
+  let drawnLegKeys = new Set();
   const routeLoadingEl = document.getElementById('mapRouteLoading');
   let routeRevision = 0;
   async function drawMultiStopRoute() {
     const revision = ++routeRevision;
     const pts = stops.map((id) => locData.points.find((p) => p.id === id)).filter(Boolean);
     if (pts.length < 2) {
+      cancelRouteAnims();
+      drawnLegKeys = new Set();
       routeGroup.clearLayers();
       if (routeLoadingEl) routeLoadingEl.hidden = true;
       return;
@@ -938,60 +1071,94 @@
     }
 
     if (routeLoadingEl) routeLoadingEl.hidden = false;
-    if (distEl) distEl.textContent = '...';
-    if (timeEl) timeEl.textContent = '...';
-    if (noteEl) noteEl.textContent = t('جارٍ حساب المسار الفعلي على شوارع القاهرة...', 'Calculating street route across Cairo...');
 
-    let osrmRoute = null;
-    try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 2600);
-      const coordStr = pts.map((p) => `${p.lng},${p.lat}`).join(';');
-      const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=simplified&steps=false&geometries=geojson`;
-      const res = await fetch(osrmUrl, { signal: ctrl.signal });
-      clearTimeout(timer);
-      const data = await res.json();
-      if (revision !== routeRevision) return;
-      if (data.routes && data.routes[0]) osrmRoute = data.routes[0];
-    } catch (_) {
-      if (revision !== routeRevision) return;
+    let legResults = pts.slice(0, -1).map((p, i) => legRouteCache.get(`${p.id}->${pts[i + 1].id}`) || null);
+    if (legResults.some((x) => !x)) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 9000);
+        const res = await fetch('/api/cairo-route', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: ctrl.signal,
+          body: JSON.stringify({ points: pts.map((p) => ({ id: p.id, lat: p.lat, lng: p.lng })) })
+        });
+        clearTimeout(timer);
+        if (revision !== routeRevision) return;
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data?.legs) && data.legs.length === pts.length - 1) {
+            data.legs.forEach((leg, i) => {
+              if (leg?.coords?.length >= 2) {
+                legRouteCache.set(`${pts[i].id}->${pts[i + 1].id}`, leg);
+                legResults[i] = leg;
+              }
+            });
+          }
+        }
+      } catch (_) {
+        if (revision !== routeRevision) return;
+      }
     }
 
     if (routeLoadingEl) routeLoadingEl.hidden = true;
+    cancelRouteAnims();
+    stopVipCarPreview();
     routeGroup.clearLayers();
-    const legLines = [];
-    const fullCoords = osrmRoute?.geometry?.coordinates?.length >= 2
-      ? osrmRoute.geometry.coordinates.map(([lng, lat]) => [lat, lng])
-      : null;
+    const nextDrawnKeys = new Set();
+    const allRouteCoords = [];
+    let totalDistM = 0;
+    let totalDurS = 0;
+    let streetHits = 0;
+    let newAnimOrder = 0;
+
     for (let i = 0; i < pts.length - 1; i++) {
       const color = LEG_COLORS[i % LEG_COLORS.length];
-      let coords = [[pts[i].lat, pts[i].lng], [pts[i + 1].lat, pts[i + 1].lng]];
-      if (fullCoords && pts.length === 2) {
-        coords = fullCoords;
-      } else if (fullCoords && fullCoords.length > 2) {
-        const aIdx = Math.round((i / (pts.length - 1)) * (fullCoords.length - 1));
-        const bIdx = Math.round(((i + 1) / (pts.length - 1)) * (fullCoords.length - 1));
-        const slice = fullCoords.slice(aIdx, Math.max(aIdx + 2, bIdx + 1));
-        if (slice.length >= 2) coords = slice;
+      const legKey = `${pts[i].id}->${pts[i + 1].id}`;
+      nextDrawnKeys.add(legKey);
+      const isNewLeg = !drawnLegKeys.has(legKey);
+      const leg = legResults[i];
+      const coords = leg?.coords?.length >= 2
+        ? leg.coords
+        : [[pts[i].lat, pts[i].lng], [pts[i + 1].lat, pts[i + 1].lng]];
+      coords.forEach((c) => allRouteCoords.push(c));
+      if (leg) {
+        streetHits += 1;
+        totalDistM += leg.distance;
+        totalDurS += leg.duration;
       }
-      const line = L.polyline(coords, {
+      const glow = L.polyline(coords, {
+        color,
+        weight: 10,
+        opacity: isNewLeg ? 0 : 0.25,
+        className: 'ee-route-glow'
+      }).addTo(routeGroup);
+      const coreLine = L.polyline(coords, {
         color,
         weight: 4.5,
-        opacity: 0.55,
-        className: 'ee-route-line'
+        opacity: 0.94,
+        className: 'ee-route-core'
       }).addTo(routeGroup);
-      L.polyline(coords, {
-        color,
-        weight: 3.5,
-        opacity: 0.95,
+      const flow = L.polyline(coords, {
+        color: '#fff7d6',
+        weight: 2.2,
+        opacity: isNewLeg ? 0 : 0.85,
         className: 'ee-route-flow'
       }).addTo(routeGroup);
-      legLines.push(line);
-    }
 
-    if (osrmRoute) {
-      lastEstKm = Math.max(1, Math.round(osrmRoute.distance / 1000));
-      lastBaseMin = Math.max(10, Math.round(osrmRoute.duration / 60));
+      if (isNewLeg) {
+        animateProgressiveLeg(coords, coreLine, glow, flow, color, newAnimOrder * 140);
+        newAnimOrder += 1;
+      }
+    }
+    drawnLegKeys = nextDrawnKeys;
+    startVipCarPreview(allRouteCoords, newAnimOrder > 0 ? 550 : 120);
+
+    if (streetHits > 0) {
+      if (streetHits === pts.length - 1) {
+        lastEstKm = Math.max(1, Math.round(totalDistM / 1000));
+        lastBaseMin = Math.max(10, Math.round(totalDurS / 60));
+      }
       if (noteEl) noteEl.textContent = `${t('خط السير','Route')}: ${pts.map(p => tr(p.name)).join(t(' ← ',' → '))}`;
     } else {
       if (noteEl) noteEl.textContent = `${t('تقدير تقريبي','Approximate estimate')} · ${pts.map(p => tr(p.name)).join(t(' ← ',' → '))}`;
@@ -999,7 +1166,6 @@
     lastDistText = `${lastEstKm} ${t('كم','km')}`;
     distEl.textContent = lastDistText;
     updateCostAndTiming();
-    animateLegLines(legLines);
   }
 
   function renderAll() {

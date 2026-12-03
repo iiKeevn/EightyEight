@@ -87,6 +87,7 @@
     pending: 'قيد المراجعة',
     contacted: 'تم التواصل',
     confirmed: 'مؤكد',
+    completed: 'مكتمل',
     cancelled: 'ملغى'
   };
 
@@ -143,17 +144,20 @@
       try { admLeafletMap.remove(); } catch {}
       admLeafletMap = null;
     }
-    const overviewBounds = [[-59, -178], [81, 178]];
     const map = L.map(el, {
-      zoomSnap: 0.25,
-      minZoom: 1,
-      maxZoom: 18,
-      maxBounds: [[-80, -180], [85, 180]],
-      maxBoundsViscosity: 0.75,
+      center: [26, 22],
+      zoom: 2,
+      minZoom: 2,
+      maxZoom: 7,
+      worldCopyJump: true,
       scrollWheelZoom: true
-    }).fitBounds(overviewBounds, { padding: [16, 16], animate: false });
+    });
     admLeafletMap = map;
-    window.EEBasemap?.(map, { renderWorldCopies: true });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      className: 'ee-obsidian-tiles',
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
 
     const ISO3_TO_2 = {
       EGY:'EG',SAU:'SA',ARE:'AE',KWT:'KW',QAT:'QA',BHR:'BH',OMN:'OM',JOR:'JO',LBN:'LB',IRQ:'IQ',
@@ -295,16 +299,20 @@
     if (!wrap || !tip) return;
     wrap.querySelectorAll('.adm-chart-dot').forEach((dot) => {
       const show = () => {
+        const vw = Number(dot.dataset.views || 0);
+        const en = Math.max(1, Number(dot.dataset.entries || 0));
+        const ppv = (vw / en).toFixed(1);
         tip.innerHTML = `
           <div style="font-weight:800;color:#fff;margin-bottom:4px;">${esc(dot.dataset.day)}</div>
           <div style="color:#34d399;font-weight:700;">مشاهدات الصفحات: ${esc(dot.dataset.views)}</div>
           <div style="color:#eebc45;font-weight:800;">مرات الزيارة: ${esc(dot.dataset.entries)}</div>
           <div style="color:#38bdf8;font-weight:700;">الزوار الفريدون: ${esc(dot.dataset.uniq)}</div>
+          <div style="color:#9ca3af;font-size:11px;margin-top:3px;border-top:1px solid rgba(255,255,255,.08);padding-top:3px;">متوسط الصفحات/زيارة: ${esc(ppv)}</div>
         `;
         const rect = wrap.getBoundingClientRect();
         const point = dot.getBoundingClientRect();
-        tip.style.left = `${Math.max(4, Math.min(rect.width - 170, point.left - rect.left))}px`;
-        tip.style.top = `${Math.max(4, point.top - rect.top - 78)}px`;
+        tip.style.left = `${Math.max(4, Math.min(rect.width - 175, point.left - rect.left))}px`;
+        tip.style.top = `${Math.max(4, point.top - rect.top - 92)}px`;
         tip.classList.add('show');
       };
       dot.addEventListener('pointerenter', show);
@@ -348,7 +356,8 @@
           </defs>
           ${[0.25, 0.5, 0.75, 1].map((f) => {
             const y = Math.round(H - padY - f * (H - padY * 2));
-            return `<line x1="${padX}" y1="${y}" x2="${W - padX}" y2="${y}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 4"/>`;
+            const lbl = Math.round(f * maxV);
+            return `<line x1="${padX}" y1="${y}" x2="${W - padX}" y2="${y}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 4"/><text x="${padX - 4}" y="${y + 3}" text-anchor="end" fill="#6b7280" font-size="9">${lbl}</text>`;
           }).join('')}
           <path d="${eArea}" fill="url(#eeGoldArea)" />
           <path d="${vPath}" fill="none" stroke="#34d399" stroke-width="5" stroke-linejoin="round" />
@@ -522,12 +531,17 @@
     const maxPage = Math.max(1, ...pages.map((p) => p.visits));
     const devs = data.devices || { mobile: 0, desktop: 0, tablet: 0 };
 
+    const pagesPerVisit = (Number(t.allVisits || 0) / Math.max(1, Number(t.visitEntries || 0))).toFixed(1);
+    const repeatPct = Number(t.visitEntries || 0) > Number(t.uniqueVisitors || 0)
+      ? Math.min(100, Math.round(((Number(t.visitEntries) - Number(t.uniqueVisitors)) / Number(t.visitEntries)) * 100))
+      : 0;
+
     contentEl.innerHTML = `
       <div class="kpi-grid">
         <div class="kpi-card"><div class="kpi-label">الزوار الفريدون</div><div class="kpi-val">${esc(t.uniqueVisitors || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayUnique || 0)} متصفحًا فريدًا</div></div>
-        <div class="kpi-card"><div class="kpi-label">مرات الزيارة</div><div class="kpi-val">${esc(t.visitEntries || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayVisitEntries || 0)} جلسة</div></div>
-        <div class="kpi-card"><div class="kpi-label">مشاهدات الصفحات (الإجمالي)</div><div class="kpi-val">${esc(t.allVisits || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayVisits || 0)} | 7 أيام: ${esc(t.weekVisits || 0)}</div></div>
-        <div class="kpi-card"><div class="kpi-label">العملاء المسجلون</div><div class="kpi-val">${esc(t.customersCount || 0)}</div><div class="kpi-sub">حسابات بوابة العملاء</div></div>
+        <div class="kpi-card"><div class="kpi-label">مرات الزيارة</div><div class="kpi-val">${esc(t.visitEntries || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayVisitEntries || 0)} · تكرار: ${esc(repeatPct)}%</div></div>
+        <div class="kpi-card"><div class="kpi-label">مشاهدات الصفحات (الإجمالي)</div><div class="kpi-val">${esc(t.allVisits || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayVisits || 0)} · ${esc(pagesPerVisit)} صفحة/زيارة</div></div>
+        <div class="kpi-card"><div class="kpi-label">العملاء المسجلون</div><div class="kpi-val">${esc(t.customersCount || 0)}</div><div class="kpi-sub">حسابات بوابة العملاء · 7 أيام: ${esc(t.weekVisits || 0)}</div></div>
       </div>
 
       <div class="adm-panel">
@@ -659,28 +673,37 @@
 
       <div class="adm-panel">
         <div class="adm-panel-head">
-          <h2>إدارة الحجوزات والتحكم الكامل (${state.bookings.length})</h2>
+          <div>
+            <h2>إدارة الحجوزات والتحكم الكامل (${state.bookings.length})</h2>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;" id="bkQuickPills">
+              <button type="button" class="adm-btn adm-btn-sm adm-btn-primary" data-bk-qst="all">الكل (${counts.total})</button>
+              <button type="button" class="adm-btn adm-btn-sm adm-btn-ghost" data-bk-qst="pending">قيد المراجعة (${counts.pending})</button>
+              <button type="button" class="adm-btn adm-btn-sm adm-btn-ghost" data-bk-qst="confirmed">مؤكد (${counts.confirmed})</button>
+              <button type="button" class="adm-btn adm-btn-sm adm-btn-ghost" data-bk-qst="unassigned">بدون سائق (${state.bookings.filter((b) => !b.driverId).length})</button>
+            </div>
+          </div>
           <div class="adm-toolbar">
-            <input type="search" id="bookSearch" class="adm-input" placeholder="بحث بالاسم أو الجوال أو السيارة..." style="width:220px;">
-            <select id="bookStatusFilter" class="adm-select" style="width:150px;">
+            <input type="search" id="bookSearch" class="adm-input" placeholder="بحث بالرقم، الاسم، الجوال أو السيارة..." style="width:230px;">
+            <select id="bookStatusFilter" class="adm-select" style="width:140px;">
               <option value="all">كل الحالات</option>
               <option value="pending">قيد المراجعة</option>
               <option value="contacted">تم التواصل</option>
               <option value="confirmed">مؤكد</option>
               <option value="cancelled">ملغى</option>
             </select>
-            <select id="bookDriverFilter" class="adm-select" style="width:165px;">
+            <select id="bookDriverFilter" class="adm-select" style="width:155px;">
               <option value="all">كل السائقين</option>
               <option value="unassigned">بدون سائق</option>
               ${state.drivers.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}
             </select>
-            ${canManage ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="addBookingBtn">حجز يدوي جديد</button>' : ''}
+            ${canManage ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="addBookingBtn">+ حجز يدوي</button>' : ''}
+            ${canManage ? '<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="managePackagesBtn">إدارة الباقات</button>' : ''}
             <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="exportBookingsCsv">تصدير CSV</button>
           </div>
         </div>
         <div class="adm-table-wrap">
           <table class="adm-table">
-            <thead><tr><th>العميل</th><th>السيارة والخدمة</th><th>الموعد والمسار</th><th>السائق والتنفيذ</th><th>السعر والحالة</th><th>تحكم</th></tr></thead>
+            <thead><tr><th>العميل والطلب</th><th>السيارة والخدمة</th><th>الموعد والمسار</th><th>السائق والتنفيذ</th><th>السعر والحالة</th><th>تحكم سريع</th></tr></thead>
             <tbody id="bookingsTbody"></tbody>
           </table>
         </div>
@@ -695,9 +718,17 @@
     function openBookingModal(item = null) {
       const isEdit = Boolean(item);
       const carVal = item?.carName || item?.details?.car || '';
-      openModal(isEdit ? `التحكم الكامل بالحجز: ${item.details?.name || ''}` : 'إنشاء حجز يدوي جديد', `
-        ${isEdit && item.details?.details ? `<pre style="white-space:pre-wrap;background:#09090b;padding:13px;border-radius:11px;border:1px solid var(--border-soft);font-size:12.5px;line-height:1.7;margin:0 0 14px;">${esc(item.details.details)}</pre>` : ''}
-        <form id="bookingEditForm">
+      openModal(isEdit ? `إدارة الحجز #${esc(String(item.id).slice(0, 8))} — ${esc(item.details?.name || 'عميل')}` : 'إنشاء حجز يدوي جديد', `
+        ${isEdit ? `
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px;" id="bkModalTabs">
+            <button type="button" class="adm-btn adm-btn-sm adm-btn-primary" data-bk-tab="ops">التشغيل والسائق</button>
+            <button type="button" class="adm-btn adm-btn-sm adm-btn-ghost" data-bk-tab="days">الأيام والسائقين (${Number(item?.details?.durationDays) || 1})</button>
+            <button type="button" class="adm-btn adm-btn-sm adm-btn-ghost" data-bk-tab="customer">بيانات العميل والرحلة</button>
+            <button type="button" class="adm-btn adm-btn-sm adm-btn-ghost" data-bk-tab="chat">المحادثة والردود</button>
+          </div>
+        ` : ''}
+        <form id="bookingEditForm" style="display:grid;gap:14px;">
+          <div data-bk-pane="ops" style="display:grid;gap:12px;">
           ${!isEdit ? `
             <div class="adm-form-grid">
               <div class="adm-field"><label>اسم العميل</label><input id="bkName" class="adm-input" required></div>
@@ -723,9 +754,9 @@
               <label>نوع الخدمة</label>
               <select id="bkService" class="adm-select">
                 <option value="car" ${(item?.serviceType || 'car') === 'car' ? 'selected' : ''}>سيارة بالسائق</option>
-                <option value="reception" ${item?.serviceType === 'reception' ? 'selected' : ''}>استقبال كمفورت بالمطار</option>
-                <option value="farewell" ${item?.serviceType === 'farewell' ? 'selected' : ''}>توديع كمفورت بالمطار</option>
-                <option value="both" ${item?.serviceType === 'both' ? 'selected' : ''}>سيارة + كمفورت المطار</option>
+                <option value="reception" ${item?.serviceType === 'reception' ? 'selected' : ''}>استقبال المطار</option>
+                <option value="farewell" ${item?.serviceType === 'farewell' ? 'selected' : ''}>توديع المطار</option>
+                <option value="both" ${item?.serviceType === 'both' ? 'selected' : ''}>سيارة + خدمة المطار</option>
               </select>
             </div>
             <div class="adm-field">
@@ -754,8 +785,13 @@
                 <option value="pending" ${(item?.status || 'pending') === 'pending' ? 'selected' : ''}>قيد المراجعة</option>
                 <option value="contacted" ${item?.status === 'contacted' ? 'selected' : ''}>تم التواصل</option>
                 <option value="confirmed" ${item?.status === 'confirmed' ? 'selected' : ''}>مؤكد</option>
+                <option value="completed" ${item?.status === 'completed' ? 'selected' : ''}>مكتمل</option>
                 <option value="cancelled" ${item?.status === 'cancelled' ? 'selected' : ''}>ملغى</option>
               </select>
+            </div>
+            <div class="adm-field">
+              <label>مدة الأيام</label>
+              <input id="bkDurationDays" type="number" min="1" max="60" class="adm-input" value="${esc(item?.details?.durationDays || 1)}">
             </div>
             ${isEdit ? `
               <div class="adm-field">
@@ -768,18 +804,318 @@
                   <option value="completed" ${item?.driverStatus === 'completed' ? 'selected' : ''}>مكتملة</option>
                 </select>
               </div>
+              <div class="adm-field">
+                <label>فئة خدمة المطار</label>
+                <select id="bkTier" class="adm-select">
+                  <option value="comfort" ${item?.details?.airportTier !== 'vip' ? 'selected' : ''}>الاستقبال القياسي</option>
+                  <option value="vip" ${item?.details?.airportTier === 'vip' ? 'selected' : ''}>مميزة VIP</option>
+                </select>
+              </div>
             ` : ''}
           </div>
-          <div class="adm-field">
+          <div class="adm-field" style="margin:0;">
             <label>ملاحظات فريق العمل والتشغيل</label>
             <textarea id="editBookNotes" class="adm-textarea" rows="3">${esc(item?.staffNotes || '')}</textarea>
           </div>
-          <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;">
+          </div>
+
+          ${isEdit ? `
+            <div data-bk-pane="customer" style="display:none;gap:12px;">
+              <div class="adm-form-grid">
+                <div class="adm-field"><label>اسم العميل</label><input id="bkCustName" class="adm-input" value="${esc(item?.details?.name || '')}"></div>
+                <div class="adm-field"><label>رقم الجوال</label><input id="bkCustPhone" dir="ltr" class="adm-input" value="${esc(item?.details?.phone || '')}"></div>
+                <div class="adm-field"><label>البريد الإلكتروني</label><input id="bkCustEmail" dir="ltr" class="adm-input" value="${esc(item?.details?.email || '')}"></div>
+                <div class="adm-field"><label>رقم الرحلة / الطيران</label><input id="bkFlt" dir="ltr" class="adm-input" value="${esc(item?.details?.flightTicket || '')}"></div>
+                <div class="adm-field"><label>عدد الركاب</label><input id="bkPax" type="number" min="1" max="15" class="adm-input" value="${esc(item?.details?.passengers || 1)}"></div>
+                <div class="adm-field"><label>عدد الشنط</label><input id="bkLug" type="number" min="0" max="20" class="adm-input" value="${esc(item?.details?.luggage || 0)}"></div>
+              </div>
+              <div class="adm-field"><label>سيارات إضافية (افصل بفاصلة ,)</label><input id="bkExtraCars" class="adm-input" value="${esc((item?.extraCars || item?.details?.extraCars || []).join(', '))}" placeholder="Mercedes G63, BMW 7 Series"></div>
+              <div class="adm-field" style="margin-bottom:0;"><label>ملاحظات العميل</label><textarea id="bkCustNotes" class="adm-textarea" rows="3">${esc(item?.details?.notes || '')}</textarea></div>
+            </div>
+          ` : ''}
+
+          <div id="bkModalActions" style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;">
             <button type="submit" class="adm-btn adm-btn-primary">${isEdit ? 'حفظ التغييرات الكاملة' : 'إنشاء الحجز'}</button>
             ${isEdit ? '<button type="button" class="adm-btn adm-btn-danger" id="deleteBookBtn">حذف الطلب</button>' : ''}
           </div>
         </form>
+        ${isEdit ? `
+          <div data-bk-pane="days" id="admBookDaysPane" style="display:none;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="color:var(--gold);font-size:13px;">جدول الأيام المفصل وتعيين السائقين (إنهاء اليوم متاح للإدارة فقط)</strong>
+              <button type="button" id="admReloadDaysBtn" class="adm-btn adm-btn-ghost adm-btn-sm">تحديث الجدول</button>
+            </div>
+            <div id="admBookDaysList" style="display:grid;gap:10px;max-height:46vh;overflow-y:auto;"></div>
+          </div>
+          <div data-bk-pane="chat" style="display:none;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="color:var(--gold);font-size:13px;">محادثة الحجز المباشرة مع العميل</strong>
+              <span id="admBookChatSenderBadge" style="font-size:11.5px;padding:3px 10px;border-radius:4px;background:rgba(238,188,69,.14);border:1px solid rgba(238,188,69,.32);color:var(--gold);font-weight:700;">سيظهر الرد باسم: ${esc(state.user?.name || 'المسؤول')}</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:#090909;border:1px solid var(--border-soft);border-radius:4px;">
+              <span style="font-size:11.5px;color:var(--muted);margin-inline-end:4px;">هوية المرسل:</span>
+              <button type="button" class="adm-btn adm-btn-primary adm-btn-sm" data-bk-id-mode="self">باسمي (${esc(state.user?.name || 'المسؤول')})</button>
+              <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-bk-id-mode="إدارة EIGHTY EIGHT">إدارة EIGHTY EIGHT</button>
+              <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-bk-id-mode="فريق العمليات والتنسيق">فريق العمليات</button>
+              <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-bk-id-mode="الكونسيرج الخاص VIP">الكونسيرج VIP</button>
+              <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-bk-id-mode="custom">اسم مخصص</button>
+              <input id="admBookChatCustomName" class="adm-input" placeholder="اكتب الاسم المخصص..." style="display:none;width:170px;height:32px;font-size:12px;">
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${['تم تأكيد حجزك بنجاح وجارٍ تجهيز السيارة.', 'السائق في طريقه إليك الآن.', 'يرجى تزويدنا برقم الرحلة أو تذكرة الطيران لتنسيق الاستقبال.'].map((qt) => `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-bk-quick-reply="${esc(qt)}" style="font-size:11px;">${esc(qt.slice(0, 32))}...</button>`).join('')}
+            </div>
+            <div id="admBookChatFeed" style="max-height:240px;overflow-y:auto;display:grid;gap:6px;background:#070707;border:1px solid var(--border-soft);border-radius:4px;padding:10px;"></div>
+            <div style="display:flex;gap:8px;">
+              <input id="admBookChatInp" class="adm-input" placeholder="اكتب رداً يظهر فوراً في صفحة حجز العميل..." style="flex:1;height:40px;">
+              <button type="button" id="admBookChatSend" class="adm-btn adm-btn-primary adm-btn-sm">إرسال</button>
+            </div>
+          </div>
+        ` : ''}
       `);
+
+      if (isEdit) {
+        document.querySelectorAll('[data-bk-tab]').forEach((tb) => tb.addEventListener('click', () => {
+          const targetTab = tb.dataset.bkTab;
+          document.querySelectorAll('[data-bk-tab]').forEach((b) => {
+            b.className = `adm-btn adm-btn-sm ${b === tb ? 'adm-btn-primary' : 'adm-btn-ghost'}`;
+          });
+          document.querySelectorAll('[data-bk-pane]').forEach((p) => {
+            p.style.display = p.dataset.bkPane === targetTab ? 'grid' : 'none';
+          });
+          const actEl = document.getElementById('bkModalActions');
+          if (actEl) actEl.style.display = (targetTab === 'chat' || targetTab === 'days') ? 'none' : 'flex';
+        }));
+
+        const renderDaysPane = async () => {
+          const wrap = document.getElementById('admBookDaysList');
+          if (!wrap) return;
+          wrap.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:10px;">جارٍ تحميل جدول الأيام...</div>';
+          try {
+            const fresh = await fetch(`/api/booking-requests/${encodeURIComponent(item.id)}`).then((r) => r.json());
+            const days = Array.isArray(fresh.days) ? fresh.days : [];
+            wrap.innerHTML = days.map((d) => {
+              const isDone = d.status === 'completed';
+              return `
+                <div style="padding:12px;border-radius:4px;border:1px solid ${isDone ? 'rgba(52,211,153,.35)' : 'var(--border-soft)'};background:#090909;display:grid;gap:8px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <div>
+                      <strong style="color:#fff;font-size:13.5px;">اليوم ${d.dayNumber}</strong>
+                      ${d.date ? `<span style="margin-inline-start:8px;font-size:12px;color:var(--gold);" dir="ltr">${esc(d.date)}</span>` : ''}
+                    </div>
+                    <span class="badge badge-${isDone ? 'confirmed' : 'pending'}">${isDone ? `مكتمل ومنتهي (${esc(d.closedBy || 'الإدارة')})` : 'قيد التنفيذ / مجدول'}</span>
+                  </div>
+                  <div class="adm-form-grid">
+                    <div class="adm-field" style="margin:0;">
+                      <label>سائق اليوم ${d.dayNumber}</label>
+                      <select class="adm-select" data-native-select data-day-driver="${d.dayNumber}">
+                        <option value="">— نفس السائق الأساسي / غير محدد —</option>
+                        ${state.drivers.map((dr) => `<option value="${esc(dr.id)}" data-name="${esc(dr.name)}" ${d.driverId === dr.id ? 'selected' : ''}>${esc(dr.name)}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="adm-field" style="margin:0;">
+                      <label>السيارة</label>
+                      <input class="adm-input" data-day-car="${d.dayNumber}" value="${esc(d.carName || '')}" placeholder="اسم السيارة">
+                    </div>
+                  </div>
+                  <div class="adm-field" style="margin:0;">
+                    <label>ملاحظات اليوم</label>
+                    <input class="adm-input" data-day-notes="${d.dayNumber}" value="${esc(d.notes || '')}" placeholder="مسار أو ملاحظات اليوم...">
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+                    <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-day-save="${d.dayNumber}">حفظ تعديلات اليوم</button>
+                    ${isDone
+                      ? `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-day-reopen="${d.dayNumber}">إعادة فتح اليوم</button>`
+                      : `<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" data-day-close="${d.dayNumber}">إنهاء اليوم (إدارة)</button>`}
+                  </div>
+                </div>
+              `;
+            }).join('');
+            const updateDay = async (dayNumber, extra = {}) => {
+              const drvSel = wrap.querySelector(`[data-day-driver="${dayNumber}"]`);
+              const drvOpt = drvSel?.options?.[drvSel.selectedIndex];
+              const driverId = drvSel?.value || '';
+              const driverName = driverId ? (drvOpt?.dataset?.name || drvOpt?.textContent || '') : '';
+              const carName = wrap.querySelector(`[data-day-car="${dayNumber}"]`)?.value || '';
+              const notes = wrap.querySelector(`[data-day-notes="${dayNumber}"]`)?.value || '';
+              await api(`/api/booking-requests/${encodeURIComponent(item.id)}/days`, {
+                method: 'PATCH',
+                body: JSON.stringify({ dayNumber, driverId, driverName, carName, notes, ...extra })
+              });
+              showToast(extra.action === 'close' ? `تم إنهاء اليوم ${dayNumber} بنجاح` : `تم تحديث اليوم ${dayNumber}`);
+              await renderDaysPane();
+            };
+            wrap.querySelectorAll('[data-day-save]').forEach((b) => b.addEventListener('click', () => updateDay(Number(b.dataset.daySave))));
+            wrap.querySelectorAll('[data-day-close]').forEach((b) => b.addEventListener('click', () => updateDay(Number(b.dataset.dayClose), { action: 'close' })));
+            wrap.querySelectorAll('[data-day-reopen]').forEach((b) => b.addEventListener('click', () => updateDay(Number(b.dataset.dayReopen), { action: 'reopen' })));
+          } catch {
+            wrap.innerHTML = '<div style="font-size:12px;color:#ef4444;">تعذر تحميل جدول الأيام.</div>';
+          }
+        };
+        document.getElementById('admReloadDaysBtn')?.addEventListener('click', renderDaysPane);
+        renderDaysPane();
+        document.querySelectorAll('[data-bk-quick-reply]').forEach((qb) => qb.addEventListener('click', () => {
+          const inp = document.getElementById('admBookChatInp');
+          if (inp) { inp.value = qb.dataset.bkQuickReply; inp.focus(); }
+        }));
+        let selectedIdMode = sessionStorage.getItem('ee_adm_bk_id_mode') || 'self';
+        const customInp = document.getElementById('admBookChatCustomName');
+        if (customInp) customInp.value = sessionStorage.getItem('ee_adm_bk_custom_name') || '';
+        const senderBadge = document.getElementById('admBookChatSenderBadge');
+        const resolveSenderName = () => {
+          if (selectedIdMode === 'custom') return customInp?.value?.trim() || state.user?.name || 'إدارة EIGHTY EIGHT';
+          if (selectedIdMode === 'self') return state.user?.name || 'المسؤول';
+          return selectedIdMode;
+        };
+        const syncIdentityUI = () => {
+          document.querySelectorAll('[data-bk-id-mode]').forEach((b) => {
+            b.className = `adm-btn adm-btn-sm ${b.dataset.bkIdMode === selectedIdMode ? 'adm-btn-primary' : 'adm-btn-ghost'}`;
+          });
+          if (customInp) customInp.style.display = selectedIdMode === 'custom' ? 'block' : 'none';
+          if (senderBadge) senderBadge.textContent = `سيظهر الرد باسم: ${resolveSenderName()}`;
+        };
+        syncIdentityUI();
+        document.querySelectorAll('[data-bk-id-mode]').forEach((b) => b.addEventListener('click', () => {
+          selectedIdMode = b.dataset.bkIdMode;
+          sessionStorage.setItem('ee_adm_bk_id_mode', selectedIdMode);
+          syncIdentityUI();
+          if (selectedIdMode === 'custom') customInp?.focus();
+        }));
+        customInp?.addEventListener('input', () => {
+          sessionStorage.setItem('ee_adm_bk_custom_name', customInp.value);
+          syncIdentityUI();
+        });
+        let editingMsgId = null;
+        let chatCustAvatar = item.customerAvatarUrl || '';
+        const msgAvatar = (role, name) => {
+          const isBrandSender = /EIGHTY\s*EIGHT|العمليات|الكونسيرج/i.test(String(name || ''));
+          const isEmblem = role === 'staff' || role === 'driver';
+          const src = role === 'staff'
+            ? (isBrandSender ? '/assets/logo-square-512.png?v=20261203-v11' : '/assets/avatar-admin.png?v=20261203-v11')
+            : role === 'driver'
+              ? '/assets/avatar-driver.png?v=20261203-v11'
+              : (chatCustAvatar || '/assets/avatar-customer.png?v=20261203-v11');
+          if (isEmblem) {
+            return `<img src="${esc(src)}" alt="${esc(name)}" title="${esc(name)}" style="width:32px;height:32px;object-fit:contain;background:transparent;flex:0 0 32px;">`;
+          }
+          return `<img src="${esc(src)}" alt="${esc(name)}" title="${esc(name)}" onerror="this.src='/assets/avatar-customer.png?v=20261203-v11'" style="width:30px;height:30px;border-radius:50%;object-fit:cover;border:1px solid rgba(238,188,69,.55);background:#050506;flex:0 0 30px;">`;
+        };
+        const renderAdmChatFeed = (msgs) => {
+          const feed = document.getElementById('admBookChatFeed');
+          if (!feed) return;
+          feed.innerHTML = msgs.length ? msgs.map((m) => {
+            const isStaff = m.sender_role === 'staff';
+            const isDriver = m.sender_role === 'driver';
+            const isSys = m.sender_role === 'system';
+            if (isSys) return `<div style="text-align:center;font-size:11px;color:var(--muted);padding:3px 0;">${esc(m.message)}</div>`;
+            const isSelf = isStaff; // Admin viewing: own/staff messages on LEFT (justify-self:end in RTL), others on RIGHT (justify-self:start)
+            const isEditing = editingMsgId === m.id;
+            const roleColor = isStaff ? '#eebc45' : (isDriver ? '#38bdf8' : '#34d399');
+            const bg = isSelf ? 'rgba(238,188,69,.12)' : '#121318';
+            const border = isSelf ? 'rgba(238,188,69,.32)' : (isDriver ? 'rgba(56,189,248,.28)' : 'var(--border-soft)');
+            return `
+              <div style="justify-self:${isSelf ? 'end' : 'start'};max-width:86%;display:flex;align-items:flex-end;gap:8px;flex-direction:${isSelf ? 'row-reverse' : 'row'};">
+                ${msgAvatar(m.sender_role, m.sender_name)}
+                <div style="padding:8px 11px;border-radius:6px;background:${bg};border:1px solid ${border};min-width:140px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:3px;">
+                    <span style="font-size:10.5px;color:${roleColor};font-weight:700;">${esc(m.sender_name)}</span>
+                    <span style="display:inline-flex;gap:6px;align-items:center;">
+                      <button type="button" data-bk-msg-edit="${esc(m.id)}" style="background:none;border:0;color:var(--muted);cursor:pointer;font-size:10.5px;padding:0;">تعديل</button>
+                      <button type="button" data-bk-msg-del="${esc(m.id)}" style="background:none;border:0;color:#ef4444;cursor:pointer;font-size:13px;line-height:1;padding:0 2px;" title="حذف الرسالة">×</button>
+                    </span>
+                  </div>
+                  ${isEditing ? `
+                    <div style="display:grid;gap:6px;margin-top:4px;">
+                      <input type="text" class="adm-input" data-bk-edit-inp="${esc(m.id)}" value="${esc(m.message)}" style="height:32px;font-size:12px;">
+                      <div style="display:flex;gap:6px;justify-content:flex-end;">
+                        <button type="button" class="adm-btn adm-btn-primary adm-btn-sm" data-bk-edit-save="${esc(m.id)}" style="padding:3px 10px;font-size:11px;">حفظ</button>
+                        <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-bk-edit-cancel style="padding:3px 10px;font-size:11px;">إلغاء</button>
+                      </div>
+                    </div>
+                  ` : `<div style="font-size:12.5px;color:#fff;white-space:pre-wrap;line-height:1.5;">${esc(m.message)}</div>`}
+                </div>
+              </div>
+            `;
+          }).join('') : '<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px;">لا توجد رسائل على هذا الحجز بعد.</div>';
+          feed.scrollTop = feed.scrollHeight;
+        };
+        let cachedAdmMsgs = [];
+        const loadAdmBkChat = async () => {
+          try {
+            const mr = await fetch(`/api/booking-requests/${encodeURIComponent(item.id)}/messages`, { cache: 'no-store' }).then((r) => r.json());
+            if (mr.customerAvatarUrl) chatCustAvatar = mr.customerAvatarUrl;
+            cachedAdmMsgs = mr.messages || [];
+            renderAdmChatFeed(cachedAdmMsgs);
+          } catch {}
+        };
+        loadAdmBkChat();
+        const feedEl = document.getElementById('admBookChatFeed');
+        feedEl?.addEventListener('click', async (e) => {
+          const delBtn = e.target.closest('[data-bk-msg-del]');
+          if (delBtn) {
+            const msgId = delBtn.dataset.bkMsgDel;
+            try {
+              await api(`/api/booking-requests/${encodeURIComponent(item.id)}/messages/${encodeURIComponent(msgId)}`, { method: 'DELETE' });
+              cachedAdmMsgs = cachedAdmMsgs.filter((m) => m.id !== msgId);
+              renderAdmChatFeed(cachedAdmMsgs);
+              showToast('تم حذف الرسالة');
+            } catch (err) {
+              showToast(err.message || 'تعذر حذف الرسالة', 'danger');
+            }
+            return;
+          }
+          const editBtn = e.target.closest('[data-bk-msg-edit]');
+          if (editBtn) {
+            editingMsgId = editBtn.dataset.bkMsgEdit;
+            renderAdmChatFeed(cachedAdmMsgs);
+            const einp = feedEl.querySelector(`[data-bk-edit-inp="${editingMsgId}"]`);
+            einp?.focus();
+            return;
+          }
+          if (e.target.closest('[data-bk-edit-cancel]')) {
+            editingMsgId = null;
+            renderAdmChatFeed(cachedAdmMsgs);
+            return;
+          }
+          const saveBtn = e.target.closest('[data-bk-edit-save]');
+          if (saveBtn) {
+            const msgId = saveBtn.dataset.bkEditSave;
+            const einp = feedEl.querySelector(`[data-bk-edit-inp="${msgId}"]`);
+            const nextTxt = einp?.value?.trim();
+            if (!nextTxt) return;
+            try {
+              await api(`/api/booking-requests/${encodeURIComponent(item.id)}/messages/${encodeURIComponent(msgId)}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ message: nextTxt })
+              });
+              editingMsgId = null;
+              await loadAdmBkChat();
+              showToast('تم تعديل الرسالة');
+            } catch (err) {
+              showToast(err.message || 'تعذر تعديل الرسالة', 'danger');
+            }
+          }
+        });
+        const sendBkChat = async () => {
+          const inp = document.getElementById('admBookChatInp');
+          const msg = inp?.value?.trim();
+          if (!msg) return;
+          const senderName = resolveSenderName();
+          inp.value = '';
+          try {
+            await api(`/api/booking-requests/${encodeURIComponent(item.id)}/messages`, {
+              method: 'POST',
+              body: JSON.stringify({ message: msg, senderName })
+            });
+            await loadAdmBkChat();
+          } catch (err) {
+            showToast(err.message || 'تعذر إرسال الرسالة', 'danger');
+          }
+        };
+        document.getElementById('admBookChatSend')?.addEventListener('click', sendBkChat);
+        document.getElementById('admBookChatInp')?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); sendBkChat(); }
+        });
+      }
 
       document.getElementById('bookingEditForm').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -791,6 +1127,7 @@
           driverId: document.getElementById('bkDriver').value,
           serviceType: document.getElementById('bkService').value,
           priceUsd: Number(document.getElementById('bkPrice').value) || 0,
+          durationDays: Number(document.getElementById('bkDurationDays')?.value || 1) || 1,
           pickupDate: document.getElementById('bkDate').value,
           pickupTime: document.getElementById('bkTime').value,
           pickupLocation: document.getElementById('bkPickup').value,
@@ -800,6 +1137,15 @@
         };
         if (isEdit) {
           payload.driverStatus = document.getElementById('bkDriverStatus').value;
+          payload.airportTier = document.getElementById('bkTier')?.value || 'comfort';
+          payload.customerName = document.getElementById('bkCustName')?.value || '';
+          payload.customerPhone = document.getElementById('bkCustPhone')?.value || '';
+          payload.customerEmail = document.getElementById('bkCustEmail')?.value || '';
+          payload.flightTicket = document.getElementById('bkFlt')?.value || '';
+          payload.passengers = Number(document.getElementById('bkPax')?.value || 1);
+          payload.luggage = Number(document.getElementById('bkLug')?.value || 0);
+          payload.customerNotes = document.getElementById('bkCustNotes')?.value || '';
+          payload.extraCars = String(document.getElementById('bkExtraCars')?.value || '').split(',').map((s) => s.trim()).filter(Boolean);
           await api(`/api/admin/bookings/${encodeURIComponent(item.id)}`, {
             method: 'PATCH',
             body: JSON.stringify(payload)
@@ -834,7 +1180,146 @@
       });
     }
 
+    async function openPackagesManager() {
+      const pRes = await api('/api/admin/booking-packages').catch(() => ({ packages: [] }));
+      let pkgs = Array.isArray(pRes.packages) ? JSON.parse(JSON.stringify(pRes.packages)) : [];
+
+      const renderPkgModal = () => {
+        openModal('إدارة باقات الحجز (تظهر في صفحة /booking)', `
+          <div style="display:grid;gap:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <small style="color:var(--muted);">أضف، عدّل، رتّب أو أخفِ أي باقة لتظهر مباشرة للعملاء في صفحة الحجز.</small>
+              <button type="button" id="pkgAddBtn" class="adm-btn adm-btn-primary adm-btn-sm">+ إضافة باقة جديدة</button>
+            </div>
+            <div id="pkgCardsWrap" style="display:grid;gap:12px;max-height:60vh;overflow-y:auto;padding-inline-end:4px;">
+              ${pkgs.map((pk, idx) => `
+                <div class="adm-card" style="padding:14px;border:1px solid var(--border-soft);display:grid;gap:10px;" data-pkg-idx="${idx}">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong style="color:var(--gold);">#${idx + 1} · ${esc(pk.title || 'باقة جديدة')}</strong>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                      <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;">
+                        <input type="checkbox" data-pkg-f="active" ${pk.active !== false ? 'checked' : ''} style="accent-color:#eebc45;"> مفعّلة
+                      </label>
+                      <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-pkg-up="${idx}">↑</button>
+                      <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-pkg-dn="${idx}">↓</button>
+                      <button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-pkg-del="${idx}">حذف</button>
+                    </div>
+                  </div>
+                  <div class="adm-form-grid">
+                    <div class="adm-field" style="margin:0;"><label>عنوان الباقة</label><input class="adm-input" data-pkg-f="title" value="${esc(pk.title || '')}"></div>
+                    <div class="adm-field" style="margin:0;"><label>الشارة (Badge)</label><input class="adm-input" data-pkg-f="badge" value="${esc(pk.badge || '')}" placeholder="مثال: الأكثر طلباً"></div>
+                    <div class="adm-field" style="margin:0;"><label>نوع الخدمة</label>
+                      <select class="adm-select" data-native-select data-pkg-f="service">
+                        <option value="both" ${pk.service === 'both' ? 'selected' : ''}>باقة كاملة (سيارة + خدمة المطار)</option>
+                        <option value="car" ${pk.service === 'car' ? 'selected' : ''}>سيارة بسائق خاص VIP</option>
+                        <option value="reception" ${pk.service === 'reception' ? 'selected' : ''}>استقبال المطار فقط</option>
+                        <option value="farewell" ${pk.service === 'farewell' ? 'selected' : ''}>توديع المطار فقط</option>
+                      </select>
+                    </div>
+                    <div class="adm-field" style="margin:0;"><label>فئة المطار</label>
+                      <select class="adm-select" data-native-select data-pkg-f="airportTier">
+                        <option value="comfort" ${pk.airportTier !== 'vip' ? 'selected' : ''}>الاستقبال القياسي</option>
+                        <option value="vip" ${pk.airportTier === 'vip' ? 'selected' : ''}>مميزة VIP</option>
+                      </select>
+                    </div>
+                    <div class="adm-field" style="margin:0;"><label>سيارة افتراضية (اختياري)</label>
+                      <select class="adm-select" data-native-select data-pkg-f="defaultCar">
+                        <option value="">— حسب اختيار العميل —</option>
+                        ${state.fleet.map((c) => `<option value="${esc(c.name)}" ${pk.defaultCar === c.name ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="adm-field" style="margin:0;"><label>سعر الباقة التقديري ($ اختياري)</label><input type="number" min="0" class="adm-input" data-pkg-f="priceUsd" value="${Number(pk.priceUsd || 0)}"></div>
+                  </div>
+                  <div class="adm-field" style="margin:0;"><label>الوصف</label><textarea class="adm-textarea" rows="2" data-pkg-f="description">${esc(pk.description || '')}</textarea></div>
+                  <div class="adm-field" style="margin:0;"><label>المميزات (ميزة في كل سطر)</label><textarea class="adm-textarea" rows="3" data-pkg-f="features">${esc((pk.features || []).join('\n'))}</textarea></div>
+                </div>
+              `).join('')}
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+              <button type="button" id="pkgSaveAllBtn" class="adm-btn adm-btn-primary">حفظ جميع الباقات</button>
+            </div>
+          </div>
+        `);
+
+        const syncFromDom = () => {
+          document.querySelectorAll('[data-pkg-idx]').forEach((card) => {
+            const i = Number(card.dataset.pkgIdx);
+            const pk = pkgs[i];
+            if (!pk) return;
+            pk.title = card.querySelector('[data-pkg-f="title"]')?.value || '';
+            pk.badge = card.querySelector('[data-pkg-f="badge"]')?.value || '';
+            pk.service = card.querySelector('[data-pkg-f="service"]')?.value || 'both';
+            pk.airportTier = card.querySelector('[data-pkg-f="airportTier"]')?.value || 'comfort';
+            pk.defaultCar = card.querySelector('[data-pkg-f="defaultCar"]')?.value || '';
+            pk.priceUsd = Number(card.querySelector('[data-pkg-f="priceUsd"]')?.value || 0);
+            pk.description = card.querySelector('[data-pkg-f="description"]')?.value || '';
+            pk.features = String(card.querySelector('[data-pkg-f="features"]')?.value || '').split('\n').map((s) => s.trim()).filter(Boolean);
+            pk.active = Boolean(card.querySelector('[data-pkg-f="active"]')?.checked);
+          });
+        };
+
+        document.getElementById('pkgAddBtn')?.addEventListener('click', () => {
+          syncFromDom();
+          pkgs.push({
+            id: 'pkg_' + Date.now().toString(36),
+            title: 'باقة VIP جديدة',
+            badge: 'جديد',
+            description: 'وصف الباقة ومميزاتها...',
+            service: 'both',
+            airportTier: 'comfort',
+            defaultCar: '',
+            priceUsd: 0,
+            features: ['سيارة فاخرة بسائق خاص', 'استقبال وتنسيق فوري'],
+            active: true
+          });
+          renderPkgModal();
+        });
+        document.querySelectorAll('[data-pkg-up]').forEach((b) => b.addEventListener('click', () => {
+          syncFromDom();
+          const i = Number(b.dataset.pkgUp);
+          if (i > 0) { [pkgs[i - 1], pkgs[i]] = [pkgs[i], pkgs[i - 1]]; renderPkgModal(); }
+        }));
+        document.querySelectorAll('[data-pkg-dn]').forEach((b) => b.addEventListener('click', () => {
+          syncFromDom();
+          const i = Number(b.dataset.pkgDn);
+          if (i < pkgs.length - 1) { [pkgs[i + 1], pkgs[i]] = [pkgs[i], pkgs[i + 1]]; renderPkgModal(); }
+        }));
+        document.querySelectorAll('[data-pkg-del]').forEach((b) => b.addEventListener('click', () => {
+          syncFromDom();
+          pkgs.splice(Number(b.dataset.pkgDel), 1);
+          renderPkgModal();
+        }));
+        document.getElementById('pkgSaveAllBtn')?.addEventListener('click', async () => {
+          syncFromDom();
+          await api('/api/admin/booking-packages', {
+            method: 'PUT',
+            body: JSON.stringify({ packages: pkgs })
+          });
+          closeModal();
+          showToast('تم حفظ باقات الحجز بنجاح');
+        });
+      };
+      renderPkgModal();
+    }
+
+    document.getElementById('managePackagesBtn')?.addEventListener('click', openPackagesManager);
+
     document.getElementById('addBookingBtn')?.addEventListener('click', () => openBookingModal());
+
+    document.querySelectorAll('[data-bk-qst]').forEach((qb) => qb.addEventListener('click', () => {
+      document.querySelectorAll('[data-bk-qst]').forEach((b) => {
+        b.className = `adm-btn adm-btn-sm ${b === qb ? 'adm-btn-primary' : 'adm-btn-ghost'}`;
+      });
+      const v = qb.dataset.bkQst;
+      if (v === 'unassigned') {
+        filterEl.value = 'all';
+        driverFilterEl.value = 'unassigned';
+      } else {
+        filterEl.value = v;
+        driverFilterEl.value = 'all';
+      }
+      draw();
+    }));
 
     function draw() {
       const q = searchEl.value.trim().toLowerCase();
@@ -851,35 +1336,47 @@
 
       tbody.innerHTML = rows.length ? rows.map((b) => {
         const carObj = carsByName.get(b.carName);
+        const daysCount = Number(b.details?.durationDays) || 1;
+        const daysDone = Array.isArray(b.details?.days) ? b.details.days.filter((d) => d.status === 'completed').length : 0;
+        const custInitial = esc(String(b.details?.name || 'ع').trim().charAt(0) || 'ع');
+        const srvLabel = b.serviceType === 'both' ? 'باقة كاملة (سيارة + مطار)' : (b.serviceType === 'comfort' || b.serviceType === 'reception') ? 'خدمة المطار' : b.serviceType === 'farewell' ? 'توديع المطار' : 'سيارة بسائق';
         return `
           <tr>
             <td>
-              <strong>${esc(b.details?.name || 'عميل')}</strong>
-              <div dir="ltr" style="font-size:12px;color:var(--muted);">${esc(b.details?.phone || '—')}</div>
+              <div style="display:flex;align-items:center;gap:9px;">
+                <img src="${esc(b.customerAvatarUrl || '/assets/avatar-customer.png?v=20261203-v7')}" alt="" onerror="this.src='/assets/avatar-customer.png?v=20261203-v7'" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid rgba(238,188,69,.45);background:#050506;flex:0 0 32px;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <strong>${esc(b.details?.name || 'عميل')}</strong>
+                    <span dir="ltr" style="font-size:10.5px;padding:1px 6px;border-radius:3px;background:rgba(255,255,255,.06);color:var(--gold);">#${esc(String(b.id).slice(0, 8))}</span>
+                  </div>
+                  <div dir="ltr" style="font-size:11.5px;color:var(--muted);margin-top:2px;">${esc(b.details?.phone || '—')}</div>
+                </div>
+              </div>
             </td>
             <td>
               <div class="adm-car-mini">
                 ${carObj?.image ? `<img src="${esc(carObj.image)}" alt="">` : ''}
                 <div>
                   <strong style="font-size:13px;">${esc(b.carName || 'غير محددة')}</strong>
-                  <div style="font-size:11.5px;color:var(--muted);">${esc(b.serviceType === 'both' ? 'سيارة + كمفورت' : b.serviceType === 'reception' ? 'كمفورت استقبال' : b.serviceType === 'farewell' ? 'كمفورت توديع' : 'سيارة بالسائق')}</div>
+                  <div style="font-size:11.5px;color:var(--muted);">${esc(srvLabel)} · <span style="color:var(--gold);">${daysCount} ${daysCount > 1 ? 'أيام' : 'يوم'}</span>${daysDone ? ` (${daysDone} منتهي)` : ''}</div>
                 </div>
               </div>
             </td>
             <td>
               <div style="font-size:12.5px;font-weight:700;" dir="ltr">${esc(b.pickupDate || fmtDate(b.createdAt))}${b.pickupTime ? ` · ${esc(b.pickupTime)}` : ''}</div>
-              ${(b.pickupLocation || b.dropoffLocation) ? `<div style="font-size:11.5px;color:var(--muted);">${esc(b.pickupLocation || '—')} ← ${esc(b.dropoffLocation || '—')}</div>` : ''}
+              ${(b.pickupLocation || b.dropoffLocation) ? `<div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${esc(b.pickupLocation || '—')} ← ${esc(b.dropoffLocation || '—')}</div>` : ''}
             </td>
             <td>
-              <div><strong>${esc(b.driverName || 'لم يُعيّن بعد')}</strong></div>
+              <div style="font-size:12.5px;"><strong>${esc(b.driverName || 'لم يُعيّن بعد')}</strong></div>
               <div style="margin-top:4px;">${driverTaskBadge(b.driverStatus)}</div>
             </td>
             <td>
-              <div style="font-weight:800;color:var(--gold);margin-bottom:4px;">${b.priceUsd ? `$${esc(b.priceUsd)}` : 'حسب العرض'}</div>
+              <div style="font-weight:800;color:var(--gold);margin-bottom:4px;font-size:13.5px;">${b.priceUsd ? `$${esc(b.priceUsd)}` : 'حسب العرض'}</div>
               ${statusBadge(b.status)}
             </td>
             <td>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                 <button type="button" class="adm-btn adm-btn-primary adm-btn-sm" data-view-booking="${esc(b.id)}">تحكم كامل</button>
                 ${canManage ? `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-pick-status="${esc(b.id)}">الحالة</button>` : ''}
                 ${canManage && state.drivers.length ? `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-pick-driver="${esc(b.id)}">السائق</button>` : ''}
@@ -888,7 +1385,7 @@
             </td>
           </tr>
         `;
-      }).join('') : '<tr><td colspan="6" style="color:var(--muted);">لا توجد نتائج مطابقة.</td></tr>';
+      }).join('') : '<tr><td colspan="6" style="color:var(--muted);text-align:center;padding:24px;">لا توجد نتائج مطابقة.</td></tr>';
 
       tbody.querySelectorAll('[data-view-booking]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1599,7 +2096,7 @@
       ['fCairoMap', 'خريطة القاهرة التفاعلية', '/cairo-map', s.cairoMapEnabled !== 'false'],
       ['fTravel', 'صفحة الوصول للقاهرة', '/travel-to-cairo', s.travelPageEnabled !== 'false'],
       ['fFleet', 'صفحة الأسطول', '/fleet', s.fleetPageEnabled !== 'false'],
-      ['fComfort', 'خدمة المسار السريع / كمفورت', '/comfort', s.comfortPageEnabled !== 'false'],
+      ['fComfort', 'خدمة المطار (الاستقبال والتوديع)', '/comfort', s.comfortPageEnabled !== 'false'],
       ['fRefund', 'صفحة سياسة الاسترجاع', '/refund-policy', s.refundPolicyEnabled !== 'false']
     ];
 
@@ -1614,7 +2111,7 @@
     const navToggles = [
       ['nHome', 'رابط الرئيسية', 'إظهار رابط «الرئيسية» في الشريط العلوي', s.navShowHome !== 'false'],
       ['nFleet', 'رابط الأسطول', 'إظهار رابط «الأسطول» في الناف بار', s.navShowFleet !== 'false'],
-      ['nComfort', 'رابط المسار السريع', 'إظهار رابط «المسار السريع» في الناف بار', s.navShowComfort !== 'false'],
+      ['nComfort', 'رابط خدمة المطار', 'إظهار رابط «خدمة المطار» في الناف بار', s.navShowComfort !== 'false'],
       ['nTravel', 'رابط الوصول للقاهرة', 'إظهار رابط «الوصول للقاهرة» في الناف بار', s.navShowTravel !== 'false'],
       ['nMap', 'رابط خريطة القاهرة', 'إظهار رابط «خريطة القاهرة» في الناف بار', s.navShowMap !== 'false'],
       ['nAdvisor', 'رابط المستشار الذكي', 'إظهار رابط «المستشار الذكي» في الناف بار', s.navShowAdvisor !== 'false'],
@@ -1630,7 +2127,7 @@
           <button type="button" class="adm-settings-tab active" data-st-tab="site">الموقع والوحدات</button>
           <button type="button" class="adm-settings-tab" data-st-tab="login">بوابة دخول الإدارة /login</button>
           <button type="button" class="adm-settings-tab" data-st-tab="navbar">شريط التنقل (Navbar)</button>
-          <button type="button" class="adm-settings-tab" data-st-tab="comfort">الأسعار والكمفورت</button>
+          <button type="button" class="adm-settings-tab" data-st-tab="comfort">أسعار السيارات والمطار</button>
         </div>
 
         <section class="adm-settings-pane active" data-st-pane="site">
@@ -1732,12 +2229,12 @@
 
         <section class="adm-settings-pane" data-st-pane="comfort">
           <div class="adm-panel">
-            <div class="adm-panel-head"><h2>تسعير خدمة المطار (كمفورت + مميزة VIP)</h2></div>
-            <h3 style="font-size:13.5px;color:var(--gold);margin:0 0 10px;">1) الفئة الأولى: كمفورت (المسار السريع)</h3>
+            <div class="adm-panel-head"><h2>تسعير خدمة المطار (الاستقبال القياسي + مميزة VIP)</h2></div>
+            <h3 style="font-size:13.5px;color:var(--gold);margin:0 0 10px;">1) الفئة الأولى: الاستقبال القياسي (الإنهاء الفوري)</h3>
             <div class="adm-form-grid">
-              <div class="adm-field"><label for="sSingle">سعر كمفورت (فرد واحد USD)</label><input id="sSingle" type="number" class="adm-input" value="${esc(p.singleUsd ?? 20)}" ${canEdit ? '' : 'disabled'}></div>
-              <div class="adm-field"><label for="sCouple">سعر كمفورت (فردين USD)</label><input id="sCouple" type="number" class="adm-input" value="${esc(p.coupleUsd ?? 35)}" ${canEdit ? '' : 'disabled'}></div>
-              <div class="adm-field"><label for="sGroup">سعر كمفورت (3+ أفراد للفرد USD)</label><input id="sGroup" type="number" class="adm-input" value="${esc(p.groupPerPersonUsd ?? 15)}" ${canEdit ? '' : 'disabled'}></div>
+              <div class="adm-field"><label for="sSingle">سعر الاستقبال القياسي (فرد واحد USD)</label><input id="sSingle" type="number" class="adm-input" value="${esc(p.singleUsd ?? 20)}" ${canEdit ? '' : 'disabled'}></div>
+              <div class="adm-field"><label for="sCouple">سعر الاستقبال القياسي (فردين USD)</label><input id="sCouple" type="number" class="adm-input" value="${esc(p.coupleUsd ?? 35)}" ${canEdit ? '' : 'disabled'}></div>
+              <div class="adm-field"><label for="sGroup">سعر الاستقبال القياسي (3+ أفراد للفرد USD)</label><input id="sGroup" type="number" class="adm-input" value="${esc(p.groupPerPersonUsd ?? 15)}" ${canEdit ? '' : 'disabled'}></div>
               <div class="adm-field"><label for="sVisa">رسوم الفيزا الاختيارية (USD)</label><input id="sVisa" type="number" class="adm-input" value="${esc(c.visaFeeUsd ?? 30)}" ${canEdit ? '' : 'disabled'}></div>
             </div>
             <h3 style="font-size:13.5px;color:var(--gold);margin:14px 0 10px;">2) الفئة الثانية: مميزة VIP (صالة كبار الشخصيات)</h3>
@@ -3758,7 +4255,7 @@
         if (type === 'image') return { id, type, url: 'https://88eg.xyz/assets/fleet/mercedes-s500.jpg', alt: 'EIGHTY EIGHT Fleet', widthPct: 100, radius: 6, link: '', bg: 'transparent', padY: 10 };
         if (type === 'button') return { id, type, label: 'تأكيد الآن', url: 'https://88eg.xyz/booking', bg: globalCfg.accentColor, color: '#140f03', radius: 4, align: 'center', fullWidth: false, fontSize: 13.5, padY: 12 };
         if (type === 'info_table') return { id, type, rows: [{ k: 'الخدمة', v: 'استقبال VIP' }, { k: 'الموعد', v: '{{date}}' }], bg: '#070707', borderColor: '#262626', labelColor: globalCfg.mutedColor, valColor: globalCfg.headingColor, padY: 10 };
-        if (type === 'columns') return { id, type, rightTitle: 'استقبال المطار', rightText: 'خدمة المسار السريع وكبار الشخصيات', leftTitle: 'سيارة بسائق', leftText: 'أحدث سيارات 2025–2027 في القاهرة', bg: '#111111', borderColor: '#262626', titleColor: globalCfg.accentColor, textColor: globalCfg.textColor, padY: 10 };
+        if (type === 'columns') return { id, type, rightTitle: 'استقبال المطار', rightText: 'خدمة المطار وكبار الشخصيات', leftTitle: 'سيارة بسائق', leftText: 'أحدث سيارات 2025–2027 في القاهرة', bg: '#111111', borderColor: '#262626', titleColor: globalCfg.accentColor, textColor: globalCfg.textColor, padY: 10 };
         if (type === 'divider') return { id, type, color: '#2b2b2b', thickness: 1, style: 'solid', padY: 10 };
         if (type === 'spacer') return { id, type, height: 24 };
         return { id, type: 'footer', text: 'EIGHTY EIGHT · القاهرة، مصر', bg: 'transparent', color: globalCfg.mutedColor, align: 'center', fontSize: 11.5, padY: 8 };
@@ -5009,7 +5506,7 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
           <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-canned="تم استلام رسالتك وجارٍ تنسيق السائق والسيارة فوراً.">رد جاهز: تم الاستلام</button>
           <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-canned="السائق في طريقه إليك الآن وسيتواصل معك قبل الوصول بـ 15 دقيقة.">رد جاهز: السائق في الطريق</button>
-          <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-canned="تم تأكيد استقبال المطار بلوحة الاسم وخدمة كمفورت.">رد جاهز: استقبال المطار</button>
+          <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-canned="تم تأكيد استقبال المطار بلوحة الاسم وخدمة المطار.">رد جاهز: استقبال المطار</button>
         </div>
         <form id="supReplyForm" style="display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border-soft);">
           <input id="supReplyInput" class="adm-input" placeholder="اكتب ردك للعميل..." required>
