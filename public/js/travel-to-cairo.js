@@ -453,10 +453,14 @@
       maxBoundsViscosity: 1.0
     }).setView([29, 34], 3);
     L.control.zoom({ position: 'bottomleft' }).addTo(map);
-    window.EEBasemap?.(map);
+    window.EEBasemap?.(map, { renderWorldCopies: true });
     routeLayers.addTo(map);
     cityZoomLayer.addTo(map);
-    map.on('moveend', renderZoomCities);
+    let cityRefreshFrame;
+    map.on('zoomend moveend', () => {
+      cancelAnimationFrame(cityRefreshFrame);
+      cityRefreshFrame = requestAnimationFrame(renderZoomCities);
+    });
     if ('ResizeObserver' in window) {
       new ResizeObserver(() => map.invalidateSize({ animate: false, pan: false, debounceMoveend: true }))
         .observe(map.getContainer());

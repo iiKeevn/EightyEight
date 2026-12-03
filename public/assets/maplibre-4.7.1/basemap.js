@@ -3,6 +3,10 @@ window.EEBasemap = function addBasemap(map, { renderWorldCopies = false } = {}) 
   const lang = document.documentElement.lang.toLowerCase().startsWith('ar') ? 'ar' : 'en';
 
   maplibregl.setWorkerUrl('/assets/maplibre-4.7.1/maplibre-gl-csp-worker.js');
+  if (maplibregl.getRTLTextPluginStatus() === 'unavailable') {
+    maplibregl.setRTLTextPlugin('/assets/maplibre-4.7.1/rtl-text-0.2.3.js', true)
+      .catch((error) => console.warn('Arabic map text unavailable:', error.message));
+  }
   const layer = L.maplibreGL({
     style: 'https://tiles.openfreemap.org/styles/dark',
     renderWorldCopies
@@ -29,8 +33,12 @@ window.EEBasemap = function addBasemap(map, { renderWorldCopies = false } = {}) 
       if (!glMap.getSource('openmaptiles')) return;
       const name = ['coalesce', ['get', `name:${lang}`], ['get', `name_${lang}`], ['get', 'name']];
       const baseLayers = glMap.getStyle().layers;
+      const namedLayers = new Set(['place', 'transportation_name', 'water_name', 'poi', 'park', 'aerodrome_label']);
       for (const item of baseLayers) {
         if (item.type !== 'symbol' || !item.layout?.['text-field'] || item.layout['icon-image']) continue;
+        if (lang === 'ar' && namedLayers.has(item['source-layer'])) {
+          glMap.setLayoutProperty(item.id, 'text-field', name);
+        }
         glMap.setPaintProperty(item.id, 'text-color', item['source-layer'] === 'water_name' ? '#a6d3eb' : '#e2e6eb');
         glMap.setPaintProperty(item.id, 'text-halo-color', '#101216');
         glMap.setPaintProperty(item.id, 'text-halo-width', 1.2);
