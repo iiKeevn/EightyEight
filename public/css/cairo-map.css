@@ -202,7 +202,7 @@ body{
 @media (max-width:900px){.map-footer .map-stops-jump{display:inline-flex}}
 
 .leaflet-tile-pane{filter:invert(100%) hue-rotate(180deg) brightness(.9) contrast(1.06) saturate(.45)}
-.leaflet-container{background:#070707;font-family:'Tajawal',sans-serif}
+.leaflet-container{background:#070707;font-family:'Cairo',sans-serif}
 
 /* Dark Gold Leaflet Controls */
 .leaflet-bar{border:1px solid rgba(238,188,69,.35) !important;box-shadow:0 8px 24px rgba(0,0,0,.6) !important}
