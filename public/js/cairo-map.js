@@ -252,11 +252,7 @@
     tap: true
   }).setView(locData.center || [30.048, 31.26], 11);
   new ResizeObserver(() => map.invalidateSize({ pan: false, debounceMoveend: true })).observe(mapElement);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap',
-    maxZoom: 18,
-    noWrap: true
-  }).addTo(map);
+  window.EEBasemap?.(map);
 
   const markersLayer = L.layerGroup().addTo(map);
   const zonesLayer = L.layerGroup().addTo(map);

@@ -152,10 +152,7 @@
       scrollWheelZoom: true
     });
     admLeafletMap = map;
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap',
-      maxZoom: 8
-    }).addTo(map);
+    window.EEBasemap?.(map);
 
     const ISO3_TO_2 = {
       EGY:'EG',SAU:'SA',ARE:'AE',KWT:'KW',QAT:'QA',BHR:'BH',OMN:'OM',JOR:'JO',LBN:'LB',IRQ:'IQ',
