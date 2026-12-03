@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Tajawal:wght@400;500;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import url("/css/cairo.css?v=ef5f32efd2");
 
 :root{
   --bg:#070707;
@@ -21,7 +21,7 @@
 html,body{
   margin:0;padding:0;
   background:var(--bg);color:var(--white);
-  font-family:'Cairo','Tajawal',system-ui,-apple-system,sans-serif;
+  font-family:'Cairo',system-ui,-apple-system,sans-serif;
   min-height:100dvh;
   line-height:1.65;
   -webkit-font-smoothing:antialiased;
@@ -737,7 +737,7 @@ html, body, .adm-sidebar, .adm-table-wrap, .adm-modal,
 .adm-world-float-tip{
   position:absolute;z-index:500;pointer-events:none;
   background:#0a0a0a;border:1px solid var(--gold);border-radius:4px;
-  color:#f5f6f8;padding:9px 12px;font-family:'Cairo','Tajawal',sans-serif;font-size:12px;
+  color:#f5f6f8;padding:9px 12px;font-family:'Cairo',sans-serif;font-size:12px;
   box-shadow:0 12px 28px rgba(0,0,0,.85);min-width:170px;direction:rtl;text-align:right;
   display:none;
 }
@@ -749,7 +749,7 @@ html, body, .adm-sidebar, .adm-table-wrap, .adm-modal,
 #admWorldLeaflet .leaflet-control-zoom a:hover{background:#181818;color:#fff}
 .ee-world-tooltip.leaflet-tooltip{
   background:#0a0a0a;border:1px solid var(--gold);border-radius:4px;
-  color:#f5f6f8;padding:9px 12px;font-family:'Cairo','Tajawal',sans-serif;font-size:12px;
+  color:#f5f6f8;padding:9px 12px;font-family:'Cairo',sans-serif;font-size:12px;
   box-shadow:0 12px 28px rgba(0,0,0,.85);min-width:170px;direction:rtl;text-align:right;
 }
 .ee-world-tooltip.leaflet-tooltip-top::before{border-top-color:var(--gold)}
