@@ -147,7 +147,7 @@
     const map = L.map(el, {
       zoomSnap: 0.25,
       minZoom: 1,
-      maxZoom: 7,
+      maxZoom: 18,
       maxBounds: [[-80, -180], [85, 180]],
       maxBoundsViscosity: 0.75,
       scrollWheelZoom: true
