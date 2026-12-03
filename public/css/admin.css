@@ -733,7 +733,7 @@ html, body, .adm-sidebar, .adm-table-wrap, .adm-modal,
   position:relative;background:#070707;border:1px solid var(--border-soft);border-radius:5px;
   overflow:hidden;min-width:0;isolation:isolate;
 }
-#admWorldLeaflet{width:100%;height:clamp(320px,50vh,460px);background:#070707;z-index:1;direction:ltr}
+#admWorldLeaflet{width:100%;height:clamp(320px,50vh,460px);background:#343638;z-index:1;direction:ltr}
 .adm-world-float-tip{
   position:absolute;z-index:500;pointer-events:none;
   background:#0a0a0a;border:1px solid var(--gold);border-radius:4px;

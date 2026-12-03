@@ -7,6 +7,20 @@ window.EEBasemap = function addBasemap(map, { renderWorldCopies = false } = {}) 
   });
   try {
     layer.addTo(map);
+    if (renderWorldCopies) {
+      const glMap = layer.getMaplibreMap();
+      const canvas = glMap.getCanvas();
+      const clipToWorld = () => {
+        const west = glMap.project([-180, 0]).x;
+        const east = glMap.project([180, 0]).x;
+        const left = Math.max(0, west);
+        const right = Math.max(0, canvas.clientWidth - east);
+        canvas.style.clipPath = `inset(0 ${right}px 0 ${left}px)`;
+      };
+      glMap.on('move', clipToWorld);
+      glMap.on('resize', clipToWorld);
+      clipToWorld();
+    }
   } catch (error) {
     console.warn('Map background unavailable:', error.message);
   }
