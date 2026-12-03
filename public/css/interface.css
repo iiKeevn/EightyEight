@@ -2690,7 +2690,7 @@ a[x-apple-data-detectors] {
   width: 20px;
   height: 14px;
   border-radius: 3px;
-  object-fit: cover;
+  object-fit: contain;
   flex-shrink: 0;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .16);
 }

@@ -368,7 +368,7 @@
               <div class="acc-profile-email"><bdi dir="ltr">${esc(customer.email)}</bdi></div>
               <div style="margin-top:7px;font-size:12px;color:var(--ice);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span>الجوال المحفوظ: <bdi dir="ltr">${esc(customer.phone || 'غير مضاف')}</bdi></span>
-                <span style="display:inline-flex;align-items:center;gap:5px;">· <img src="https://flagcdn.com/w40/${esc(countryObj.iso)}.png" alt="" style="width:18px;height:13px;border-radius:2px;object-fit:cover;"> ${esc(countryObj.name)}</span>
+                <span style="display:inline-flex;align-items:center;gap:5px;">· <img src="https://flagcdn.com/w80/${esc(countryObj.iso)}.png" alt="" style="width:18px;height:13px;border-radius:2px;object-fit:contain;flex-shrink:0;"> ${esc(countryObj.name)}</span>
                 <span>· الجلسة محفوظة حتى: ${esc(expDate)}</span>
               </div>
             </div>
@@ -421,7 +421,7 @@
                     <input type="hidden" id="pfCountry" value="${esc(countryObj.iso.toUpperCase())}">
                     <button type="button" class="acc-country-btn" id="accCountryBtn" aria-labelledby="pfCountryLabel accCountryLabel" aria-haspopup="listbox" aria-expanded="false">
                       <span class="acc-country-val">
-                        <img class="acc-country-flag" id="accCountryFlag" src="https://flagcdn.com/w40/${esc(countryObj.iso)}.png" alt="${esc(countryObj.iso.toUpperCase())}">
+                        <img class="acc-country-flag" id="accCountryFlag" src="https://flagcdn.com/w80/${esc(countryObj.iso)}.png" alt="${esc(countryObj.iso.toUpperCase())}">
                         <span id="accCountryLabel">${esc(countryObj.name)}</span>
                       </span>
                       <svg class="acc-country-chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -571,7 +571,7 @@
         return `
           <button type="button" class="acc-country-opt ${isSel ? 'active' : ''}" data-ciso="${esc(up)}" data-clbl="${esc(c.name)}">
             <span class="acc-country-opt-main">
-              <img class="acc-country-flag" src="https://flagcdn.com/w40/${esc(c.iso)}.png" alt="${esc(up)}">
+              <img class="acc-country-flag" src="https://flagcdn.com/w80/${esc(c.iso)}.png" alt="${esc(up)}">
               <span>${esc(c.name)}</span>
             </span>
             <span class="en" dir="ltr" style="font-size:11.5px;color:var(--titanium-dim);">${esc(c.code)}</span>
@@ -584,7 +584,7 @@
           const up = opt.dataset.ciso;
           const isoLow = up.toLowerCase();
           cInput.value = up;
-          cFlag.src = `https://flagcdn.com/w40/${isoLow}.png`;
+          cFlag.src = `https://flagcdn.com/w80/${isoLow}.png`;
           cFlag.alt = up;
           cLbl.textContent = opt.dataset.clbl;
           cWrap.classList.remove('open');

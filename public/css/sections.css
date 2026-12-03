@@ -933,7 +933,7 @@ html[dir="ltr"] .hub-link svg{transform:rotate(180deg)}
 
 /* ===== Real Flags, Dark Tooltips & Smart Arrival Advice ===== */
 .flag-img{
-  width:24px;height:16px;object-fit:cover;border-radius:2px;flex-shrink:0;display:inline-block;
+  width:24px;height:16px;object-fit:contain;border-radius:2px;flex-shrink:0;display:inline-block;
   box-shadow:0 0 0 1px rgba(255,255,255,.22);vertical-align:middle;
 }
 .leaflet-tooltip.ee-map-tip{

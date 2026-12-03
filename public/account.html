@@ -12,8 +12,8 @@
   <link rel="apple-touch-icon" href="/assets/logo.png">
   <link href="/assets/fonts.css?v=062ff9736b" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css?v=9e1cfc3f48">
-  <link rel="stylesheet" href="/css/sections.css?v=c945850b3e">
-  <link rel="stylesheet" href="/css/interface.css?v=20261203-3">
+  <link rel="stylesheet" href="/css/sections.css?v=20261203-flags">
+  <link rel="stylesheet" href="/css/interface.css?v=20261203-flags">
   <style>
     @keyframes accPopIn{from{opacity:0;transform:translate3d(0,18px,0) scale(.985)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
     @keyframes accTabFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
@@ -160,7 +160,7 @@
     }
     .acc-country-btn:hover,.acc-country-wrap.open .acc-country-btn{border-color:var(--ice);background:#0d0d0d}
     .acc-country-val{display:flex;align-items:center;gap:10px;min-width:0}
-    .acc-country-flag{width:24px;height:17px;border-radius:3px;object-fit:cover;border:1px solid rgba(255,255,255,.15);flex-shrink:0}
+    .acc-country-flag{width:24px;height:17px;border-radius:3px;object-fit:contain;border:1px solid rgba(255,255,255,.15);flex-shrink:0}
     .acc-country-chev{width:15px;height:15px;stroke:var(--ice);fill:none;stroke-width:2.2;flex-shrink:0;transition:transform .2s ease}
     .acc-country-wrap.open .acc-country-chev{transform:rotate(180deg)}
     .acc-country-menu{
@@ -298,7 +298,7 @@
   </div>
 
   <script src="/js/i18n-currency.js" defer></script>
-  <script src="/js/ui-components.js?v=20261203-3" defer></script>
-  <script src="/js/account.js?v=20261203-4" defer></script>
+  <script src="/js/ui-components.js?v=20261203-flags" defer></script>
+  <script src="/js/account.js?v=20261203-flags" defer></script>
 </body>
 </html>
