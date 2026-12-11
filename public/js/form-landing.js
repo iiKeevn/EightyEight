@@ -1759,11 +1759,7 @@
         if (idx >= 0) state.stepIdx = idx;
         throw new Error(j.error || 'تعذر إرسال الطلب، حاول مرة أخرى.');
       }
-      markRequestDone(state.requestId);
-      const trk = { contents: [{ content_id: String(car?.id || 'booking'), content_type: 'product', content_name: String(car?.name || 'VIP booking') }], currency: 'USD' };
-      window.eeTrack?.('SubmitForm', trk);
-      window.eeTrack?.('PlaceAnOrder', trk);
-      saveProfile();
+      markRequestDone(state.requestId);      saveProfile();
       clearSaved();
       resumed = false;
       submitting = false;

@@ -809,13 +809,6 @@ module.exports = function registerAdminSystem(app, options) {
   }
   app.locals.eeBookingRequireLogin = () => readBookingControls().bookingRequireLogin;
 
-  // Public: the marketing pixel id the admin saved (empty = no tracking).
-  app.get('/api/tracking', (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    const raw = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'tiktokPixelId'").get()?.value || '';
-    res.json({ tiktokPixelId: /^[A-Za-z0-9]{8,32}$/.test(raw) ? raw : '' });
-  });
-
   app.get('/api/booking-controls', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json(readBookingControls());

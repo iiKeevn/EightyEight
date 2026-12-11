@@ -2532,15 +2532,6 @@
               <input id="sBookMsg" class="adm-input" value="${esc(s.bookingDisabledMessage || '')}" placeholder="مثال: نظام الحجز متوقف مؤقتاً للتحديث، يرجى المحاولة لاحقاً." ${dis}>
             </div>
           </div>`,
-      tracking: `
-          <div class="adm-panel">
-            <div class="adm-panel-head"><h2>التتبع والإعلانات (TikTok Pixel)</h2></div>
-            <div class="adm-field" style="margin-bottom:0;">
-              <label for="sTikTok">معرّف TikTok Pixel (أو الصق كود البكسل كامل)</label>
-              <input id="sTikTok" class="adm-input" dir="ltr" value="${esc(s.tiktokPixelId || '')}" placeholder="مثال: DCE518RC77U4IHGH5ETG" ${dis}>
-              <small style="color:var(--muted);">يُضاف تلقائياً لكل صفحات الموقع العامة (الرئيسية، الحجز، الأسطول...). اتركه فارغ لإيقاف التتبع. ما يُحمَّل في لوحة الإدارة.</small>
-            </div>
-          </div>`,
       advisor: `
           <div class="adm-panel">
             <div class="adm-panel-head"><h2>حدود استخدام المستشار الذكي</h2></div>
@@ -2666,7 +2657,7 @@
           </div>`
     };
     const VIEWS = {
-      general: { panels: ['maintenance', 'booking', 'tracking', 'advisor'], note: 'تُطبّق فوراً على الموقع بعد الحفظ.' },
+      general: { panels: ['maintenance', 'booking', 'advisor'], note: 'تُطبّق فوراً على الموقع بعد الحفظ.' },
       pages: { panels: ['features', 'navbar'], note: 'تُطبّق فوراً على الموقع بعد الحفظ.' },
       security: { panels: ['login'], note: 'انتبه: إغلاق كل طرق الدخول قد يمنعك من الدخول — احتفظ بمفتاح الطوارئ.' },
       pricing: { panels: ['airport', 'rules'], note: 'الأسعار الجديدة تظهر للعملاء مباشرة بعد الحفظ.' },
@@ -2725,12 +2716,6 @@
         const siteSettings = {};
         Object.entries(SITE_CHECKS).forEach(([id, key]) => { if (el(id)) siteSettings[key] = el(id).checked ? 'true' : 'false'; });
         Object.entries(SITE_TEXTS).forEach(([id, [key, trim]]) => { if (el(id)) siteSettings[key] = trim ? el(id).value.trim() : el(id).value; });
-        if (el('sTikTok')) {
-          const raw = el('sTikTok').value.trim();
-          const id = (raw.match(/ttq\.load\(\s*['"]([A-Za-z0-9]+)['"]/) || [])[1] || raw;
-          if (id && !/^[A-Za-z0-9]{8,32}$/.test(id)) throw new Error('معرّف TikTok Pixel غير صالح. الصق المعرّف أو الكود كامل.');
-          siteSettings.tiktokPixelId = id;
-        }
         if (el('sAdvGuestLimit')) siteSettings.advisorGuestLimit = String(Math.max(0, num('sAdvGuestLimit') || 0));
         if (el('sAdvAccountBonus')) siteSettings.advisorAccountBonus = String(Math.max(0, num('sAdvAccountBonus') || 0));
 
