@@ -3,6 +3,17 @@
   const I = window.EEI18N;
   if (!I || !I.extend) return;
   I.extend({
+    'نسيت كلمة المرور؟': 'Forgot your password?',
+    'اكتب بريدك الإلكتروني وراح نرسل لك رمز من 6 أرقام لتعيين كلمة مرور جديدة.': 'Enter your email and we will send you a 6-digit code to set a new password.',
+    'إرسال الرمز': 'Send code',
+    'رجوع لتسجيل الدخول': 'Back to sign in',
+    'رمز التحقق': 'Verification code',
+    'كلمة المرور الجديدة (8 أحرف على الأقل)': 'New password (at least 8 characters)',
+    'حفظ كلمة المرور الجديدة': 'Save new password',
+    'إعادة إرسال الرمز': 'Resend code',
+    'إذا كان البريد مسجلاً عندنا وصلك الرمز الحين. تفقد الوارد والرسائل غير المرغوبة.': 'If this email is registered, your code is on its way. Check your inbox and spam folder.',
+    'تم إرسال رمز جديد إلى بريدك.': 'A new code was sent to your email.',
+    'تم تغيير كلمة المرور. سجّل دخولك بكلمتك الجديدة.': 'Your password was changed. Sign in with your new password.',
     'بوابة العملاء': 'Client Portal',
     'بوابة العملاء — EIGHTY EIGHT': 'Client Portal — EIGHTY EIGHT',
     'سجّل دخولك لتتابع رحلاتك ورصيدك، وتتعبّى بياناتك تلقائياً في كل حجز.': 'Sign in to follow your trips and balance, and have your details filled in automatically on every booking.',
@@ -240,6 +251,10 @@
     el.className = `acc-msg show ${isError ? 'err' : 'ok'}`;
   }
 
+  // Password reset: '' = off, 'email' = asking for the address, 'code' = code + new password.
+  let resetStep = '';
+  let resetEmail = '';
+
   function renderAuthView(googleEnabled, errorParam, registrationEnabled = true) {
     if (!registrationEnabled) activeTab = 'login';
     root.innerHTML = `
@@ -280,6 +295,7 @@
       b.addEventListener('click', () => {
         activeTab = b.dataset.accTab;
         pendingOtpEmail = '';
+        resetStep = '';
         renderAuthView(googleEnabled, null, registrationEnabled);
       });
     });
@@ -356,6 +372,74 @@
       return;
     }
 
+    if (resetStep) {
+      if (resetStep === 'email') {
+        body.innerHTML = `
+          <form id="resetEmailForm" class="acc-form-anim">
+            <p style="font-size:13.5px;color:var(--titanium);margin-top:0;">اكتب بريدك الإلكتروني وراح نرسل لك رمز من 6 أرقام لتعيين كلمة مرور جديدة.</p>
+            <div class="field" style="margin-bottom:16px;">
+              <label for="rsEmail">البريد الإلكتروني</label>
+              <input type="email" id="rsEmail" class="ee-input" dir="ltr" placeholder="name@example.com" value="${esc(resetEmail)}" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">إرسال الرمز</button>
+            <button type="button" id="rsBack" class="btn-copy" style="width:100%;margin-top:10px;">رجوع لتسجيل الدخول</button>
+          </form>`;
+        document.getElementById('rsBack').addEventListener('click', () => { resetStep = ''; renderAuthView(googleEnabled, null, registrationEnabled); });
+        document.getElementById('resetEmailForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const email = document.getElementById('rsEmail').value.trim();
+          try {
+            await api('/api/customer/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) });
+            resetEmail = email;
+            resetStep = 'code';
+            renderAuthView(googleEnabled, null, registrationEnabled);
+            showMsg('إذا كان البريد مسجلاً عندنا وصلك الرمز الحين. تفقد الوارد والرسائل غير المرغوبة.', false);
+          } catch (err) { showMsg(err.message, true); }
+        });
+      } else {
+        body.innerHTML = `
+          <form id="resetCodeForm" class="acc-form-anim">
+            <p style="font-size:13.5px;color:var(--titanium);margin-top:0;">أدخل الرمز المرسل إلى <strong dir="ltr">${esc(resetEmail)}</strong> ثم كلمة المرور الجديدة.</p>
+            <div class="field" style="margin-bottom:12px;">
+              <label for="rsCode">رمز التحقق</label>
+              <input type="text" id="rsCode" class="ee-input" dir="ltr" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456" required>
+            </div>
+            <div class="field" style="margin-bottom:16px;">
+              <label for="rsPass">كلمة المرور الجديدة (8 أحرف على الأقل)</label>
+              <div class="acc-pass-wrap">
+                <input type="password" id="rsPass" class="ee-input" dir="ltr" placeholder="••••••••" minlength="8" style="padding-left:42px;padding-right:12px;" required>
+                <button type="button" class="acc-pass-toggle" id="rsToggle" aria-label="إظهار كلمة المرور">👁</button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">حفظ كلمة المرور الجديدة</button>
+            <button type="button" id="rsResend" class="btn-copy" style="width:100%;margin-top:10px;">إعادة إرسال الرمز</button>
+            <button type="button" id="rsBack" class="btn-copy" style="width:100%;margin-top:10px;">رجوع لتسجيل الدخول</button>
+          </form>`;
+        document.getElementById('rsToggle').addEventListener('click', () => { const i = document.getElementById('rsPass'); i.type = i.type === 'password' ? 'text' : 'password'; });
+        document.getElementById('rsBack').addEventListener('click', () => { resetStep = ''; renderAuthView(googleEnabled, null, registrationEnabled); });
+        document.getElementById('rsResend').addEventListener('click', async () => {
+          try {
+            await api('/api/customer/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email: resetEmail }) });
+            showMsg('تم إرسال رمز جديد إلى بريدك.', false);
+          } catch (err) { showMsg(err.message, true); }
+        });
+        document.getElementById('resetCodeForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try {
+            await api('/api/customer/auth/reset-password', {
+              method: 'POST',
+              body: JSON.stringify({ email: resetEmail, code: document.getElementById('rsCode').value.trim(), newPassword: document.getElementById('rsPass').value })
+            });
+            resetStep = '';
+            activeTab = 'login';
+            renderAuthView(googleEnabled, null, registrationEnabled);
+            showMsg('تم تغيير كلمة المرور. سجّل دخولك بكلمتك الجديدة.', false);
+          } catch (err) { showMsg(err.message, true); }
+        });
+      }
+      return;
+    }
+
     const eyeSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
 
     if (activeTab === 'login') {
@@ -373,8 +457,14 @@
             </div>
           </div>
           <button type="submit" class="btn btn-primary" style="width:100%;">تسجيل الدخول</button>
+          <button type="button" id="clForgot" class="acc-forgot-link" style="display:block;margin:12px auto 0;background:none;border:0;color:var(--ice,#eebc45);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline;">نسيت كلمة المرور؟</button>
         </form>
       `;
+      document.getElementById('clForgot').addEventListener('click', () => {
+        resetEmail = document.getElementById('clEmail').value.trim();
+        resetStep = 'email';
+        renderAuthView(googleEnabled, null, registrationEnabled);
+      });
       body.querySelectorAll('[data-toggle-pass]').forEach((tBtn) => {
         tBtn.addEventListener('click', () => {
           const inp = document.getElementById(tBtn.dataset.togglePass);

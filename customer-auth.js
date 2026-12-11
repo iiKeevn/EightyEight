@@ -217,7 +217,7 @@ module.exports = function registerCustomerAuth(app, options) {
   }
 
   function buildOtpEmailHtml(name, code, purpose) {
-    if (typeof app.locals.eeRenderBrandedEmail === 'function') {
+    if (typeof app.locals.eeRenderBrandedEmail === 'function' && purpose !== 'reset_password') {
       const tplKey = purpose === 'login_otp' ? 'otp_login' : purpose === 'kick_session' ? 'otp_device' : 'otp_verify';
       const rendered = app.locals.eeRenderBrandedEmail({
         templateKey: tplKey,
@@ -231,6 +231,9 @@ module.exports = function registerCustomerAuth(app, options) {
     if (purpose === 'login_otp') {
       title = 'رمز تسجيل الدخول';
       desc = 'استخدم الرمز التالي لتسجيل الدخول إلى حسابك في EIGHTY EIGHT:';
+    } else if (purpose === 'reset_password') {
+      title = 'إعادة تعيين كلمة المرور';
+      desc = 'وصلنا طلب لإعادة تعيين كلمة مرور حسابك. استخدم الرمز التالي لاختيار كلمة مرور جديدة:';
     } else if (purpose === 'kick_session') {
       title = 'تأكيد طرد جهاز من حسابك';
       desc = 'تم طلب تسجيل الخروج القسري لأحد الأجهزة المتصلة بحسابك. أدخل الرمز التالي لتأكيد الطرد:';
@@ -249,6 +252,9 @@ module.exports = function registerCustomerAuth(app, options) {
       </div>
     `;
   }
+
+  // Minimum password length is an admin setting (default 8).
+  const minPw = () => (typeof app.locals.eePasswordMinLength === 'function' ? app.locals.eePasswordMinLength() : 8);
 
   function issueOtp(email, purpose) {
     const code = String(crypto.randomInt(100000, 999999));
@@ -333,6 +339,7 @@ module.exports = function registerCustomerAuth(app, options) {
   if (!custCols.includes('phone_country')) db.exec("ALTER TABLE customers ADD COLUMN phone_country TEXT DEFAULT '+20'");
   if (!custCols.includes('avatar_style')) db.exec("ALTER TABLE customers ADD COLUMN avatar_style TEXT DEFAULT 'default'");
   if (!custCols.includes('google_avatar_url')) db.exec("ALTER TABLE customers ADD COLUMN google_avatar_url TEXT DEFAULT ''");
+  if (!custCols.includes('password_changed_at')) db.exec("ALTER TABLE customers ADD COLUMN password_changed_at TEXT DEFAULT ''");
   if (!custCols.includes('suspended')) db.exec('ALTER TABLE customers ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0');
   if (!custCols.includes('wallet_balance_usd')) db.exec('ALTER TABLE customers ADD COLUMN wallet_balance_usd REAL NOT NULL DEFAULT 0');
   db.exec(`
@@ -507,8 +514,8 @@ module.exports = function registerCustomerAuth(app, options) {
     const phone = String(req.body?.phone || '').trim().slice(0, 32);
     const password = String(req.body?.password || '');
 
-    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8 || password.length > 200) {
-      return res.status(400).json({ error: 'يرجى إدخال الاسم وبريد إلكتروني صحيح وكلمة مرور (8 أحرف على الأقل).' });
+    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < minPw() || password.length > 200) {
+      return res.status(400).json({ error: `يرجى إدخال الاسم وبريد إلكتروني صحيح وكلمة مرور (${minPw()} أحرف على الأقل).` });
     }
 
     const existing = db.prepare('SELECT * FROM customers WHERE email = ?').get(email);
@@ -684,6 +691,66 @@ module.exports = function registerCustomerAuth(app, options) {
         isAdmin: Boolean(adminMatch)
       }
     });
+  });
+
+  // Lets the admin panel e-mail a reset code to a customer.
+  app.locals.eeSendCustomerReset = async (rawEmail) => {
+    const email = String(rawEmail || '').trim().toLowerCase();
+    const customer = db.prepare('SELECT * FROM customers WHERE email = ?').get(email);
+    if (!customer) throw new Error('not found');
+    const code = issueOtp(email, 'reset_password');
+    await sendCustomerEmail({
+      to: email,
+      subject: 'رمز إعادة تعيين كلمة المرور — EIGHTY EIGHT',
+      html: buildOtpEmailHtml(customer.name, code, 'reset_password'),
+      text: `رمز إعادة تعيين كلمة المرور في EIGHTY EIGHT هو: ${code} (صالح لمدة 10 دقائق). افتح صفحة الدخول واختر "نسيت كلمة المرور؟".`
+    });
+  };
+
+  // ===== Forgot / reset password (e-mail code) =====
+  // The answer is the same whether or not the e-mail has an account, so it can't be used to probe for customers.
+  app.post('/api/customer/auth/forgot-password', verifySameOrigin, otpSendLimiter, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 160);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: 'يرجى إدخال بريد إلكتروني صحيح.' });
+    }
+    const customer = db.prepare('SELECT * FROM customers WHERE email = ?').get(email);
+    if (customer && !customer.suspended) {
+      const code = issueOtp(email, 'reset_password');
+      try {
+        await sendCustomerEmail({
+          to: email,
+          subject: 'رمز إعادة تعيين كلمة المرور — EIGHTY EIGHT',
+          html: buildOtpEmailHtml(customer.name, code, 'reset_password'),
+          text: `رمز إعادة تعيين كلمة المرور في EIGHTY EIGHT هو: ${code} (صالح لمدة 10 دقائق). إذا لم تطلبه تجاهل الرسالة.`
+        });
+      } catch (err) {
+        console.error('[customer-auth] reset email error:', err.message);
+      }
+    }
+    res.json({ ok: true, email });
+  });
+
+  app.post('/api/customer/auth/reset-password', verifySameOrigin, authLimiter, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const code = String(req.body?.code || '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+    if (!email || !/^\d{6}$/.test(code)) {
+      return res.status(400).json({ error: 'أدخل رمز التحقق المكوّن من 6 أرقام.' });
+    }
+    if (newPassword.length < minPw() || newPassword.length > 200) {
+      return res.status(400).json({ error: `كلمة المرور الجديدة يجب أن لا تقل عن ${minPw()} أحرف.` });
+    }
+    const check = verifyOtpCode(email, 'reset_password', code);
+    if (!check.ok) return res.status(400).json({ error: check.error });
+    const customer = db.prepare('SELECT id FROM customers WHERE email = ?').get(email);
+    if (!customer) return res.status(400).json({ error: 'رمز التحقق غير صحيح.' });
+    // Owning the mailbox proves the e-mail, and every signed-in device is dropped so a stolen session can't outlive the reset.
+    db.prepare('UPDATE customers SET password_hash = ?, email_verified = 1, password_changed_at = ? WHERE id = ?').run(hashPassword(newPassword), new Date().toISOString(), customer.id);
+    db.prepare('DELETE FROM customer_sessions WHERE customer_id = ?').run(customer.id);
+    res.json({ ok: true });
   });
 
   // ===== Passwordless Email OTP Login =====
@@ -1032,13 +1099,13 @@ module.exports = function registerCustomerAuth(app, options) {
     if (!c) return res.status(401).json({ error: 'يجب تسجيل الدخول أولاً.' });
     const currentPassword = String(req.body?.currentPassword || '');
     const newPassword = String(req.body?.newPassword || '');
-    if (newPassword.length < 8 || newPassword.length > 200) {
-      return res.status(400).json({ error: 'كلمة المرور الجديدة يجب أن لا تقل عن 8 أحرف.' });
+    if (newPassword.length < minPw() || newPassword.length > 200) {
+      return res.status(400).json({ error: `كلمة المرور الجديدة يجب أن لا تقل عن ${minPw()} أحرف.` });
     }
     if (c.password_hash && !verifyPassword(currentPassword, c.password_hash)) {
       return res.status(401).json({ error: 'كلمة المرور الحالية غير صحيحة.' });
     }
-    db.prepare('UPDATE customers SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), c.id);
+    db.prepare('UPDATE customers SET password_hash = ?, password_changed_at = ? WHERE id = ?').run(hashPassword(newPassword), new Date().toISOString(), c.id);
     res.json({ ok: true });
   });
 

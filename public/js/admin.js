@@ -59,6 +59,67 @@
     modalBody.innerHTML = '';
   }
 
+  // ===== Password control box (staff + customers). Passwords are one-way hashed: they can be replaced, never read. =====
+  function pwToolsHtml({ hasPassword, changedAt, customer, canManage }) {
+    const state = hasPassword === false ? '<b style="color:#f59e0b;">بدون كلمة مرور (دخول بالرمز / Google)</b>' : '<b style="color:#34d399;">معيّنة</b>';
+    return `
+      <div class="pw-box" style="margin-top:14px;padding:12px;border:1px solid rgba(238,188,69,.24);border-radius:4px;background:rgba(238,188,69,.04);">
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+          <strong style="font-size:13px;color:var(--gold);">كلمة المرور</strong>
+          <span style="font-size:12px;color:var(--muted);">الحالة: ${state} · آخر تغيير: ${esc(changedAt ? fmtDate(changedAt) : 'غير مسجّل')}</span>
+        </div>
+        <small style="display:block;color:var(--muted);margin-bottom:10px;">كلمات المرور محفوظة مشفّرة باتجاه واحد، ما أحد يقدر يشوفها حتى الإدارة. تقدر تعيّن كلمة جديدة أو تولّد مؤقتة.</small>
+        ${canManage ? `
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="text" class="adm-input pw-new" dir="ltr" placeholder="كلمة مرور جديدة" autocomplete="off" style="flex:1;min-width:160px;">
+            <button type="button" class="adm-btn adm-btn-primary adm-btn-sm" data-pw="set">تعيين</button>
+            <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-pw="generate">توليد مؤقتة</button>
+            ${customer ? '<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-pw="send-reset">إرسال رمز استعادة للبريد</button><button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-pw="remove">إزالة كلمة المرور</button>' : ''}
+          </div>
+          <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:var(--muted);"><input type="checkbox" class="pw-keep"> إبقاء الأجهزة المسجّلة (بدون طرد)</label>
+          <div class="pw-out" hidden style="margin-top:10px;padding:10px;border:1px dashed var(--gold);border-radius:4px;display:flex;gap:8px;align-items:center;justify-content:space-between;">
+            <span style="font-size:12px;">كلمة المرور المؤقتة (تظهر مرة وحدة): <b class="pw-val" dir="ltr" style="font-size:15px;letter-spacing:1px;user-select:all;"></b></span>
+            <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm pw-copy">نسخ</button>
+          </div>` : ''}
+      </div>`;
+  }
+  function bindPwTools(root, base, { onDone } = {}) {
+    const box = root?.querySelector('.pw-box');
+    if (!box) return;
+    box.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-pw]');
+      if (!b) {
+        if (e.target.closest('.pw-copy')) { navigator.clipboard?.writeText(box.querySelector('.pw-val').textContent); showToast('تم نسخ كلمة المرور'); }
+        return;
+      }
+      const action = b.dataset.pw;
+      const input = box.querySelector('.pw-new');
+      const body = { action, keepSessions: box.querySelector('.pw-keep')?.checked === true };
+      if (action === 'set') {
+        body.password = input.value;
+        if (!body.password) { showToast('اكتب كلمة المرور الجديدة', 'error'); return; }
+      }
+      const texts = {
+        generate: ['توليد كلمة مرور مؤقتة', 'تُستبدل كلمة المرور الحالية بكلمة مؤقتة تظهر لك مرة وحدة.'],
+        remove: ['إزالة كلمة المرور', 'يقدر العميل يدخل بالرمز أو Google فقط، وتنفصل أجهزته.'],
+        'send-reset': ['إرسال رمز استعادة', 'يوصل العميل رمز على بريده يختار فيه كلمة جديدة.'],
+        set: ['تعيين كلمة المرور', 'تُستبدل كلمة المرور الحالية بالجديدة.']
+      }[action];
+      if (!(await window.AdmUI.confirm({ title: texts[0], message: texts[1], confirmText: 'تأكيد', cancelText: 'إلغاء', danger: action === 'remove' }))) return;
+      try {
+        const r = await api(base, { method: 'POST', body: JSON.stringify(body) });
+        if (r.password) {
+          box.querySelector('.pw-val').textContent = r.password;
+          box.querySelector('.pw-out').hidden = false;
+          box.querySelector('.pw-out').style.display = 'flex';
+        }
+        if (action === 'set') input.value = '';
+        showToast(action === 'send-reset' ? 'تم إرسال الرمز للعميل' : action === 'remove' ? 'تمت إزالة كلمة المرور' : 'تم تحديث كلمة المرور');
+        onDone?.(action);
+      } catch (err) { showToast(err.message || 'تعذّر التنفيذ', 'error'); }
+    });
+  }
+
   document.getElementById('admModalClose').addEventListener('click', closeModal);
   modalBackdrop.addEventListener('click', (e) => {
     if (e.target === modalBackdrop) closeModal();
@@ -2756,7 +2817,7 @@
             <div><h2>أعضاء الإدارة (${adminsList.length})</h2><small style="color:var(--muted);">اضغط على أي عضو لتعديل بياناته وصلاحياته وإشعاراته من مكان واحد.</small></div>
             <div class="adm-toolbar">
               <input type="search" id="usrSearch" class="adm-input" placeholder="ابحث بالاسم أو البريد أو الرتبة..." style="width:230px;">
-              ${canManage ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="addAdminBtn">+ عضو جديد</button>' : ''}
+              ${canManage ? '<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="pwPolicyBtn">سياسة كلمات المرور</button><button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="addAdminBtn">+ عضو جديد</button>' : ''}
             </div>
           </div>
           <div class="mem-stats">
@@ -3195,6 +3256,7 @@
                 <span><strong>إنهاء كل الجلسات الآن</strong><br><small style="color:var(--muted);">${user.activeSessions ? `${user.activeSessions} جلسة مفتوحة حالياً` : 'لا توجد جلسات مفتوحة'} · يحتاج يسجّل دخول من جديد</small></span>
                 <span class="adm-switch"><input type="checkbox" id="uRevoke" ${isSelf || !user.activeSessions ? 'disabled' : ''}><span class="adm-switch-track" aria-hidden="true"></span></span>
               </label>
+              ${canManage && user.role !== 'developer' || isSelf ? pwToolsHtml({ changedAt: user.password_changed_at, customer: false, canManage }) : ''}
               <div class="mem-meta-grid">
                 <div><span>تاريخ الإضافة</span><b>${esc(fmtDate(user.created_at))}</b></div>
                 <div><span>آخر دخول</span><b>${esc(fmtDate(user.last_login_at))}</b></div>
@@ -3371,6 +3433,7 @@
       showTab(tab);
       syncRoleUi();
       drawCars();
+      if (isEdit) bindPwTools(form, `/api/admin/users/${encodeURIComponent(user.id)}/password`);
 
       document.getElementById('uDelete')?.addEventListener('click', async () => {
         const ok = await window.AdmUI.confirm({ title: 'حذف الحساب', message: `حذف حساب ${user.name} نهائياً؟ لا يمكن التراجع.`, confirmText: 'حذف الحساب', danger: true });
@@ -3435,6 +3498,20 @@
     }
 
     if (canManage) {
+      document.getElementById('pwPolicyBtn')?.addEventListener('click', async () => {
+        const cur = await api('/api/admin/password-policy');
+        openModal('سياسة كلمات المرور', `
+          <div class="adm-field"><label>الحد الأدنى لطول كلمة المرور (6 – 64)</label><input id="pwMinLen" type="number" min="6" max="64" class="adm-input" value="${esc(cur.minLength)}"></div>
+          <small style="display:block;color:var(--muted);margin-bottom:12px;">يسري على تسجيل العملاء الجدد وتغيير الكلمة وإعادة التعيين، وعلى الكلمات اللي تحددها الإدارة. الكلمات الحالية ما تتأثر.</small>
+          <button type="button" class="adm-btn adm-btn-primary" id="pwMinSave">حفظ</button>`);
+        document.getElementById('pwMinSave').addEventListener('click', async () => {
+          try {
+            await api('/api/admin/password-policy', { method: 'PUT', body: JSON.stringify({ minLength: Number(document.getElementById('pwMinLen').value) }) });
+            showToast('تم حفظ السياسة');
+            closeModal();
+          } catch (err) { showToast(err.message || 'تعذّر الحفظ', 'error'); }
+        });
+      });
       document.getElementById('addAdminBtn')?.addEventListener('click', () => openUserModal(null, 'admin'));
       document.getElementById('addDriverBtn')?.addEventListener('click', () => openUserModal(null, 'driver'));
       document.getElementById('addRoleBtn')?.addEventListener('click', () => openRoleModal(null));
@@ -3781,6 +3858,7 @@
                 </div>
               ` : ''}
             </div>
+            ${pwToolsHtml({ hasPassword: cust.hasPassword, changedAt: cust.passwordChangedAt, customer: true, canManage })}
             <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border-soft);">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                 <strong style="font-size:13.5px;color:var(--gold);">الأجهزة المتصلة (${sessions.length})</strong>
@@ -3797,6 +3875,8 @@
               `).join('') : '<div style="color:var(--muted);font-size:12px;">لا توجد جلسات نشطة حالياً.</div>'}
             </div>
           `);
+
+          bindPwTools(modalBody, `/api/admin/customers/${encodeURIComponent(cust.id)}/password`);
 
           document.querySelectorAll('[data-cust-booking]').forEach((rowBtn) => rowBtn.addEventListener('click', async () => {
             closeModal();

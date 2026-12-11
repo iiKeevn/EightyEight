@@ -272,6 +272,7 @@ module.exports = function registerAdminSystem(app, options) {
   `);
 
   const adminUserCols = adminDb.prepare('PRAGMA table_info(admin_users)').all().map((c) => c.name);
+  if (!adminUserCols.includes('password_changed_at')) adminDb.exec("ALTER TABLE admin_users ADD COLUMN password_changed_at TEXT DEFAULT ''");
   if (!adminUserCols.includes('driver_rank')) adminDb.exec("ALTER TABLE admin_users ADD COLUMN driver_rank TEXT DEFAULT ''");
   if (!adminUserCols.includes('phone')) adminDb.exec("ALTER TABLE admin_users ADD COLUMN phone TEXT DEFAULT ''");
   if (!adminUserCols.includes('assigned_car_id')) adminDb.exec("ALTER TABLE admin_users ADD COLUMN assigned_car_id TEXT DEFAULT ''");
@@ -2722,7 +2723,7 @@ module.exports = function registerAdminSystem(app, options) {
     res.setHeader('Cache-Control', 'no-store');
     const rolesMap = getRolesMap();
     const ranksMap = getDriverRanksMap();
-    const users = adminDb.prepare('SELECT id, email, name, role, driver_rank, phone, assigned_car_id, vehicle_info, driver_cars, staff_notes, driver_availability, perm_overrides, notify_prefs, active, created_at, last_login_at FROM admin_users ORDER BY created_at DESC').all();
+    const users = adminDb.prepare('SELECT id, email, name, role, password_changed_at, driver_rank, phone, assigned_car_id, vehicle_info, driver_cars, staff_notes, driver_availability, perm_overrides, notify_prefs, active, created_at, last_login_at FROM admin_users ORDER BY created_at DESC').all();
     const openTrips = new Map();
     try {
       for (const a of getBookingDb().prepare("SELECT driver_id, COUNT(*) AS cnt FROM booking_requests WHERE driver_id != '' AND status != 'cancelled' AND COALESCE(driver_status, '') != 'completed' GROUP BY driver_id").all()) openTrips.set(a.driver_id, a.cnt);
@@ -2931,9 +2932,9 @@ module.exports = function registerAdminSystem(app, options) {
 
     adminDb.prepare('UPDATE admin_users SET name = ?, email = ?, role = ?, driver_rank = ?, phone = ?, assigned_car_id = ?, active = ? WHERE id = ?')
       .run(nextName, nextEmail, nextRole, nextDriverRank, nextPhone, nextCarId, nextActive, id);
-    if (req.body?.password && String(req.body.password).length >= 8) {
-      adminDb.prepare('UPDATE admin_users SET password_hash = ? WHERE id = ?')
-        .run(hashPassword(String(req.body.password)), id);
+    if (req.body?.password && String(req.body.password).length >= passwordMinLength()) {
+      adminDb.prepare('UPDATE admin_users SET password_hash = ?, password_changed_at = ? WHERE id = ?')
+        .run(hashPassword(String(req.body.password)), new Date().toISOString(), id);
     }
     if (!nextActive || req.body?.revokeSessions === true) {
       adminDb.prepare('DELETE FROM admin_sessions WHERE user_id = ?').run(id);
@@ -2942,6 +2943,91 @@ module.exports = function registerAdminSystem(app, options) {
 
     logAudit(req, req.adminUser, 'users.update', target.email, `رتبة: ${nextRole} | نشط: ${nextActive}${extras.length ? ` | ${extras.join('، ')}` : ''}${req.body?.revokeSessions === true ? ' | إنهاء الجلسات' : ''}`);
     res.json({ ok: true });
+  });
+
+  // ===== Password control (staff + customers) =====
+  // Passwords are stored as one-way scrypt hashes, so nobody (admins included) can read one back.
+  // What an admin can do is set a new one, generate a temporary one (shown once), e-mail a reset code, or end sessions.
+  function passwordMinLength() {
+    const n = Number(adminDb.prepare("SELECT value FROM site_settings WHERE key = 'passwordMinLength'").get()?.value);
+    return Number.isFinite(n) && n >= 6 && n <= 64 ? Math.round(n) : 8;
+  }
+  app.locals.eePasswordMinLength = passwordMinLength;
+  function generatePassword() {
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    let out = '';
+    for (let i = 0; i < Math.max(12, passwordMinLength()); i += 1) out += A[crypto.randomInt(A.length)];
+    return out;
+  }
+  // Shared by staff and customers: returns { password (when one was set), error }.
+  function resolveNewPassword(body) {
+    const action = String(body?.action || 'set');
+    if (action === 'generate') return { password: generatePassword(), generated: true };
+    if (action === 'set') {
+      const p = String(body?.password || '');
+      if (p.length < passwordMinLength() || p.length > 200) return { error: `كلمة المرور لازم تكون ${passwordMinLength()} أحرف على الأقل.` };
+      return { password: p };
+    }
+    return { error: 'إجراء غير معروف.' };
+  }
+
+  app.get('/api/admin/password-policy', requireAuth, requirePermission('users.view'), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, minLength: passwordMinLength() });
+  });
+  app.put('/api/admin/password-policy', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
+    const n = Math.round(Number(req.body?.minLength));
+    if (!Number.isFinite(n) || n < 6 || n > 64) return res.status(400).json({ error: 'الحد الأدنى لازم يكون بين 6 و64.' });
+    adminDb.prepare(`INSERT INTO site_settings (key, value, updated_at) VALUES ('passwordMinLength', ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`).run(String(n), new Date().toISOString());
+    logAudit(req, req.adminUser, 'security.password_policy', 'passwordMinLength', `الحد الأدنى لكلمة المرور: ${n}`);
+    res.json({ ok: true, minLength: n });
+  });
+
+  app.post('/api/admin/users/:id/password', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const id = String(req.params.id || '').trim();
+    const target = adminDb.prepare('SELECT * FROM admin_users WHERE id = ?').get(id);
+    if (!target) return res.status(404).json({ error: 'المستخدم غير موجود.' });
+    if ((target.role === 'developer' || target.email === 'naifalshaikh69@gmail.com') && req.adminUser.role !== 'developer') {
+      return res.status(403).json({ error: 'حساب مطور النظام محمي بالكامل.' });
+    }
+    const r = resolveNewPassword(req.body);
+    if (r.error) return res.status(400).json({ error: r.error });
+    adminDb.prepare('UPDATE admin_users SET password_hash = ?, password_changed_at = ? WHERE id = ?').run(hashPassword(r.password), new Date().toISOString(), id);
+    // Sessions are ended unless the admin is changing their own password (so they aren't thrown out mid-edit).
+    if (id !== req.adminUser.id && req.body?.keepSessions !== true) adminDb.prepare('DELETE FROM admin_sessions WHERE user_id = ?').run(id);
+    logAudit(req, req.adminUser, r.generated ? 'users.password_generate' : 'users.password_set', target.email, r.generated ? 'توليد كلمة مرور مؤقتة' : 'تعيين كلمة مرور جديدة');
+    res.json({ ok: true, ...(r.generated ? { password: r.password } : {}) });
+  });
+
+  app.post('/api/admin/customers/:id/password', verifySameOrigin, requireAuth, requirePermission('users.manage'), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const cdb = app.locals.eeCustomerDb;
+    if (!cdb) return res.status(503).json({ error: 'Customer DB unavailable' });
+    const id = String(req.params.id || '').trim();
+    const cust = cdb.prepare('SELECT id, email FROM customers WHERE id = ?').get(id);
+    if (!cust) return res.status(404).json({ error: 'العميل غير موجود.' });
+    const action = String(req.body?.action || 'set');
+    const now = new Date().toISOString();
+    if (action === 'send-reset') {
+      if (typeof app.locals.eeSendCustomerReset !== 'function') return res.status(503).json({ error: 'خدمة الإرسال غير متاحة.' });
+      try { await app.locals.eeSendCustomerReset(cust.email); } catch { return res.status(502).json({ error: 'تعذر إرسال رمز الاستعادة للبريد.' }); }
+      logAudit(req, req.adminUser, 'customers.password_send_reset', cust.email, 'إرسال رمز إعادة تعيين للعميل');
+      return res.json({ ok: true });
+    }
+    if (action === 'remove') {
+      cdb.prepare("UPDATE customers SET password_hash = '', password_changed_at = ? WHERE id = ?").run(now, id);
+      cdb.prepare('DELETE FROM customer_sessions WHERE customer_id = ?').run(id);
+      logAudit(req, req.adminUser, 'customers.password_remove', cust.email, 'إزالة كلمة المرور (الدخول بالرمز أو Google فقط)');
+      return res.json({ ok: true });
+    }
+    const r = resolveNewPassword(req.body);
+    if (r.error) return res.status(400).json({ error: r.error });
+    cdb.prepare('UPDATE customers SET password_hash = ?, password_changed_at = ? WHERE id = ?').run(hashPassword(r.password), now, id);
+    if (req.body?.keepSessions !== true) cdb.prepare('DELETE FROM customer_sessions WHERE customer_id = ?').run(id);
+    logAudit(req, req.adminUser, r.generated ? 'customers.password_generate' : 'customers.password_set', cust.email, r.generated ? 'توليد كلمة مرور مؤقتة للعميل' : 'تعيين كلمة مرور للعميل');
+    res.json({ ok: true, ...(r.generated ? { password: r.password } : {}) });
   });
 
   app.delete('/api/admin/users/:id', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
@@ -3686,6 +3772,7 @@ module.exports = function registerAdminSystem(app, options) {
         id: row.id, email: row.email, name: row.name, phone: row.phone || '', phoneCountry: row.phone_country || '+20',
         country: row.country || 'EG', avatarUrl: row.avatar_url || '', emailVerified: Boolean(row.email_verified),
         otpEnabled: Boolean(row.otp_enabled), googleLinked: Boolean(row.google_sub), suspended: Boolean(row.suspended),
+        hasPassword: Boolean(row.password_hash), passwordChangedAt: row.password_changed_at || '',
         createdAt: row.created_at, lastLoginAt: row.last_login_at || ''
       },
       sessions,
