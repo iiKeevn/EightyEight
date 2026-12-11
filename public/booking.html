@@ -28,6 +28,12 @@
 <script>
 // Loads the TikTok Pixel when an admin has saved a Pixel ID (Admin > Settings > General > Tracking).
 (function () {
+  var q = [];
+  window.eeTrack = function (n, p) { try { if (window.__eeTtqReady) window.ttq.track(n, p || {}); else q.push([n, p]); } catch (e) {} };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href*="wa.me"],a[href^="tel:"]');
+    if (a) window.eeTrack('Contact', { contents: [{ content_id: 'contact', content_type: 'product', content_name: a.getAttribute('href').indexOf('tel:') === 0 ? 'Phone call' : 'WhatsApp' }] });
+  }, true);
   fetch('/api/tracking', { cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (c) {
@@ -46,7 +52,7 @@
           e = document.getElementsByTagName("script")[0]; e.parentNode.insertBefore(n, e);
         };
         ttq.load(id);
-        ttq.page();
+        ttq.page(); window.__eeTtqReady = true; q.splice(0).forEach(function (x) { ttq.track(x[0], x[1]); });
       }(window, document, 'ttq');
     })
     .catch(function () {});
@@ -351,5 +357,5 @@
 <script src="/js/i18n-currency.js?v=20261211-1" defer></script>
 <script src="/js/trip.js" defer></script>
 <script src="/js/ui-components.js?v=20261211-1" defer></script>
-<script src="/js/booking.js?v=20261211-gl1" defer></script>
+<script src="/js/booking.js?v=20261212-tt1" defer></script>
 </body></html>

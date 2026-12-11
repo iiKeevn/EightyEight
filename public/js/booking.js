@@ -1145,6 +1145,14 @@
 
   let bookingControls = { bookingSystemEnabled: true, onlineBookingEnabled: true, whatsappBookingEnabled: true, bookingDisabledMessage: '' };
   const waSubmitBtn = document.querySelector('button[type="submit"][form="bookingForm"]');
+  // Ad-platform events: the visitor starts filling the form / chooses WhatsApp.
+  let checkoutTracked = false;
+  document.getElementById('bookingForm')?.addEventListener('focusin', () => {
+    if (checkoutTracked) return;
+    checkoutTracked = true;
+    window.eeTrack?.('InitiateCheckout', { contents: [{ content_id: 'booking', content_type: 'product', content_name: 'VIP booking' }], currency: 'USD' });
+  });
+  waSubmitBtn?.addEventListener('click', () => window.eeTrack?.('Contact', { contents: [{ content_id: 'booking', content_type: 'product', content_name: 'WhatsApp booking' }] }));
 
   // The "sign in required" banner shows only while the admin keeps that rule on and the visitor is a guest.
   let authChecked = false;
@@ -1304,6 +1312,9 @@
       }
       if (!response.ok) throw new Error(resData.error || 'Failed');
       showOrderStatus(resData);
+      const trk = { contents: [{ content_id: String(resData.id || '').slice(0, 8), content_type: 'product', content_name: String(resData.carName || 'VIP booking') }], value: Number(resData.priceUsd) || 0, currency: 'USD' };
+      window.eeTrack?.('SubmitForm', trk);
+      window.eeTrack?.('PlaceAnOrder', trk);
     } catch {
       orderStatus.textContent = t('تعذر إرسال الطلب. حاول مجدداً أو تابع عبر واتساب.', 'Could not submit. Retry or continue on WhatsApp.', 'Échec de l’envoi. Réessayez ou utilisez WhatsApp.');
       orderStatus.hidden = false;

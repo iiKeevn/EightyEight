@@ -204,6 +204,7 @@
     const lightboxCap = document.getElementById('csLightboxCap');
     const lightboxClose = document.getElementById('csLightboxClose');
     if (!modalEl || !titleEl || !bodyEl || !car) return;
+    window.eeTrack?.('ViewContent', { contents: [{ content_id: String(car.id || ''), content_type: 'product', content_name: String(car.name || '') }], currency: 'USD' });
 
     if (typeof showcaseCleanup === 'function') {
       showcaseCleanup();

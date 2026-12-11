@@ -1760,6 +1760,9 @@
         throw new Error(j.error || 'تعذر إرسال الطلب، حاول مرة أخرى.');
       }
       markRequestDone(state.requestId);
+      const trk = { contents: [{ content_id: String(car?.id || 'booking'), content_type: 'product', content_name: String(car?.name || 'VIP booking') }], currency: 'USD' };
+      window.eeTrack?.('SubmitForm', trk);
+      window.eeTrack?.('PlaceAnOrder', trk);
       saveProfile();
       clearSaved();
       resumed = false;

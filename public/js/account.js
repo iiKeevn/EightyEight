@@ -353,6 +353,9 @@
               purpose: pendingOtpPurpose
             })
           });
+          if (pendingOtpPurpose === 'verify_email') {
+            window.eeTrack?.('CompleteRegistration', { contents: [{ content_id: 'account', content_type: 'product', content_name: 'Customer account' }], currency: 'USD' });
+          }
           navigateAfterAuth(resp.customer);
         } catch (err) {
           showMsg(err.message, true);
