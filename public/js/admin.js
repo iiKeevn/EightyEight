@@ -7692,7 +7692,7 @@
     ['instagram', 'إنستغرام', 'url', 'https://www.instagram.com/…'],
     ['tiktok', 'تيك توك', 'url', 'https://www.tiktok.com/@…'],
     ['snapchat', 'سناب شات', 'url', 'https://www.snapchat.com/add/…'],
-    ['x', 'X (تويتر)', 'url', 'https://x.com/…'],
+    ['x', 'X (تويتر)', 'url', '@username أو https://x.com/username'],
     ['facebook', 'فيسبوك', 'url', 'https://www.facebook.com/…'],
     ['youtube', 'يوتيوب', 'url', 'https://www.youtube.com/@…'],
     ['linkedin', 'لينكدإن', 'url', 'https://www.linkedin.com/…'],

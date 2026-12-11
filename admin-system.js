@@ -852,11 +852,28 @@ module.exports = function registerAdminSystem(app, options) {
   };
   const cleanEmail = (v) => (/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(String(v || '').trim()) ? String(v).trim().slice(0, 120) : '');
   // One platform/link entry; returns null when the value does not fit its type.
+  // Where a bare handle ("@name" or "name") points for each network; full links and "x.com/name" are accepted too.
+  const SOCIAL_BASE = {
+    x: 'https://x.com/', instagram: 'https://www.instagram.com/', tiktok: 'https://www.tiktok.com/@', snapchat: 'https://www.snapchat.com/add/',
+    facebook: 'https://www.facebook.com/', youtube: 'https://www.youtube.com/@', linkedin: 'https://www.linkedin.com/in/',
+    telegram: 'https://t.me/', threads: 'https://www.threads.net/@', pinterest: 'https://www.pinterest.com/'
+  };
+  function normalizeSocialUrl(type, raw) {
+    let s = String(raw || '').trim().replace(/[‎‏‪-‮]/g, '').replace(/\s+/g, '');
+    if (!s) return '';
+    if (/^http:\/\//i.test(s)) s = `https://${s.slice(7)}`;
+    if (/^https:\/\//i.test(s)) return cleanUrl(s);
+    if (/^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:[\/?#].*)?$/i.test(s)) return cleanUrl(`https://${s}`);
+    const base = SOCIAL_BASE[type];
+    const handle = s.replace(/^@+/, '');
+    return base && /^[\w.\-]{1,60}$/.test(handle) ? cleanUrl(base + handle) : '';
+  }
   function cleanPlatform(x, i) {
+    if (x && x.type === 'twitter') x = { ...x, type: 'x' };
     const type = PLATFORM_TYPES[x?.type] ? x.type : 'custom';
     const kind = PLATFORM_TYPES[type];
     const raw = x?.value ?? x?.url ?? '';
-    const value = kind === 'number' ? cleanDigits(raw) : kind === 'email' ? cleanEmail(raw) : cleanUrl(raw);
+    const value = kind === 'number' ? cleanDigits(raw) : kind === 'email' ? cleanEmail(raw) : normalizeSocialUrl(type, raw);
     if (!value) return null;
     return {
       id: String(x?.id || `p${i}`).replace(/[^\w-]/g, '').slice(0, 32) || `p${i}`,
