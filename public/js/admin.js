@@ -2404,6 +2404,7 @@
     const bookingToggles = [
       ['sBookSystem', 'تفعيل نظام الحجز بالكامل', 'عند التعطيل يتوقف الحجز من الموقع ومن واتساب مع ظهور رسالة الإيقاف للعملاء', s.bookingSystemEnabled !== 'false'],
       ['sBookOnline', 'تفعيل إرسال الطلب من الموقع (أونلاين)', 'يتحكم في زر "أرسل الطلب من الموقع"', s.onlineBookingEnabled !== 'false'],
+      ['sBookLogin', 'تسجيل الدخول مطلوب لتثبيت الحجز عبر الموقع', 'عند التفعيل لازم العميل يسجّل دخوله قبل إرسال الطلب. عند الإغلاق يقدر أي زائر يرسل طلبه بدون حساب', s.bookingRequireLogin !== 'false'],
       ['sBookWa', 'تفعيل الحجز عبر واتساب', 'يتحكم في زر "تابع عبر واتساب"', s.whatsappBookingEnabled !== 'false'],
       ['fBookingPage', 'تفعيل صفحة الحجز (/booking)', 'عند الإيقاف تتحول صفحة /booking لصفحة صيانة وإيقاف مؤقت', s.bookingPageEnabled !== 'false']
     ];
@@ -2632,7 +2633,7 @@
     // Field id → site_settings key. Only fields rendered in the current view are sent.
     const SITE_CHECKS = {
       sSiteMaint: 'siteMaintenanceMode', sBannerOn: 'announcementBannerEnabled',
-      sBookSystem: 'bookingSystemEnabled', sBookOnline: 'onlineBookingEnabled', sBookWa: 'whatsappBookingEnabled', fBookingPage: 'bookingPageEnabled',
+      sBookSystem: 'bookingSystemEnabled', sBookOnline: 'onlineBookingEnabled', sBookWa: 'whatsappBookingEnabled', sBookLogin: 'bookingRequireLogin', fBookingPage: 'bookingPageEnabled',
       fCustAuth: 'customerAuthEnabled', fCustReg: 'customerRegistrationEnabled', fSupport: 'supportEnabled', fAdvisor: 'advisorEnabled',
       fCairoMap: 'cairoMapEnabled', fTravel: 'travelPageEnabled', fFleet: 'fleetPageEnabled', fComfort: 'comfortPageEnabled', fRefund: 'refundPolicyEnabled',
       lPageOn: 'adminLoginPageEnabled', lStandalone: 'adminLoginStandalone', lPassOn: 'adminLoginAllowPassword', lOtpOn: 'adminLoginAllowOtp', lGoogleOn: 'adminLoginAllowGoogle',
@@ -7866,8 +7867,13 @@
     const main = contentEl.querySelector('.sp-main');
 
     // Typing in any field: platform/link rows first, then plain profile fields, then roster fields.
-    main.addEventListener('input', (e) => {
+    // Some browsers (older Safari) fire only "change" on a <select>, so the type is handled for both events.
+    main.addEventListener('change', (e) => {
       const el = e.target;
+      if (el.tagName === 'SELECT' && el.dataset.f === 'type') main.dispatchEvent(Object.assign(new Event('input', { bubbles: true }), { __sel: el }));
+    });
+    main.addEventListener('input', (e) => {
+      const el = e.__sel || e.target;
       const row = el.closest('.sp-link');
       if (row && el.dataset.f) {
         const x = listOf(row.dataset.ref)[Number(row.dataset.k)];
@@ -7954,7 +7960,23 @@
     });
 
     // Checks one value against its kind before saving; returns an error text or ''.
+    // Same rules as the server: "@name", "name" and "x.com/name" become full https links for known networks.
+    const SOCIAL_BASE = {
+      x: 'https://x.com/', instagram: 'https://www.instagram.com/', tiktok: 'https://www.tiktok.com/@', snapchat: 'https://www.snapchat.com/add/',
+      facebook: 'https://www.facebook.com/', youtube: 'https://www.youtube.com/@', linkedin: 'https://www.linkedin.com/in/',
+      telegram: 'https://t.me/', threads: 'https://www.threads.net/@', pinterest: 'https://www.pinterest.com/'
+    };
+    function fullUrl(type, raw) {
+      let s = String(raw || '').trim().replace(/\s+/g, '');
+      if (!s) return '';
+      if (/^http:\/\//i.test(s)) s = `https://${s.slice(7)}`;
+      if (/^https:\/\//i.test(s)) return s;
+      if (/^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:[\/?#].*)?$/i.test(s)) return `https://${s}`;
+      const handle = s.replace(/^@+/, '');
+      return SOCIAL_BASE[type] && /^[\w.\-]{1,60}$/.test(handle) ? SOCIAL_BASE[type] + handle : s;
+    }
     function badValue(x) {
+      if ((SP_TYPE[x.type] || SP_TYPE.custom).kind === 'url') x.value = fullUrl(x.type, x.value);
       const v = String(x.value || '').trim();
       if (!v) return '';
       const kind = (SP_TYPE[x.type] || SP_TYPE.custom).kind;

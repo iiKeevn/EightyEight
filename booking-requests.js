@@ -153,11 +153,12 @@ module.exports = function registerBookingRequests(app, verifySameOrigin, limitSu
     if (!enabled) return res.sendStatus(503);
     if (!req.is('application/json')) return res.sendStatus(415);
     const cust = typeof app.locals.eeGetCustomerSession === 'function' ? app.locals.eeGetCustomerSession(req) : null;
-    if (!cust) {
+    const loginRequired = typeof app.locals.eeBookingRequireLogin === 'function' ? app.locals.eeBookingRequireLogin() : true;
+    if (!cust && loginRequired) {
       return res.status(401).json({ error: 'يرجى تسجيل الدخول أولاً لإتمام الحجز من الموقع.', requireAuth: true });
     }
-    const custEmail = String(cust.email || '').trim().toLowerCase();
-    const activeRows = database().prepare(`
+    const custEmail = String(cust?.email || '').trim().toLowerCase();
+    const activeRows = !custEmail ? [] : database().prepare(`
       SELECT id, details FROM booking_requests
       WHERE COALESCE(status, 'pending') IN ('pending', 'contacted', 'confirmed')
         AND COALESCE(driver_status, 'assigned') != 'completed'

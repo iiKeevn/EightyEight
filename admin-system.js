@@ -789,20 +789,24 @@ module.exports = function registerAdminSystem(app, options) {
 
   // ===== Public Booking Controls (Controlled from Admin Settings) =====
   function readBookingControls() {
-    const rows = adminDb.prepare('SELECT key, value FROM site_settings WHERE key IN (?, ?, ?, ?)').all(
+    const rows = adminDb.prepare('SELECT key, value FROM site_settings WHERE key IN (?, ?, ?, ?, ?)').all(
       'bookingSystemEnabled',
       'onlineBookingEnabled',
       'whatsappBookingEnabled',
-      'bookingDisabledMessage'
+      'bookingDisabledMessage',
+      'bookingRequireLogin'
     );
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     return {
       bookingSystemEnabled: map.bookingSystemEnabled !== 'false',
       onlineBookingEnabled: map.onlineBookingEnabled !== 'false',
       whatsappBookingEnabled: map.whatsappBookingEnabled !== 'false',
-      bookingDisabledMessage: map.bookingDisabledMessage || ''
+      bookingDisabledMessage: map.bookingDisabledMessage || '',
+      // On by default: only an admin switching it off lets guests send an online request.
+      bookingRequireLogin: map.bookingRequireLogin !== 'false'
     };
   }
+  app.locals.eeBookingRequireLogin = () => readBookingControls().bookingRequireLogin;
 
   app.get('/api/booking-controls', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');

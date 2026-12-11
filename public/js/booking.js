@@ -1146,14 +1146,21 @@
   let bookingControls = { bookingSystemEnabled: true, onlineBookingEnabled: true, whatsappBookingEnabled: true, bookingDisabledMessage: '' };
   const waSubmitBtn = document.querySelector('button[type="submit"][form="bookingForm"]');
 
+  // The "sign in required" banner shows only while the admin keeps that rule on and the visitor is a guest.
+  let authChecked = false;
+  function syncAuthBanner() {
+    if (authRequiredBanner) authRequiredBanner.hidden = !(authChecked && !isCustomerAuth && bookingControls.bookingRequireLogin !== false);
+  }
   fetch('/api/customer/auth/me')
     .then((r) => r.ok ? r.json() : null)
     .then((me) => {
       if (!me?.authenticated || !me.customer) {
         isCustomerAuth = false;
-        if (authRequiredBanner) authRequiredBanner.hidden = false;
+        authChecked = true;
+        syncAuthBanner();
         return;
       }
+      authChecked = true;
       isCustomerAuth = true;
       window.__eeCustomerAvatarUrl = me.customer.avatarUrl || me.customer.googleAvatarUrl || '';
       if (authRequiredBanner) authRequiredBanner.hidden = true;
@@ -1187,6 +1194,7 @@
     .then((r) => r.ok ? r.json() : bookingControls)
     .then((ctrl) => {
       bookingControls = ctrl || bookingControls;
+      syncAuthBanner();
       if (!bookingControls.bookingSystemEnabled) {
         if (waSubmitBtn) waSubmitBtn.hidden = true;
         online.hidden = true;
@@ -1232,7 +1240,7 @@
     .catch(() => {});
 
   submitOnline.addEventListener('click', async () => {
-    if (!isCustomerAuth) {
+    if (!isCustomerAuth && bookingControls.bookingRequireLogin !== false) {
       window.EEUI?.showToast('يرجى تسجيل الدخول أولاً لإتمام الحجز');
       if (authRequiredBanner) {
         authRequiredBanner.hidden = false;
