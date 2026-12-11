@@ -544,6 +544,21 @@ module.exports = function registerCustomerAuth(app, options) {
   });
 
   // ===== Verify OTP (Email Verification or OTP Login) =====
+  function notifyNewCustomer(c, via) {
+    if (typeof app.locals.eeDispatchAdminNotification !== 'function' || !c) return;
+    try {
+      const phone = c.phone ? `${c.phone_country || ''}${c.phone}` : '';
+      app.locals.eeDispatchAdminNotification({
+        eventType: 'new_customer',
+        title: `عميل جديد سجّل: ${c.name || c.email}`,
+        body: `طريقة التسجيل: ${via}${phone ? ` · الجوال: ${phone}` : ''}`,
+        linkTab: 'customers',
+        refId: c.id,
+        customer: { email: c.email, name: c.name, phone }
+      });
+    } catch {}
+  }
+
   app.post('/api/customer/auth/verify-otp', verifySameOrigin, authLimiter, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const email = String(req.body?.email || '').trim().toLowerCase();
@@ -561,6 +576,8 @@ module.exports = function registerCustomerAuth(app, options) {
 
     if (!customer.email_verified) {
       db.prepare('UPDATE customers SET email_verified = 1 WHERE id = ?').run(customer.id);
+      // First confirmation of the e-mail = a real new customer (unconfirmed sign-ups never notify).
+      notifyNewCustomer(customer, purpose === 'login_otp' ? 'رمز الدخول السريع' : 'البريد وكلمة المرور');
     }
     createCustomerSession(res, req, customer.id);
     const adminMatch = typeof app.locals.eeLookupAdminByEmail === 'function'
@@ -809,6 +826,7 @@ module.exports = function registerCustomerAuth(app, options) {
           VALUES (?, ?, ?, ?, ?, ?, 1, ?)
         `).run(id, email, profile.name || email.split('@')[0], profile.sub, profile.picture || '', profile.picture || '', nowIso);
         customer = { id };
+        notifyNewCustomer({ id, email, name: profile.name || email.split('@')[0] }, 'Google');
       }
 
       createCustomerSession(res, req, customer.id);
@@ -1078,18 +1096,37 @@ module.exports = function registerCustomerAuth(app, options) {
     const bookings = [];
     const refunds = [];
     try {
-      const bdb = new DatabaseSync(process.env.EE_BOOKING_DB || path.join(__dirname, 'booking-requests.sqlite'));
-      const rows = bdb.prepare('SELECT id, created_at, confirmed_at, status, details FROM booking_requests ORDER BY created_at DESC LIMIT 100').all();
+      const bdb = new DatabaseSync(process.env.EE_BOOKING_DB || path.join(__dirname, 'booking-requests.sqlite'), { readOnly: true });
+      let rows = [];
+      // Pre-filter in SQL on e-mail / phone tail so older bookings are not cut off by a global LIMIT.
+      const tail = String(c.phone || '').replace(/\D/g, '').slice(-8);
+      try {
+        rows = bdb.prepare('SELECT * FROM booking_requests WHERE LOWER(details) LIKE ? OR (? != \'\' AND details LIKE ?) ORDER BY created_at DESC LIMIT 200')
+          .all(`%${String(c.email || '').toLowerCase()}%`, tail, `%${tail}%`);
+      } finally { bdb.close(); }
       for (const r of rows) {
         let parsed = {};
         try { parsed = JSON.parse(r.details); } catch {}
-        const matchPhone = c.phone && parsed.phone && String(parsed.phone).includes(c.phone.replace(/\D/g, '').slice(-8));
+        const matchPhone = tail.length >= 7 && parsed.phone && String(parsed.phone).replace(/\D/g, '').includes(tail);
         const matchEmail = parsed.email && String(parsed.email).toLowerCase() === c.email;
         if (matchEmail || matchPhone) {
           bookings.push({
             id: r.id,
             createdAt: r.created_at,
             status: r.status || (r.confirmed_at ? 'confirmed' : 'pending'),
+            driverStatus: r.driver_status || '',
+            driverName: r.driver_id ? (r.driver_name || '') : '',
+            car: r.car_name || parsed.car || '',
+            serviceType: r.service_type || parsed.serviceType || '',
+            // Booking-link forms store the trip as arrivalDate/address/flight, the main form as pickup*.
+            pickupDate: r.pickup_date || parsed.pickupDate || parsed.arrivalDate || parsed.date || '',
+            pickupTime: r.pickup_time || parsed.pickupTime || parsed.arrivalTime || parsed.time || '',
+            pickupLocation: r.pickup_location || parsed.pickupLocation || parsed.address || '',
+            dropoffLocation: r.dropoff_location || parsed.dropoffLocation || '',
+            flight: parsed.flightTicket || parsed.flight || '',
+            durationDays: Number(parsed.durationDays) || 0,
+            passengers: Number(parsed.passengers) || 0,
+            priceUsd: Number(r.price_usd) || Number(parsed.finalPriceUsd) || Number(parsed.estimateUsd) || 0,
             details: parsed.details || ''
           });
         }
@@ -1097,9 +1134,12 @@ module.exports = function registerCustomerAuth(app, options) {
     } catch {}
 
     try {
-      const adb = new DatabaseSync(process.env.EE_ADMIN_DB || path.join(__dirname, 'admin.sqlite'));
-      const rRows = adb.prepare('SELECT reference_code, booking_ref, status, refund_arn, created_at FROM refund_requests WHERE lower(name) = ? OR phone = ? ORDER BY created_at DESC LIMIT 50')
-        .all(String(c.name || '').toLowerCase(), c.phone || '');
+      const adb = new DatabaseSync(process.env.EE_ADMIN_DB || path.join(__dirname, 'admin.sqlite'), { readOnly: true });
+      let rRows = [];
+      try {
+        rRows = adb.prepare('SELECT reference_code, booking_ref, status, refund_arn, created_at FROM refund_requests WHERE lower(name) = ? OR phone = ? ORDER BY created_at DESC LIMIT 50')
+          .all(String(c.name || '').toLowerCase(), c.phone || '');
+      } finally { adb.close(); }
       refunds.push(...rRows);
     } catch {}
 
@@ -1171,6 +1211,16 @@ module.exports = function registerCustomerAuth(app, options) {
       INSERT INTO inbound_emails (id, from_email, from_name, to_email, subject, text_body, html_body, status, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'unread', ?)
     `).run(id, fromEmail, fromName, toEmail, subject, textBody, htmlBody, new Date().toISOString());
+
+    if (typeof app.locals.eeDispatchAdminNotification === 'function') {
+      app.locals.eeDispatchAdminNotification({
+        eventType: 'inbound_email',
+        title: `بريد وارد جديد: ${subject}`,
+        body: `من: ${fromName ? `${fromName} (${fromEmail})` : fromEmail}`,
+        linkTab: 'inbox',
+        refId: id
+      });
+    }
 
     res.json({ ok: true, id });
   });

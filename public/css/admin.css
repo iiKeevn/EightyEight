@@ -501,7 +501,10 @@ input[type="number"]{-moz-appearance:textfield;appearance:textfield}
   background:#131313;border:1px solid rgba(238,188,69,.32);border-radius: 4px;padding:6px;
   box-shadow:0 20px 50px rgba(0,0,0,.85);z-index:180;display:none;flex-direction:column;gap:3px;
 }
-.adm-cselect.open .adm-cselect-menu{display:flex}
+.adm-cselect-menu.adm-cselect-menu--float{display:flex;position:fixed;inset:auto;z-index:1300;animation:admMenuIn .16s ease;transition:none !important}
+.adm-cselect-menu.adm-cselect-menu--float.up{animation-name:admMenuUp}
+@keyframes admMenuIn{from{opacity:0;transform:translateY(-4px)}}
+@keyframes admMenuUp{from{opacity:0;transform:translateY(4px)}}
 .adm-cselect-opt{
   width:100%;border:0;background:transparent;color:var(--text);font:inherit;font-size:13px;font-weight:700;
   padding:9px 11px;border-radius:8px;cursor:pointer;text-align:start;transition:background .14s ease,color .14s ease;
@@ -1000,3 +1003,6 @@ html, body, .adm-sidebar, .adm-table-wrap, .adm-modal,
 .gm-msg-head:hover{background:rgba(255,255,255,.04)}
 .gm-msg-body{padding:14px;border-top:1px solid var(--border-soft);font-size:13.5px;line-height:1.85;color:#e5e7eb}
 .gm-html-frame{width:100%;min-height:280px;border:1px solid var(--border-soft);border-radius:4px;background:#060606}
+
+/* rtl progress */
+html[dir=rtl] .adm-progress > i { background: linear-gradient(270deg, var(--gold), var(--gold-strong)); }

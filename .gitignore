@@ -8,3 +8,4 @@ admin.sqlite*
 .admin-bootstrap
 site-data/
 customers.sqlite*
+form-uploads/

@@ -1,0 +1,24 @@
+/* Egyptian licence plate (display + editable) */
+.eep{display:inline-flex;flex-direction:column;align-items:stretch;min-width:92px;padding:2px 8px 4px;border-radius:7px;border:2px solid #111;background:linear-gradient(180deg,#f7f4e8,#e9e5d2);color:#111;box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 2px 8px rgba(0,0,0,.35);font-family:"Cairo","Tajawal","Segoe UI",Tahoma,sans-serif;line-height:1;vertical-align:middle;direction:rtl}
+.eep-top{display:block;text-align:center;font-size:9px;font-weight:800;letter-spacing:.06em;color:#1b3a8a;padding:1px 0 2px;border-bottom:1px solid rgba(0,0,0,.18);margin-bottom:3px}
+.eep-row{display:flex;align-items:center;justify-content:center;gap:6px;direction:rtl}
+.eep-l,.eep-d{font-size:17px;font-weight:800;letter-spacing:.04em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.eep-l{letter-spacing:.12em}
+.eep-sep{width:1px;align-self:stretch;background:rgba(0,0,0,.28);margin:1px 0}
+.eep-sm{min-width:74px;padding:1px 6px 3px;border-width:1.5px;border-radius:5px}.eep-sm .eep-top{font-size:7.5px;margin-bottom:2px}.eep-sm .eep-l,.eep-sm .eep-d{font-size:13px}
+.eep-lg{min-width:130px;padding:3px 12px 6px;border-width:2.5px;border-radius:9px}.eep-lg .eep-top{font-size:11px}.eep-lg .eep-l,.eep-lg .eep-d{font-size:24px}
+.eep-empty{min-width:0;padding:3px 9px;background:transparent;border:1px dashed rgba(255,255,255,.25);box-shadow:none;color:var(--muted,#8b8f99);font-size:11.5px;font-weight:600}
+.eep-legacy{display:inline-block;padding:2px 8px;border-radius:5px;border:1px dashed rgba(238,188,69,.5);font-size:12px;color:var(--gold,#eebc45)}
+/* editable */
+.eep-field{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.eep-edit{width:min(100%,250px);min-width:190px;align-self:flex-start;padding:3px 12px 6px;border-radius:9px;transition:box-shadow .15s ease,border-color .15s ease}
+.eep-edit:focus-within{border-color:#eebc45;box-shadow:0 0 0 3px rgba(238,188,69,.35),0 2px 8px rgba(0,0,0,.35)}
+.eep-field.is-bad .eep-edit{border-color:#dc2626;box-shadow:0 0 0 3px rgba(220,38,38,.3)}
+.eep-in{width:100%;min-width:0;border:0;background:transparent;color:#111;font:inherit;font-size:22px;font-weight:800;text-align:center;outline:0;padding:2px 0;font-family:inherit}
+.eep-in::placeholder{color:rgba(0,0,0,.28)}
+.eep-in-l{flex:1.15;letter-spacing:.14em}
+.eep-in-d{flex:1;direction:rtl;letter-spacing:.06em}
+.eep-field.is-disabled{opacity:.7}
+.eep-hint{font-size:11px;color:var(--muted,#8b8f99)}
+.eep-warn{font-size:11.5px;color:#fbbf24}
+@media (max-width:520px){.eep-edit{min-width:0;width:100%;max-width:250px}.eep-in{font-size:20px}}

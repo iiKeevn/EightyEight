@@ -262,6 +262,15 @@ module.exports = function registerBookingRequests(app, verifySameOrigin, limitSu
         app.locals.eeSendCustomerEmail({ from: em.from, to: cust.email, subject: em.subject, html: em.html, text: em.text }).catch(() => {});
       } catch {}
     }
+    if (typeof app.locals.eeDispatchAdminNotification === 'function') {
+      app.locals.eeDispatchAdminNotification({
+        eventType: 'new_booking',
+        title: `طلب حجز جديد (#${id.slice(0, 8)})`,
+        body: `العميل: ${name.trim()} (${phone}) · السيارة: ${String(carName || 'غير محددة')}`,
+        linkTab: 'bookings',
+        refId: id
+      });
+    }
     res.set('Cache-Control', 'no-store').json({ ...status(find(id)), finalPriceUsd, discountUsd, walletUsedUsd, couponCode: appliedCoupon });
   });
 
@@ -386,6 +395,15 @@ module.exports = function registerBookingRequests(app, verifySameOrigin, limitSu
       INSERT INTO booking_messages (id, booking_id, sender_role, sender_name, message, created_at)
       VALUES (?, ?, ?, ?, ?, ?)
     `).run(msgId, id, senderRole, senderName, text, createdAt);
+    if (senderRole === 'customer' && typeof app.locals.eeDispatchAdminNotification === 'function') {
+      app.locals.eeDispatchAdminNotification({
+        eventType: 'booking_message',
+        title: `رسالة جديدة من العميل ${senderName}`,
+        body: text.slice(0, 140),
+        linkTab: 'bookings',
+        refId: id
+      });
+    }
     res.json({ ok: true, id: msgId, senderRole, senderName, message: text, createdAt });
   });
 

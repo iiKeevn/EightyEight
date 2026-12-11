@@ -374,7 +374,8 @@
         labelEl.textContent = new Intl.DateTimeFormat(language, { dateStyle: 'full', calendar: 'gregory' }).format(parseIsoDate(val));
         labelEl.classList.remove('is-placeholder');
       } else {
-        labelEl.textContent = inputEl.getAttribute('placeholder') || 'اختر التاريخ';
+        const ph = inputEl.getAttribute('placeholder') || 'اختر التاريخ';
+        labelEl.textContent = window.EEI18N ? window.EEI18N.t(ph) : ph;
         labelEl.classList.add('is-placeholder');
       }
     }
@@ -394,8 +395,9 @@
       });
       pop.querySelectorAll('.dp-q').forEach(button => {
         const offset = button.dataset.offset;
-        button.textContent = offset === 'clear' ? translate('مسح')
+        const label = offset === 'clear' ? translate('مسح')
           : offset === '7' ? relative.format(1, 'week') : relative.format(Number(offset), 'day');
+        button.textContent = label.charAt(0).toUpperCase() + label.slice(1);
       });
       pop.querySelector('.dp-prev').setAttribute('aria-label', relative.format(-1, 'month'));
       pop.querySelector('.dp-next').setAttribute('aria-label', relative.format(1, 'month'));
@@ -438,7 +440,7 @@
 
     function refreshLanguage() {
       syncLabel();
-      if (wrap.classList.contains('open')) renderCal();
+      renderCal(); // also when closed, so weekday names and quick buttons never keep the old language
     }
     document.addEventListener('ee:lang-change', refreshLanguage);
 
@@ -732,7 +734,7 @@
     header.classList.add('ee-topbar');
     header.innerHTML = `
       <a class="brand" href="/" aria-label="EIGHTY EIGHT">
-        <img class="brand-logo" src="/assets/logo.png" alt="EIGHTY EIGHT">
+        <img class="brand-logo" src="/assets/logo.png?v=20261211" alt="EIGHTY EIGHT">
       </a>
       <nav class="nav-links" aria-label="التنقل الرئيسي">
         ${NAV_ITEMS.map((item) => `
@@ -775,7 +777,7 @@
     drawer.inert = true;
     drawer.innerHTML = `
       <div class="ee-drawer-head">
-        <img src="/assets/logo.png" alt="EIGHTY EIGHT" style="height:38px;width:auto;">
+        <img src="/assets/logo.png?v=20261211" alt="EIGHTY EIGHT" style="height:38px;width:auto;">
         <button type="button" class="ee-drawer-close" id="eeDrawerClose" aria-label="${tr('إغلاق')}">
           <svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
@@ -922,7 +924,7 @@
       curtain.id = 'eePageCurtain';
       curtain.className = 'ee-page-curtain';
       curtain.setAttribute('aria-hidden', 'true');
-      curtain.innerHTML = '<img class="ee-curtain-logo" src="/assets/logo.png" alt="" decoding="sync"><span class="ee-curtain-sweep"></span><span class="ee-curtain-line"></span>';
+      curtain.innerHTML = '<img class="ee-curtain-logo" src="/assets/logo.png?v=20261211" alt="" decoding="sync"><span class="ee-curtain-sweep"></span><span class="ee-curtain-line"></span>';
       document.body.appendChild(curtain);
       curtain.addEventListener('animationend', () => curtain.remove(), { once: true });
     }
@@ -1612,7 +1614,7 @@
         bodyEl.innerHTML = threads.length ? `
           <div class="ee-sup-list">
             ${threads.map((th) => {
-              const dt = th.updatedAt ? new Date(th.updatedAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '';
+              const dt = th.updatedAt ? new Date(th.updatedAt).toLocaleTimeString((window.EEI18N && window.EEI18N.getLang() === 'en') ? 'en-GB' : 'ar-EG', { hour: '2-digit', minute: '2-digit' }) : '';
               return `
                 <button type="button" class="ee-sup-thread" data-th-id="${escSup(th.id)}">
                   <div class="ee-sup-th-top">

@@ -1,4 +1,165 @@
 (function () {
+  // English for the portal: reuses the site's translation engine (loaded before this file).
+  const I = window.EEI18N;
+  if (!I || !I.extend) return;
+  I.extend({
+    'بوابة العملاء': 'Client Portal',
+    'بوابة العملاء — EIGHTY EIGHT': 'Client Portal — EIGHTY EIGHT',
+    'سجّل دخولك لتتابع رحلاتك ورصيدك، وتتعبّى بياناتك تلقائياً في كل حجز.': 'Sign in to follow your trips and balance, and have your details filled in automatically on every booking.',
+    'رحلتك القادمة جاهزة تحت.': 'Your next trip is below.',
+    'ما عندك رحلة قادمة حالياً.': 'You have no upcoming trip right now.',
+    'جاهزين لأول رحلة معك.': 'Ready for your first trip with us.',
+    'أو عبر البريد الإلكتروني': 'or with email',
+    'حساب جديد': 'New account',
+    'البريد الإلكتروني': 'Email',
+    'كلمة المرور': 'Password',
+    'إظهار كلمة المرور': 'Show password',
+    'الاسم الكريم': 'Full name',
+    'كلمة المرور (8 أحرف على الأقل)': 'Password (at least 8 characters)',
+    'إنشاء حساب وإرسال رمز التحقق': 'Create account and send code',
+    'رمز التحقق (OTP)': 'Verification code (OTP)',
+    'تأكيد الرمز والدخول': 'Confirm code and sign in',
+    'إعادة إرسال الرمز': 'Resend code',
+    'تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني.': 'A new verification code was sent to your email.',
+    'حدث خطأ غير متوقع.': 'An unexpected error occurred.',
+    'إنشاء الحسابات الجديدة متوقف حالياً من الإدارة — يمكنك تسجيل الدخول بحسابك المسجل.': 'New sign-ups are currently paused. You can still sign in with your existing account.',
+    'إنشاء الحسابات الجديدة متوقف حالياً من الإدارة.': 'New sign-ups are currently paused.',
+    'هذا الحساب موقوف حالياً. تواصل مع الإدارة للمساعدة.': 'This account is currently suspended. Contact us for help.',
+    'حساب Google هذا مرتبط بحساب آخر بالفعل.': 'This Google account is already linked to another account.',
+    'حساب Google هذا مرتبط بحساب آخر.': 'This Google account is already linked to another account.',
+    'تعذر إتمام تسجيل الدخول عبر Google، يرجى المحاولة مرة أخرى.': 'Google sign-in could not be completed. Please try again.',
+    'تعذر الربط عبر Google، حاول مرة ثانية.': 'Could not link Google. Please try again.',
+    'تم ربط حساب Google بحسابك.': 'Your Google account is now linked.',
+    'تم فك ربط حساب Google بنجاح.': 'Google account unlinked.',
+    'تعذر فك ربط Google': 'Could not unlink Google',
+    'بانتظار المراجعة': 'Awaiting review',
+    'تواصلنا معك': 'We contacted you',
+    'مؤكد': 'Confirmed',
+    'مكتمل': 'Completed',
+    'ملغي': 'Cancelled',
+    'السائق في الطريق إليك': 'Driver is on the way',
+    'السائق وصل لموقعك': 'Driver has arrived',
+    'الرحلة جارية الآن': 'Trip in progress',
+    'قيد المراجعة': 'Under review',
+    'تمت الموافقة': 'Approved',
+    'تم الاسترجاع': 'Refunded',
+    'مرفوض': 'Rejected',
+    'الموعد يُحدد مع الفريق': 'Time to be set with the team',
+    'اليوم ·': 'Today ·',
+    'غداً ·': 'Tomorrow ·',
+    'اليوم': 'Today',
+    'غداً': 'Tomorrow',
+    'خدمة المطار': 'Airport service',
+    'سيارة بسائق': 'Car with driver',
+    'رحلة': 'Flight',
+    'جهاز مسجل دخول': 'signed-in devices',
+    'من': 'From',
+    'إلى': 'To',
+    'الاستلام': 'Pickup',
+    'استلمنا الطلب': 'Received',
+    'تم التأكيد': 'Confirmed',
+    'في الطريق': 'On the way',
+    'اكتملت': 'Done',
+    'حسابك مسجل كعميل، ولا يملك صلاحية الدخول للوحة الإدارة.': 'Your account is a customer account and cannot access the admin panel.',
+    'منصة السائق': 'Driver platform',
+    'لوحة الإدارة': 'Admin panel',
+    'رحلتك القادمة': 'Your next trip',
+    'مراحل الحجز': 'Booking stages',
+    'متابعة الحجز والمحادثة': 'Track booking & chat',
+    'متابعة الحجز': 'Track booking',
+    'عرض التفاصيل': 'View details',
+    'واتساب': 'WhatsApp',
+    'احجز رحلتك الجاية': 'Book your next trip',
+    'احجز رحلتك الأولى': 'Book your first trip',
+    'سيارة بسائق أو استقبال مطار، خلال دقيقتين.': 'A car with driver or airport pickup, in two minutes.',
+    'أقسام الحساب': 'Account sections',
+    'حجوزاتي': 'My bookings',
+    'المحفظة': 'Wallet',
+    'حسابي': 'My account',
+    'ما عندك حجوزات ثانية غير رحلتك القادمة.': 'You have no other bookings besides your next trip.',
+    'تصفية الحجوزات': 'Filter bookings',
+    'ما عندك حجوزات بعد. أول حجز تسويه يطلع هنا مع كل تحديثاته.': 'No bookings yet. Your first booking will appear here with every update.',
+    'ما عندك حجوزات حالية.': 'You have no current bookings.',
+    'لا توجد حجوزات هنا.': 'No bookings here.',
+    'طلبات الاسترجاع': 'Refund requests',
+    'رصيدك الحالي': 'Your current balance',
+    'تضيفه الإدارة لحسابك، ويُخصم تلقائياً من حجوزاتك القادمة.': 'Added to your account by our team and deducted automatically from your upcoming bookings.',
+    'آخر الحركات': 'Recent activity',
+    'إضافة رصيد': 'Credit added',
+    'خصم من حجز': 'Booking deduction',
+    'لا توجد حركات في المحفظة بعد.': 'No wallet activity yet.',
+    'تغيير الصورة': 'Change photo',
+    'الاسم': 'Name',
+    'الدولة': 'Country',
+    'ابحث عن الدولة...': 'Search country...',
+    'لا توجد دولة مطابقة': 'No matching country',
+    'رقم الجوال': 'Phone number',
+    '— نربط به حجوزاتك ونتواصل معك عليه': '— we link your bookings to it and contact you on it',
+    'حفظ البيانات': 'Save details',
+    'تغيير كلمة المرور': 'Change password',
+    'تعيين كلمة مرور': 'Set a password',
+    'للدخول بالبريد بدون Google': 'To sign in by email without Google',
+    'كلمة المرور الحالية': 'Current password',
+    'كلمة المرور الجديدة (8 أحرف على الأقل)': 'New password (at least 8 characters)',
+    'تحديث كلمة المرور': 'Update password',
+    'حفظ كلمة المرور': 'Save password',
+    'تم حفظ كلمة المرور بنجاح.': 'Password saved.',
+    'الأمان والأجهزة': 'Security & devices',
+    'رمز تحقق عند الدخول': 'Verification code on sign-in',
+    'نرسل رمزاً لبريدك بعد كلمة المرور.': 'We email you a code after your password.',
+    'ربط حساب Google': 'Link Google account',
+    'فك ربط Google': 'Unlink Google',
+    'تسجيل الخروج': 'Sign out',
+    'ملخص الحساب': 'Account summary',
+    'حجوزاتك': 'Your bookings',
+    'رحلات مكتملة': 'Completed trips',
+    'رصيد المحفظة': 'Wallet balance',
+    'احجز رحلة جديدة': 'Book a new trip',
+    'تحتاج مساعدة؟': 'Need help?',
+    'فريقنا متاح على مدار الساعة.': 'Our team is available around the clock.',
+    'مركز الدعم': 'Support center',
+    'هذا الجهاز': 'This device',
+    'الجلسة الحالية': 'Current session',
+    'إخراج هذا الجهاز': 'Sign this device out',
+    'لا توجد جلسات أخرى مسجلة.': 'No other sessions.',
+    'تم حفظ بياناتك.': 'Your details were saved.',
+    'تم تفعيل رمز التحقق عند الدخول.': 'Sign-in verification code turned on.',
+    'تم إيقاف رمز التحقق عند الدخول.': 'Sign-in verification code turned off.',
+    'تخصيص صورة الأفتار': 'Customize your avatar',
+    'رفع صورة خاصة (من جهازك)': 'Upload your own photo',
+    'استخدام صورة حساب Google': 'Use your Google photo',
+    'الأفتار الافتراضي بالحرف': 'Default letter avatar',
+    'الحرف الأول من اسمك بإطار ذهبي': 'The first letter of your name in a gold frame',
+    'إدارة الحساب': 'Manage account',
+    'تأكيد طرد الجهاز الآن': 'Confirm sign-out of device',
+    'تم طرد الجهاز': 'Device signed out',
+    'أدخل رمز OTP لتنفيذ الطرد': 'Enter the OTP code to continue',
+    'مصر': 'Egypt',
+    'السعودية': 'Saudi Arabia',
+    'الإمارات': 'United Arab Emirates',
+    'الكويت': 'Kuwait',
+    'قطر': 'Qatar',
+    'البحرين': 'Bahrain',
+    'عُمان': 'Oman'
+  });
+  I.addPatterns([
+    [/^أهلاً،\s*(.+)$/, (n) => `Welcome, ${n}`],
+    [/^(?:الحالية|حالية أخرى)\s*\((\d+)\)$/, (n) => `Current (${n})`],
+    [/^السابقة\s*\((\d+)\)$/, (n) => `Past (${n})`],
+    [/^الكل\s*\((\d+)\)$/, (n) => `All (${n})`],
+    [/^(\d+)\s*أيام$/, (n) => `${n} days`],
+    [/^(\d+)\s*(?:ركاب|راكب)$/, (n) => `${n} ${Number(n) === 1 ? 'passenger' : 'passengers'}`],
+    [/^رحلة\s+(.+)$/, (f) => `Flight ${f}`],
+    [/^السائق:\s*(.+)$/, (n) => `Driver: ${n}`],
+    [/^للحجز\s+(.+)$/, (r) => `For booking ${r}`],
+    [/^(\d+)\s*جهاز مسجل دخول$/, (n) => `${n} signed-in device${Number(n) === 1 ? '' : 's'}`],
+    [/^[·\s]*آخر نشاط:\s*(.+)$/, (d) => `· Last active: ${d}`],
+    [/^تم إرسال رمز تحقق مكوّن من 6 أرقام إلى\s*(.+)$/, (m) => `A 6-digit verification code was sent to ${m}`],
+    [/^المتابعة عبر\s*(.+)$/, (m) => `Continue with ${m}`],
+    [/^مرحباً، استفسار عن حجزي\s*(.+)$/, (r) => `Hello, I have a question about my booking ${r}`]
+  ]);
+})();
+(function () {
   const root = document.getElementById('accountRoot');
   if (!root) return;
 
@@ -6,6 +167,7 @@
   let pendingOtpEmail = '';
   let pendingOtpPurpose = 'verify_email';
   const nextUrl = new URLSearchParams(window.location.search).get('next') || '';
+  const formReturnUrl = /^\/f\/[a-z0-9_-]{2,60}$/.test(nextUrl) ? nextUrl : '';
 
   const modalBackdrop = document.getElementById('accModalBackdrop');
   const modalTitleEl = document.getElementById('accModalTitle');
@@ -33,6 +195,7 @@
   });
 
   async function navigateAfterAuth(customerObj) {
+    if (formReturnUrl) { window.location.replace(formReturnUrl); return; }
     if (nextUrl === '/driver' && customerObj?.isAdmin && ['driver', 'developer', 'super_admin'].includes(customerObj.adminRole)) {
       try {
         const chk = await fetch('/api/driver/me', { cache: 'no-store' });
@@ -85,7 +248,7 @@
           <span class="tk" aria-hidden="true"></span>
           ${!registrationEnabled ? '<div class="acc-reg-closed">إنشاء الحسابات الجديدة متوقف حالياً من الإدارة — يمكنك تسجيل الدخول بحسابك المسجل.</div>' : ''}
           ${googleEnabled ? `
-            <a href="/api/customer/auth/google" class="acc-google-btn">
+            <a href="/api/customer/auth/google${formReturnUrl ? `?next=${encodeURIComponent(formReturnUrl)}` : ''}" class="acc-google-btn">
               <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.2-1.4 3.6-5.4 3.6-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.1 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"/></svg>
               المتابعة عبر Google
             </a>
@@ -315,21 +478,105 @@
     return { dial: matched.code, iso: matched.iso, localNum };
   }
 
+  // Customer-facing wording for booking and trip states.
+  const BOOKING_STATUS = {
+    pending: { label: 'بانتظار المراجعة', tone: 'wait' },
+    contacted: { label: 'تواصلنا معك', tone: 'info' },
+    confirmed: { label: 'مؤكد', tone: 'ok' },
+    completed: { label: 'مكتمل', tone: 'done' },
+    cancelled: { label: 'ملغي', tone: 'off' }
+  };
+  const TRIP_STATUS = { en_route: 'السائق في الطريق إليك', arrived: 'السائق وصل لموقعك', in_progress: 'الرحلة جارية الآن' };
+  const REFUND_STATUS = { pending: 'قيد المراجعة', approved: 'تمت الموافقة', refunded: 'تم الاسترجاع', rejected: 'مرفوض' };
+  const SUPPORT_WA = '201142009426';
+  const localYmd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  function isActiveBooking(b) {
+    return b.status !== 'cancelled' && b.status !== 'completed' && b.driverStatus !== 'completed';
+  }
+  function tripStep(b) {
+    if (b.status === 'completed' || b.driverStatus === 'completed') return 3;
+    if (TRIP_STATUS[b.driverStatus]) return 2;
+    if (b.status === 'confirmed') return 1;
+    return 0;
+  }
+  function statusChip(b) {
+    if (isActiveBooking(b) && TRIP_STATUS[b.driverStatus]) return `<span class="acc-chip is-live">${esc(TRIP_STATUS[b.driverStatus])}</span>`;
+    const s = BOOKING_STATUS[b.status] || BOOKING_STATUS.pending;
+    return `<span class="acc-chip is-${s.tone}">${esc(s.label)}</span>`;
+  }
+  function fmtTripDate(b) {
+    if (!b.pickupDate) return 'الموعد يُحدد مع الفريق';
+    const d = new Date(`${b.pickupDate}T12:00:00`);
+    if (Number.isNaN(d.getTime())) return b.pickupDate;
+    const today = localYmd(new Date());
+    const tomorrow = localYmd(new Date(Date.now() + 86400000));
+    const day = b.pickupDate === today ? 'اليوم' : b.pickupDate === tomorrow ? 'غداً' : d.toLocaleDateString(window.EEI18N?.getLang?.() === 'en' ? 'en-GB' : 'ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
+    return `${day}${b.pickupTime ? ` · <bdi dir="ltr">${esc(b.pickupTime)}</bdi>` : ''}`;
+  }
+  function bookingTitle(b) {
+    if (b.car) return b.car;
+    if (b.serviceType === 'comfort' || /airport|مطار/i.test(b.serviceType || '')) return 'خدمة المطار';
+    return 'سيارة بسائق';
+  }
+  // Pickup → drop-off as a small two-stop timeline; long Arabic addresses wrap inside it.
+  function routeLine(b) {
+    if (!b.pickupLocation && !b.dropoffLocation) return '';
+    const stop = (label, v) => (v ? `<li><i aria-hidden="true"></i><small>${label}</small><span>${esc(v)}</span></li>` : '');
+    return `<ol class="acc-route">${stop(b.dropoffLocation ? 'من' : 'الاستلام', b.pickupLocation)}${stop('إلى', b.dropoffLocation)}</ol>`;
+  }
+  function tripFacts(b, withDriver) {
+    const f = [];
+    if (b.durationDays > 1) f.push(`${b.durationDays} أيام`);
+    if (b.passengers > 0) f.push(`${b.passengers} ${b.passengers > 10 ? 'راكب' : b.passengers > 2 ? 'ركاب' : 'راكب'}`);
+    if (b.flight) f.push(`رحلة <bdi dir="ltr">${esc(b.flight)}</bdi>`);
+    if (withDriver && b.driverName) f.push(`السائق: ${esc(b.driverName)}`);
+    return f.length ? `<div class="acc-facts">${f.map((x) => `<span>${x}</span>`).join('')}</div>` : '';
+  }
+  const trackUrl = (b) => `/booking?request=${encodeURIComponent(b.id)}`;
+
+  function nextTrip(bookings) {
+    const today = localYmd(new Date());
+    const active = bookings.filter(isActiveBooking);
+    const live = active.find((b) => TRIP_STATUS[b.driverStatus]);
+    if (live) return live;
+    const dated = active.filter((b) => b.pickupDate && b.pickupDate >= today).sort((a, c) => `${a.pickupDate}${a.pickupTime}`.localeCompare(`${c.pickupDate}${c.pickupTime}`));
+    return dated[0] || active.find((b) => !b.pickupDate) || null;
+  }
+
+  function bookingCard(b) {
+    return `
+      <article class="acc-bk">
+        <div class="acc-bk-top">
+          <div style="min-width:0;">
+            <strong>${esc(bookingTitle(b))}</strong>
+            <div class="acc-bk-date">${fmtTripDate(b)}</div>
+          </div>
+          ${statusChip(b)}
+        </div>
+        ${routeLine(b)}
+        ${tripFacts(b, false)}
+        <div class="acc-bk-foot">
+          <span class="acc-bk-ref" dir="ltr">#${esc(String(b.id).slice(0, 8))}</span>
+          ${b.priceUsd > 0 ? `<span class="acc-bk-price" dir="ltr">$${esc(b.priceUsd)}</span>` : ''}
+          <a class="acc-link" href="${trackUrl(b)}">${isActiveBooking(b) ? 'متابعة الحجز' : 'عرض التفاصيل'}</a>
+        </div>
+      </article>`;
+  }
+
   async function renderDashboard(customer, deniedAdmin = false) {
     const [bookingsData, sessionsData, walletData] = await Promise.all([
       api('/api/customer/bookings').catch(() => ({ bookings: [], refunds: [] })),
       api('/api/customer/sessions').catch(() => ({ sessions: [] })),
       api('/api/customer/wallet').catch(() => ({ balanceUsd: customer.walletBalanceUsd || 0, transactions: [] }))
     ]);
+    const bookings = bookingsData.bookings || [];
+    const refunds = bookingsData.refunds || [];
     const walletBal = Number(walletData?.balanceUsd ?? customer.walletBalanceUsd ?? 0);
     const walletTx = Array.isArray(walletData?.transactions) ? walletData.transactions : [];
     let sessions = sessionsData.sessions || [];
     const countries = getCountryList();
     const { dial, iso, localNum } = splitPhoneAndDial(customer.phone, customer.phoneCountry);
-
-    const expDate = customer.sessionExpiresAt
-      ? new Date(customer.sessionExpiresAt).toLocaleDateString('ar-EG', { dateStyle: 'medium' })
-      : '7 أيام';
 
     const avatarInitial = esc((customer.name || '88').slice(0, 1).toUpperCase());
     const avatarHtml = customer.avatarUrl
@@ -338,81 +585,135 @@
 
     const currentCountryUpper = String(customer.country || 'EG').toUpperCase();
     const countryObj = countries.find((c) => c.iso.toUpperCase() === currentCountryUpper) || countries[0];
+    const firstName = String(customer.name || '').trim().split(/\s+/)[0] || 'بك';
+
+    const upcoming = nextTrip(bookings);
+    // The next trip already has its own card above, so the list doesn't repeat it.
+    const activeList = bookings.filter((b) => isActiveBooking(b) && b !== upcoming);
+    const pastList = bookings.filter((b) => !isActiveBooking(b));
+    const listAll = bookings.filter((b) => b !== upcoming);
+    const step = upcoming ? tripStep(upcoming) : 0;
+    const STEPS = ['استلمنا الطلب', 'تم التأكيد', 'في الطريق', 'اكتملت'];
 
     const _qp = new URLSearchParams(window.location.search);
     const _linked = _qp.get('linked');
     const _err = _qp.get('error');
+    const validTabs = ['bookings', 'wallet', 'account'];
+    let tab = validTabs.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'bookings';
+    if (_linked || _err) tab = 'account';
+    let bkFilter = activeList.length ? 'active' : pastList.length ? 'past' : 'all';
+
+    // Keep the site's own page banner (same as every other page); it carries the greeting.
+    const band = document.querySelector('.page-hero-band');
+    if (band) {
+      band.removeAttribute('hidden');
+      const bh = band.querySelector('h1'); const bp = band.querySelector('p');
+      if (bh) bh.textContent = `أهلاً، ${firstName}`;
+      if (bp) bp.textContent = upcoming ? 'رحلتك القادمة جاهزة تحت.' : bookings.length ? 'ما عندك رحلة قادمة حالياً.' : 'جاهزين لأول رحلة معك.';
+      band.querySelector('.acc-hello-link')?.remove();
+      if (customer.isAdmin) bp?.insertAdjacentHTML('afterend', `<a href="${customer.adminRole === 'driver' ? '/driver' : '/admin'}" class="acc-hello-link">${customer.adminRole === 'driver' ? 'منصة السائق' : 'لوحة الإدارة'}</a>`);
+    }
+
     root.innerHTML = `
       <div class="acc-dash">
-        ${deniedAdmin ? '<div class="acc-msg show err">حسابك مسجل بنجاح كعميل، ولا يمتلك صلاحية الوصول إلى لوحة الإدارة.</div>' : ''}
-        ${_linked === 'google' ? '<div class="acc-msg show ok">تم ربط حساب Google بحسابك بنجاح.</div>' : ''}
-        ${_err === 'google_already_linked' ? '<div class="acc-msg show err">حساب Google هذا مرتبط بحساب آخر بالفعل.</div>' : _err ? '<div class="acc-msg show err">تعذر إتمام الربط عبر Google، يرجى المحاولة مرة أخرى.</div>' : ''}
+        ${deniedAdmin ? '<div class="acc-msg show err">حسابك مسجل كعميل، ولا يملك صلاحية الدخول للوحة الإدارة.</div>' : ''}
 
-        <section class="acc-profile-card ticks">
-          <span class="tk" aria-hidden="true"></span>
-          <div class="acc-profile-identity">
-            <div class="acc-profile-avatar">
-              <div class="acc-avatar" id="custAvatarPreview">${avatarHtml}</div>
-              <button type="button" id="custAvatarEditBtn" class="acc-avatar-edit">
-                <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-                <span>تخصيص الأفتار</span>
-              </button>
+        <div class="acc-layout">
+        <div class="acc-main">
+        ${upcoming ? `
+          <div class="acc-next" role="region" aria-label="رحلتك القادمة">
+            <div class="acc-next-head">
+              <span class="acc-next-kicker">رحلتك القادمة</span>
+              ${statusChip(upcoming)}
             </div>
-            <div class="acc-profile-details">
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <h2 style="margin:0;font-size:21px;color:var(--white);">${esc(customer.name)}</h2>
-                <span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(52,211,153,.14);color:#34d399;border:1px solid rgba(52,211,153,.3);">موثّق</span>
-                ${customer.hasGoogle ? '<span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(238,188,69,.14);color:var(--ice);border:1px solid rgba(238,188,69,.3);">Google</span>' : ''}
-                ${customer.isAdmin ? `<span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(238,188,69,.18);color:var(--ice);border:1px solid rgba(238,188,69,.42);">${esc(customer.adminRoleLabel || 'مشرف')}</span>` : ''}
-              </div>
-              <div class="acc-profile-email"><bdi dir="ltr">${esc(customer.email)}</bdi></div>
-              <div style="margin-top:7px;font-size:12px;color:var(--ice);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span>الجوال المحفوظ: <bdi dir="ltr">${esc(customer.phone || 'غير مضاف')}</bdi></span>
-                <span style="display:inline-flex;align-items:center;gap:5px;">· <img src="/assets/admin-flags/${esc(countryObj.iso)}.png" alt="" style="width:18px;height:13px;border-radius:2px;object-fit:contain;flex-shrink:0;"> ${esc(countryObj.name)}</span>
-                <span>· الجلسة محفوظة حتى: ${esc(expDate)}</span>
-              </div>
+            <div class="acc-next-main">
+              <div class="acc-next-when">${fmtTripDate(upcoming)}</div>
+              <strong class="acc-next-car">${esc(bookingTitle(upcoming))}</strong>
+            </div>
+            ${routeLine(upcoming)}
+            ${tripFacts(upcoming, true)}
+            <ol class="acc-steps" aria-label="مراحل الحجز">
+              ${STEPS.map((s, i) => `<li class="${i < step ? 'is-done' : i === step ? 'is-now' : ''}"${i === step ? ' aria-current="step"' : ''}><span></span>${s}</li>`).join('')}
+            </ol>
+            <div class="acc-next-actions">
+              <a href="${trackUrl(upcoming)}" class="btn btn-primary" style="text-decoration:none;">متابعة الحجز والمحادثة</a>
+              <a href="https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent(`مرحباً، استفسار عن حجزي #${String(upcoming.id).slice(0, 8)}`)}" target="_blank" rel="noopener" class="btn-copy" style="text-decoration:none;">واتساب</a>
             </div>
           </div>
-          <div class="acc-profile-actions">
-            ${customer.isAdmin ? `<a href="${customer.adminRole === 'driver' ? '/driver' : '/admin'}" class="btn btn-primary" style="text-decoration:none;">${customer.adminRole === 'driver' ? 'منصة السائق ومهامي' : 'لوحة الإدارة'}</a>` : ''}
-            <a href="/booking" class="btn ${customer.isAdmin ? 'btn-copy' : 'btn-primary'}" style="text-decoration:none;">حجز جديد</a>
-            ${!customer.hasGoogle ? '<a href="/api/customer/auth/google?mode=link" class="btn-copy" style="text-decoration:none;">ربط بـ Google</a>' : (customer.hasPassword ? '<button type="button" id="custUnlinkGoogleBtn" class="btn-copy">فك ربط Google</button>' : '')}
-            <button type="button" id="custLogoutBtn" class="btn-copy">تسجيل الخروج</button>
-          </div>
-        </section>
+        ` : `
+          <a href="/booking" class="acc-newtrip">
+            <span><strong>${bookings.length ? 'احجز رحلتك الجاية' : 'احجز رحلتك الأولى'}</strong><small>سيارة بسائق أو استقبال مطار، خلال دقيقتين.</small></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </a>
+        `}
 
-        <div class="acc-stat-row">
-          <div class="acc-stat">
-            <span class="acc-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg></span>
-            <div><strong>${esc(bookingsData.bookings.length)}</strong><span>إجمالي حجوزاتك</span></div>
-          </div>
-          <div class="acc-stat">
-            <span class="acc-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg></span>
-            <div><strong>${esc(bookingsData.refunds.length)}</strong><span>طلبات الاسترجاع</span></div>
-          </div>
-          <div class="acc-stat">
-            <span class="acc-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg></span>
-            <div><strong id="accDevicesCount">${esc(sessions.length)}</strong><span>الأجهزة النشطة الآن</span></div>
-          </div>
-          <div class="acc-stat">
-            <span class="acc-stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg></span>
-            <div><strong dir="ltr" style="color:#eebc45;">$${esc(walletBal)}</strong><span>رصيد المحفظة</span></div>
-          </div>
+        <div class="acc-tabbar" role="tablist" aria-label="أقسام الحساب">
+          <button type="button" role="tab" class="acc-tabbtn" data-dash-tab="bookings">حجوزاتي <b>${bookings.length}</b></button>
+          <button type="button" role="tab" class="acc-tabbtn" data-dash-tab="wallet">المحفظة <b dir="ltr">$${esc(walletBal)}</b></button>
+          <button type="button" role="tab" class="acc-tabbtn" data-dash-tab="account">حسابي</button>
         </div>
 
-        <div class="acc-settings-grid">
-          <section class="acc-settings-card">
-            <div class="acc-card-head">
-              <span class="acc-card-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg></span>
+        <div class="acc-pane" data-dash-pane="bookings" role="tabpanel">
+          ${!listAll.length && upcoming ? `
+            <div class="acc-empty"><span>ما عندك حجوزات ثانية غير رحلتك القادمة.</span></div>
+          ` : listAll.length ? `
+            <div class="acc-pills" role="group" aria-label="تصفية الحجوزات">
+              <button type="button" class="acc-pill" data-bk-filter="active">${upcoming ? 'حالية أخرى' : 'الحالية'} (${activeList.length})</button>
+              <button type="button" class="acc-pill" data-bk-filter="past">السابقة (${pastList.length})</button>
+              <button type="button" class="acc-pill" data-bk-filter="all">الكل (${listAll.length})</button>
+            </div>
+            <div class="acc-bk-list" id="accBkList"></div>
+          ` : `
+            <div class="acc-empty">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+              <span>ما عندك حجوزات بعد. أول حجز تسويه يطلع هنا مع كل تحديثاته.</span>
+            </div>
+          `}
+          ${refunds.length ? `
+            <div class="acc-subhead">طلبات الاسترجاع</div>
+            ${refunds.map((r) => `
+              <div class="acc-bk acc-refund">
+                <div class="acc-bk-top">
+                  <div><strong dir="ltr">${esc(r.reference_code)}</strong><div class="acc-bk-date">للحجز <bdi dir="ltr">${esc(r.booking_ref)}</bdi></div></div>
+                  <span class="acc-chip is-${r.status === 'rejected' ? 'off' : r.status === 'pending' ? 'wait' : 'ok'}">${esc(REFUND_STATUS[r.status] || r.status)}</span>
+                </div>
+              </div>`).join('')}
+          ` : ''}
+        </div>
+
+        <div class="acc-pane" data-dash-pane="wallet" role="tabpanel" hidden>
+          <div class="acc-wallet">
+            <span>رصيدك الحالي</span>
+            <strong dir="ltr">$${esc(walletBal)}</strong>
+            <small>تضيفه الإدارة لحسابك، ويُخصم تلقائياً من حجوزاتك القادمة.</small>
+          </div>
+          ${walletTx.length ? `<div class="acc-subhead">آخر الحركات</div>${walletTx.map((tx) => `
+            <div class="acc-tx">
               <div>
-                <h3>إعدادات الحساب والأمان</h3>
-                <small>الاسم الكامل، الدولة، الجوال والتحقق الأمني</small>
+                <strong>${esc(tx.description || (tx.type === 'credit' ? 'إضافة رصيد' : 'خصم من حجز'))}</strong>
+                <small dir="ltr">${esc(String(tx.created_at || '').slice(0, 10))}</small>
               </div>
+              <b class="${tx.type === 'credit' ? 'is-in' : 'is-out'}" dir="ltr">${tx.type === 'credit' ? '+' : '−'}$${esc(Math.abs(Number(tx.amount_usd) || 0))}</b>
+            </div>`).join('')}` : '<div class="acc-empty"><span>لا توجد حركات في المحفظة بعد.</span></div>'}
+        </div>
+
+        <div class="acc-pane" data-dash-pane="account" role="tabpanel" hidden>
+          ${_linked === 'google' ? '<div class="acc-msg show ok">تم ربط حساب Google بحسابك.</div>' : ''}
+          ${_err === 'google_already_linked' ? '<div class="acc-msg show err">حساب Google هذا مرتبط بحساب آخر.</div>' : _err ? '<div class="acc-msg show err">تعذر الربط عبر Google، حاول مرة ثانية.</div>' : ''}
+
+          <div class="acc-block">
+            <div class="acc-block-head">
+              <div class="acc-avatar acc-avatar-sm" id="custAvatarPreview">${avatarHtml}</div>
+              <div style="min-width:0;">
+                <strong>${esc(customer.name)}</strong>
+                <div class="acc-sub"><bdi dir="ltr">${esc(customer.email)}</bdi>${customer.hasGoogle ? ' · Google' : ''}</div>
+              </div>
+              <button type="button" id="custAvatarEditBtn" class="acc-avatar-edit" style="margin:0 auto 0 0;">تغيير الصورة</button>
             </div>
             <form id="custProfileForm" class="acc-settings-form">
               <div class="acc-profile-fields">
                 <div class="field">
-                  <label for="pfName">الاسم الكامل</label>
+                  <label for="pfName">الاسم</label>
                   <input type="text" id="pfName" class="ee-input" value="${esc(customer.name)}" required>
                 </div>
                 <div class="field">
@@ -433,123 +734,105 @@
                   </div>
                 </div>
                 <div class="field acc-profile-phone">
-                  <label for="pfPhone">رقم الجوال</label>
+                  <label for="pfPhone">رقم الجوال <small style="color:var(--titanium-dim);font-weight:500;">— نربط به حجوزاتك ونتواصل معك عليه</small></label>
                   <input type="tel" id="pfPhone" data-ee-phone data-dial-code="${esc(dial)}" data-iso="${esc(iso)}" class="ee-input" dir="ltr" value="${esc(localNum)}" placeholder="114 200 9426">
                 </div>
               </div>
-              <div class="acc-security-row">
-                <label class="acc-toggle-card">
-                  <span><strong style="display:block;font-size:13.5px;">التحقق عند تسجيل الدخول (OTP)</strong><small style="color:var(--titanium-dim);">اطلب رمز تحقق بعد إدخال كلمة المرور.</small></span>
-                  <span class="acc-switch">
-                    <input type="checkbox" id="pfOtpEnabled" ${customer.otpEnabled !== false ? 'checked' : ''}>
-                    <span class="acc-switch-track" aria-hidden="true"></span>
-                  </span>
-                </label>
-              </div>
-              <div class="acc-form-actions">
-                <button type="submit" class="btn btn-primary">حفظ الإعدادات</button>
-              </div>
               <div id="profMsg" class="acc-msg" role="status"></div>
+              <div class="acc-form-actions"><button type="submit" class="btn btn-primary">حفظ البيانات</button></div>
             </form>
-          </section>
+          </div>
 
-          <section class="acc-settings-card">
-            <div class="acc-card-head">
-              <span class="acc-card-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
-              <div>
-                <h4>${customer.hasPassword ? 'تغيير كلمة المرور' : 'تعيين كلمة مرور للحساب'}</h4>
-                <small>استخدم كلمة مرور قوية لا تقل عن 8 أحرف</small>
-              </div>
-            </div>
+          <details class="acc-fold">
+            <summary>${customer.hasPassword ? 'تغيير كلمة المرور' : 'تعيين كلمة مرور'}<small>للدخول بالبريد بدون Google</small></summary>
             <form id="custPassForm" class="acc-settings-form">
               <div class="acc-password-fields">
                 ${customer.hasPassword ? `
                   <div class="field">
                     <label for="pfCurrPass">كلمة المرور الحالية</label>
                     <input type="password" id="pfCurrPass" class="ee-input" dir="ltr" autocomplete="current-password" required>
-                  </div>
-                ` : ''}
+                  </div>` : ''}
                 <div class="field">
                   <label for="pfNewPass">كلمة المرور الجديدة (8 أحرف على الأقل)</label>
-                  <input type="password" id="pfNewPass" class="ee-input" dir="ltr" autocomplete="new-password" required>
+                  <input type="password" id="pfNewPass" class="ee-input" dir="ltr" autocomplete="new-password" minlength="8" required>
                 </div>
               </div>
-              <div class="acc-form-actions">
-                <button type="submit" class="btn-copy acc-password-submit">${customer.hasPassword ? 'تحديث كلمة المرور' : 'حفظ كلمة المرور'}</button>
-              </div>
               <div id="passMsg" class="acc-msg" role="status"></div>
+              <div class="acc-form-actions"><button type="submit" class="btn-copy acc-password-submit">${customer.hasPassword ? 'تحديث كلمة المرور' : 'حفظ كلمة المرور'}</button></div>
             </form>
-          </section>
+          </details>
+
+          <details class="acc-fold">
+            <summary>الأمان والأجهزة<small><span id="accDevicesCount">${esc(sessions.length)}</span> جهاز مسجل دخول</small></summary>
+            <div class="acc-settings-form">
+              <label class="acc-toggle-card">
+                <span><strong style="display:block;font-size:13.5px;">رمز تحقق عند الدخول</strong><small style="color:var(--titanium-dim);">نرسل رمزاً لبريدك بعد كلمة المرور.</small></span>
+                <span class="acc-switch">
+                  <input type="checkbox" id="pfOtpEnabled" ${customer.otpEnabled !== false ? 'checked' : ''}>
+                  <span class="acc-switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+              <div id="devMsg" class="acc-msg" role="status"></div>
+              <div id="accDevicesList"></div>
+            </div>
+          </details>
+
+          <div class="acc-account-foot">
+            ${!customer.hasGoogle ? '<a href="/api/customer/auth/google?mode=link" class="btn-copy" style="text-decoration:none;">ربط حساب Google</a>' : (customer.hasPassword ? '<button type="button" id="custUnlinkGoogleBtn" class="btn-copy">فك ربط Google</button>' : '')}
+            <button type="button" id="custLogoutBtn" class="btn-copy acc-logout">تسجيل الخروج</button>
+          </div>
         </div>
 
-        <section class="acc-list-card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-            <div>
-              <h3 style="margin:0;color:var(--ice);">الأجهزة المتصلة بحسابك (${sessions.length})</h3>
-              <p style="margin:4px 0 0;font-size:12.5px;color:var(--titanium-dim);">يمكنك معرفة كل جهاز متصل بحسابك وطرد أي جهاز بعد التأكيد برمز تحقق OTP لبريدك.</p>
+        </div>
+
+        <aside class="acc-aside" aria-label="ملخص الحساب">
+          <div class="acc-stats">
+            <div><b>${bookings.length}</b><span>حجوزاتك</span></div>
+            <div><b>${bookings.filter((b) => b.status === 'completed' || b.driverStatus === 'completed').length}</b><span>رحلات مكتملة</span></div>
+            <div><b dir="ltr">$${esc(walletBal)}</b><span>رصيد المحفظة</span></div>
+          </div>
+          <a href="/booking" class="btn btn-primary acc-aside-cta" style="text-decoration:none;">احجز رحلة جديدة</a>
+          <div class="acc-help">
+            <div><strong>تحتاج مساعدة؟</strong><span>فريقنا متاح على مدار الساعة.</span></div>
+            <div class="acc-help-actions">
+              <a href="https://wa.me/${SUPPORT_WA}" target="_blank" rel="noopener" class="btn-copy" style="text-decoration:none;">واتساب</a>
+              <a href="/support" class="btn-copy" style="text-decoration:none;">مركز الدعم</a>
             </div>
           </div>
-          <div id="devMsg" class="acc-msg" role="status" style="margin-top:12px;"></div>
-          <div id="accDevicesList"></div>
-        </section>
-
-        <section class="acc-list-card">
-          <h3 style="margin:0;color:var(--ice);">حجوزاتي (${bookingsData.bookings.length})</h3>
-          ${bookingsData.bookings.length ? bookingsData.bookings.map((b) => `
-            <div class="acc-item">
-              <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;">
-                <strong dir="ltr">#${esc(String(b.id).slice(0, 8))}</strong>
-                <span style="color:var(--ice);">${esc(b.status)}</span>
-              </div>
-              <pre style="white-space:pre-wrap;margin:8px 0 0;font-family:inherit;font-size:13px;color:var(--titanium);">${esc(b.details)}</pre>
-            </div>
-          `).join('') : `
-            <div class="acc-empty">
-              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-              <span>لا توجد حجوزات مرتبطة بحسابك حتى الآن.</span>
-              <a href="/booking" class="btn btn-primary" style="text-decoration:none;height:40px;padding:0 18px;font-size:13px;">ابدأ حجزك الأول</a>
-            </div>
-          `}
-        </section>
-
-        <section class="acc-list-card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-            <h3 style="margin:0;color:var(--ice);">محفظة العميل (<bdi dir="ltr">$${esc(walletBal)}</bdi>)</h3>
-            <span style="font-size:12px;color:var(--titanium-dim);">يُضاف الرصيد يدوياً من الإدارة ويمكن استخدامه مباشرة في الحجوزات</span>
-          </div>
-          ${walletTx.length ? walletTx.map((tx) => `
-            <div class="acc-item" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px;">
-              <div>
-                <strong style="color:${tx.type === 'credit' ? '#34d399' : '#f87171'};" dir="ltr">${tx.type === 'credit' ? '+' : '-'}$${esc(tx.amount_usd)}</strong>
-                <span style="margin-inline-start:8px;color:var(--titanium);">${esc(tx.description || (tx.type === 'credit' ? 'إضافة رصيد' : 'خصم حجز'))}</span>
-              </div>
-              <div style="font-size:12px;color:var(--titanium-dim);" dir="ltr">الرصيد بعد العملية: $${esc(tx.balance_after)} · ${esc(String(tx.created_at || '').slice(0, 10))}</div>
-            </div>
-          `).join('') : `
-            <div class="acc-empty">
-              <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
-              <span>لا توجد حركات مالية في المحفظة حتى الآن.</span>
-            </div>
-          `}
-        </section>
-
-        <section class="acc-list-card">
-          <h3 style="margin:0;color:var(--ice);">طلبات الاسترجاع (${bookingsData.refunds.length})</h3>
-          ${bookingsData.refunds.length ? bookingsData.refunds.map((r) => `
-            <div class="acc-item" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13px;">
-              <strong dir="ltr">${esc(r.reference_code)}</strong>
-              <span>الحجز: <bdi dir="ltr">${esc(r.booking_ref)}</bdi></span>
-              <span style="color:var(--ice);">${esc(r.status)}</span>
-            </div>
-          `).join('') : `
-            <div class="acc-empty">
-              <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
-              <span>لا توجد طلبات استرجاع مسجلة.</span>
-            </div>
-          `}
-        </section>
+        </aside>
+        </div>
       </div>
     `;
+
+    // Tabs (remembered in the URL hash) and booking filters.
+    function showTab(k) {
+      tab = k;
+      root.querySelectorAll('[data-dash-tab]').forEach((b) => { const on = b.dataset.dashTab === k; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
+      root.querySelectorAll('[data-dash-pane]').forEach((p) => { p.hidden = p.dataset.dashPane !== k; });
+      if (location.hash.slice(1) !== k) history.replaceState(null, '', `${location.pathname}${location.search}#${k}`);
+    }
+    function drawBookings() {
+      const list = document.getElementById('accBkList');
+      if (!list) return;
+      root.querySelectorAll('[data-bk-filter]').forEach((b) => b.classList.toggle('active', b.dataset.bkFilter === bkFilter));
+      const shown = bkFilter === 'active' ? activeList : bkFilter === 'past' ? pastList : listAll;
+      list.innerHTML = shown.length ? shown.map(bookingCard).join('') : `<div class="acc-empty"><span>${bkFilter === 'active' ? 'ما عندك حجوزات حالية.' : 'لا توجد حجوزات هنا.'}</span></div>`;
+    }
+    root.querySelector('.acc-tabbar').addEventListener('click', (e) => { const b = e.target.closest('[data-dash-tab]'); if (b) showTab(b.dataset.dashTab); });
+    root.querySelector('.acc-tabbar').addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const btns = [...root.querySelectorAll('[data-dash-tab]')];
+      const i = btns.indexOf(document.activeElement);
+      if (i < 0) return;
+      const next = btns[(i + (e.key === 'ArrowLeft' ? 1 : -1) + btns.length) % btns.length];
+      next.focus();
+      showTab(next.dataset.dashTab);
+    });
+    root.querySelectorAll('[data-bk-filter]').forEach((b) => b.addEventListener('click', () => { bkFilter = b.dataset.bkFilter; drawBookings(); }));
+    // Back/forward or a link to #wallet etc. switches tabs without a reload.
+    window.onhashchange = () => { const k = location.hash.slice(1); if (validTabs.includes(k) && k !== tab) showTab(k); };
+    showTab(tab);
+    drawBookings();
 
     window.EEUI?.initPhonePickers?.();
 
@@ -621,7 +904,7 @@
       if (cntEl) cntEl.textContent = String(sessions.length);
       devicesListEl.innerHTML = sessions.length ? sessions.map((s) => {
         const isMobile = /iphone|ipad|android/i.test(s.deviceLabel || '');
-        const lastSeen = s.lastSeenAt ? new Date(s.lastSeenAt).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+        const lastSeen = s.lastSeenAt ? new Date(s.lastSeenAt).toLocaleString(window.EEI18N?.getLang?.() === 'en' ? 'en-GB' : 'ar-EG', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
         return `
           <div class="acc-device-card">
             <div class="acc-device-main">
@@ -645,7 +928,7 @@
             <div>
               ${s.isCurrent
                 ? '<span style="font-size:12px;color:var(--titanium-dim);">الجلسة الحالية</span>'
-                : `<button type="button" class="acc-kick-btn" data-kick-sid="${esc(s.id)}" data-kick-lbl="${esc(s.deviceLabel)}">طرد الجهاز (OTP)</button>`
+                : `<button type="button" class="acc-kick-btn" data-kick-sid="${esc(s.id)}" data-kick-lbl="${esc(s.deviceLabel)}">إخراج هذا الجهاز</button>`
               }
             </div>
           </div>
@@ -815,8 +1098,16 @@
       document.getElementById('avResetBtn')?.addEventListener('click', () => saveAvatarPayload({ mode: 'reset' }));
     });
 
+    // The 2-step switch lives under Security but saves through the same profile endpoint, right away.
+    let otpOnly = false;
+    document.getElementById('pfOtpEnabled')?.addEventListener('change', () => {
+      otpOnly = true;
+      document.getElementById('custProfileForm').requestSubmit();
+    });
     document.getElementById('custProfileForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const wasOtpOnly = otpOnly;
+      otpOnly = false;
       const msgEl = document.getElementById('profMsg');
       const phoneEl = document.getElementById('pfPhone');
       const fullPhone = phoneEl?.value.trim()
@@ -840,8 +1131,13 @@
         customer.phoneCountry = phoneCountry;
         customer.country = country;
         window.EEUI?.refreshAuthNav?.();
-        msgEl.textContent = 'تم حفظ بيانات الحساب والدولة وإعدادات OTP بنجاح.';
+        msgEl.textContent = 'تم حفظ بياناتك.';
         msgEl.className = 'acc-msg show ok';
+        if (wasOtpOnly) {
+          msgEl.className = 'acc-msg';
+          const dm = document.getElementById('devMsg');
+          if (dm) { dm.textContent = document.getElementById('pfOtpEnabled').checked ? 'تم تفعيل رمز التحقق عند الدخول.' : 'تم إيقاف رمز التحقق عند الدخول.'; dm.className = 'acc-msg show ok'; }
+        }
       } catch (err) {
         msgEl.textContent = err.message;
         msgEl.className = 'acc-msg show err';
@@ -889,6 +1185,7 @@
     try {
       const me = await api('/api/customer/auth/me');
       if (me.authenticated && me.customer) {
+        if (formReturnUrl) { window.location.replace(formReturnUrl); return; }
         if (nextUrl === '/driver' && me.customer.isAdmin && ['driver', 'developer', 'super_admin'].includes(me.customer.adminRole)) {
           try {
             const chk = await fetch('/api/driver/me', { cache: 'no-store' });

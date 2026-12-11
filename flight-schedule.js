@@ -322,6 +322,45 @@ async function checkLiveAdsb(icaoCallsign) {
   }
 }
 
+// "09:50 م" / "11:00 ص" / "9:50 PM" / "21:50" → "21:50" ('' when unknown).
+function to24h(value) {
+  const m = String(value || '').trim().match(/^(\d{1,2}):(\d{2})\s*(ص|م|AM|PM)?/i);
+  if (!m) return '';
+  let h = Number(m[1]);
+  const mins = Number(m[2]);
+  if (m[3]) {
+    const pm = /م|pm/i.test(m[3]);
+    if (h === 12) h = pm ? 12 : 0;
+    else if (pm) h += 12;
+  }
+  if (h > 23 || mins > 59) return '';
+  return `${String(h).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+}
+
+function withClockTimes(flight) {
+  return { ...flight, depart24: to24h(flight?.departTime), arrive24: to24h(flight?.arriveTime) };
+}
+
+// Today's synced Cairo arrivals (every origin, not only the curated cities).
+function findInDailyCache(compact) {
+  const cache = readDailyCache();
+  for (const [origin, list] of Object.entries(cache.flightsByOrigin || {})) {
+    for (const f of Array.isArray(list) ? list : []) {
+      const codes = [f.flightCode, ...(f.marketingCodes || [])].map((c) => String(c || '').toUpperCase().replace(/\s+/g, ''));
+      if (codes.includes(compact)) return { origin, flight: f, syncDate: cache.lastSyncDate };
+    }
+  }
+  return null;
+}
+
+function cityNameFor(flightsData, iata) {
+  for (const country of flightsData?.countries || []) {
+    const city = (country.cities || []).find((c) => c.iata === iata);
+    if (city) return { cityName: city.name, countryId: country.id, countryName: country.name };
+  }
+  return { cityName: '', countryId: null, countryName: '' };
+}
+
 async function lookupFlightFree(rawCode, flightsData) {
   const compact = String(rawCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const match = compact.match(/^([A-Z]{2}|[A-Z]\d|\d[A-Z])(\d{1,5}[A-Z]?)$/);
@@ -332,6 +371,23 @@ async function lookupFlightFree(rawCode, flightsData) {
   const formattedCode = `${airlineCode} ${flightNum}`;
   const reg = AIRLINE_REGISTRY[airlineCode] || null;
   const icaoCallsign = reg?.icao ? `${reg.icao}${flightNum}` : '';
+
+  const scheduled = findInDailyCache(compact);
+  if (scheduled) {
+    const live = icaoCallsign ? await checkLiveAdsb(icaoCallsign) : null;
+    const place = cityNameFor(flightsData, scheduled.origin);
+    return {
+      found: true,
+      source: live ? 'schedule+live' : 'schedule',
+      scheduleDate: scheduled.syncDate,
+      countryId: place.countryId,
+      countryName: place.countryName,
+      cityIata: scheduled.origin,
+      cityName: place.cityName,
+      flight: withClockTimes({ ...scheduled.flight, airline: scheduled.flight.airline || reg?.ar || airlineCode }),
+      live
+    };
+  }
 
   let curatedMatch = null;
   for (const country of flightsData?.countries || []) {
@@ -358,7 +414,7 @@ async function lookupFlightFree(rawCode, flightsData) {
       countryName: curatedMatch.country.name,
       cityIata: curatedMatch.city.iata,
       cityName: curatedMatch.city.name,
-      flight: curatedMatch.flight,
+      flight: withClockTimes(curatedMatch.flight),
       live
     };
   }

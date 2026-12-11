@@ -288,8 +288,7 @@
         b.addEventListener('click', () => {
           sel.value = opt.value;
           sel.dispatchEvent(new Event('change', { bubbles: true }));
-          wrap.classList.remove('open');
-          trigger.setAttribute('aria-expanded', 'false');
+          closeMenu(true);
           sync();
         });
         menu.appendChild(b);
@@ -300,38 +299,98 @@
     if ('MutationObserver' in window) {
       new MutationObserver(sync).observe(sel, { childList: true });
     }
+
+    // While open, the menu lives at the end of <body> with fixed positioning, so tables,
+    // cards and modals with overflow (or animated transforms) can never clip it.
+    // It opens below the trigger, or above when there is no room below.
+    function placeMenu() {
+      if (!wrap.classList.contains('open')) return;
+      const r = trigger.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > window.innerHeight || (!r.width && !r.height)) { closeMenu(); return; }
+      const gap = 6;
+      const below = window.innerHeight - r.bottom - gap - 8;
+      const above = r.top - gap - 8;
+      menu.style.maxHeight = '240px';
+      const natural = Math.min(240, menu.scrollHeight + 2);
+      const up = below < Math.min(natural, 160) && above > below;
+      const maxH = Math.max(110, Math.min(240, up ? above : below));
+      // Measure at its natural width (inherited rules stretch it to 100% of the viewport otherwise).
+      // `important`: a site-wide rule forces min-width:100% on list boxes.
+      const setImp = (prop, val) => menu.style.setProperty(prop, val, 'important');
+      setImp('left', '0px');
+      setImp('right', 'auto');
+      setImp('width', 'max-content');
+      setImp('min-width', `${r.width}px`);
+      setImp('max-width', 'min(380px, calc(100vw - 16px))');
+      menu.style.maxHeight = `${maxH}px`;
+      const w = menu.offsetWidth;
+      const rtl = getComputedStyle(wrap).direction === 'rtl';
+      let left = rtl ? r.right - w : r.left;
+      left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+      const h = Math.min(menu.offsetHeight, maxH);
+      setImp('left', `${left}px`);
+      setImp('top', `${up ? r.top - gap - h : r.bottom + gap}px`);
+      menu.classList.toggle('up', up);
+    }
+    function openMenu() {
+      document.querySelectorAll('.adm-cselect.open').forEach((w) => { if (w !== wrap) w._admClose?.(); });
+      wrap.classList.add('open');
+      trigger.setAttribute('aria-expanded', 'true');
+      menu.dir = getComputedStyle(wrap).direction;
+      menu.classList.add('adm-cselect-menu--float');
+      document.body.appendChild(menu);
+      placeMenu();
+      menu.querySelector('.adm-cselect-opt.active')?.scrollIntoView({ block: 'nearest' });
+    }
+    function closeMenu(focusBack) {
+      if (!wrap.classList.contains('open')) return;
+      wrap.classList.remove('open');
+      trigger.setAttribute('aria-expanded', 'false');
+      menu.classList.remove('adm-cselect-menu--float', 'up');
+      menu.removeAttribute('style');
+      wrap.appendChild(menu);
+      if (focusBack) trigger.focus({ preventScroll: true });
+    }
+    wrap._admPlace = placeMenu;
+    wrap._admClose = closeMenu;
+    wrap._admMenu = menu;
+
     trigger.addEventListener('click', (e) => {
       e.stopPropagation();
       if (sel.disabled) return;
-      const opening = !wrap.classList.contains('open');
-      document.querySelectorAll('.adm-cselect.open').forEach((w) => {
-        if (w !== wrap) {
-          w.classList.remove('open');
-          w.querySelector('.adm-cselect-btn')?.setAttribute('aria-expanded', 'false');
-        }
-      });
-      wrap.classList.toggle('open', opening);
-      trigger.setAttribute('aria-expanded', String(opening));
+      if (wrap.classList.contains('open')) closeMenu();
+      else openMenu();
     });
 
     if (!globalSelectBound) {
       globalSelectBound = true;
+      const openWraps = () => [...document.querySelectorAll('.adm-cselect.open')];
+      const replaceOpen = (e) => {
+        openWraps().forEach((w) => {
+          if (e && e.target instanceof Node && w._admMenu?.contains(e.target)) return; // scrolling inside the list itself
+          w._admPlace?.();
+        });
+      };
+      window.addEventListener('scroll', replaceOpen, true);
+      window.addEventListener('resize', replaceOpen);
       document.addEventListener('click', (e) => {
-        if (!e.target.closest('.adm-cselect')) {
-          document.querySelectorAll('.adm-cselect.open').forEach((w) => {
-            w.classList.remove('open');
-            w.querySelector('.adm-cselect-btn')?.setAttribute('aria-expanded', 'false');
-          });
-        }
+        openWraps().forEach((w) => {
+          if (w.contains(e.target) || w._admMenu?.contains(e.target)) return;
+          w._admClose?.();
+        });
       });
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          document.querySelectorAll('.adm-cselect.open').forEach((w) => {
-            w.classList.remove('open');
-            w.querySelector('.adm-cselect-btn')?.setAttribute('aria-expanded', 'false');
-          });
-        }
+        if (e.key === 'Escape') openWraps().forEach((w) => w._admClose?.(true));
       });
+      // A re-render that removes an open select must not leave its list floating on the page.
+      if ('MutationObserver' in window) {
+        new MutationObserver(() => {
+          openWraps().forEach((w) => { if (!w.isConnected) w._admClose?.(); });
+          document.querySelectorAll('body > .adm-cselect-menu--float').forEach((m) => {
+            if (!openWraps().some((w) => w._admMenu === m)) m.remove();
+          });
+        }).observe(document.body, { childList: true, subtree: true });
+      }
     }
 
     sync();

@@ -63,7 +63,7 @@ const ROLES = {
     permissions: ['analytics.view', 'bookings.view', 'bookings.manage', 'schedules.view', 'support.view', 'support.reply']
   },
   driver: {
-    label: 'سائق معتمد',
+    label: 'سائق',
     color: '#fbbf24',
     builtin: true,
     permissions: ['driver.tasks', 'schedules.view', 'support.view', 'support.reply']
@@ -275,9 +275,75 @@ module.exports = function registerAdminSystem(app, options) {
   if (!adminUserCols.includes('driver_rank')) adminDb.exec("ALTER TABLE admin_users ADD COLUMN driver_rank TEXT DEFAULT ''");
   if (!adminUserCols.includes('phone')) adminDb.exec("ALTER TABLE admin_users ADD COLUMN phone TEXT DEFAULT ''");
   if (!adminUserCols.includes('assigned_car_id')) adminDb.exec("ALTER TABLE admin_users ADD COLUMN assigned_car_id TEXT DEFAULT ''");
+  if (!adminUserCols.includes('notify_prefs')) adminDb.exec("ALTER TABLE admin_users ADD COLUMN notify_prefs TEXT DEFAULT '{}'");
+  if (!adminUserCols.includes('perm_overrides')) adminDb.exec("ALTER TABLE admin_users ADD COLUMN perm_overrides TEXT DEFAULT '{}'");
+  if (!adminUserCols.includes('vehicle_info')) adminDb.exec("ALTER TABLE admin_users ADD COLUMN vehicle_info TEXT DEFAULT '{}'");
+  // Many-to-many driver ↔ car: each driver keeps an ordered list (first = main car); a car may appear for several drivers.
+  if (!adminUserCols.includes('driver_cars')) adminDb.exec("ALTER TABLE admin_users ADD COLUMN driver_cars TEXT DEFAULT '[]'");
+  if (!adminUserCols.includes('staff_notes')) adminDb.exec("ALTER TABLE admin_users ADD COLUMN staff_notes TEXT DEFAULT ''");
+  // One-time move of the old single car (+ its plate/colour) into the list, so nothing is lost.
+  for (const r of adminDb.prepare("SELECT id, assigned_car_id, vehicle_info FROM admin_users WHERE COALESCE(assigned_car_id, '') != '' AND COALESCE(driver_cars, '[]') IN ('', '[]')").all()) {
+    let v = {};
+    try { v = JSON.parse(r.vehicle_info || '{}') || {}; } catch {}
+    adminDb.prepare('UPDATE admin_users SET driver_cars = ? WHERE id = ?').run(JSON.stringify([{ carId: r.assigned_car_id, plate: v.plate || '', color: v.color || '', year: v.year || '', notes: v.notes || '' }]), r.id);
+  }
 
+  adminDb.exec(`
+    CREATE TABLE IF NOT EXISTS booking_forms (
+      id TEXT PRIMARY KEY,
+      slug TEXT UNIQUE NOT NULL,
+      title TEXT NOT NULL,
+      subtitle TEXT DEFAULT '',
+      badge TEXT DEFAULT 'VIP BOOKING',
+      hero_note TEXT DEFAULT '',
+      default_car TEXT DEFAULT '',
+      allowed_cars TEXT DEFAULT '[]',
+      payment_methods TEXT DEFAULT '["bank_transfer","cash_on_arrival","card_on_arrival"]',
+      show_airport_option INTEGER NOT NULL DEFAULT 1,
+      accent_color TEXT DEFAULT '#eebc45',
+      active INTEGER NOT NULL DEFAULT 1,
+      submissions_count INTEGER NOT NULL DEFAULT 0,
+      created_by TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+  `);
+  {
+    const formCols = adminDb.prepare('PRAGMA table_info(booking_forms)').all().map((c) => c.name);
+    if (!formCols.includes('settings')) adminDb.exec("ALTER TABLE booking_forms ADD COLUMN settings TEXT DEFAULT '{}'");
+    if (!formCols.includes('views_count')) adminDb.exec('ALTER TABLE booking_forms ADD COLUMN views_count INTEGER NOT NULL DEFAULT 0');
+    if (!formCols.includes('last_submission_at')) adminDb.exec("ALTER TABLE booking_forms ADD COLUMN last_submission_at TEXT DEFAULT ''");
+  }
+  adminDb.exec(`
+    CREATE TABLE IF NOT EXISTS admin_notifications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      title TEXT NOT NULL,
+      body TEXT DEFAULT '',
+      link_tab TEXT DEFAULT 'bookings',
+      ref_id TEXT DEFAULT '',
+      is_read INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_admin_notif_user ON admin_notifications(user_id, is_read, created_at);
+  `);
+  {
+    // Notifications carry a snapshot of the customer they are about (see resolveNotifCustomer).
+    const nCols = adminDb.prepare('PRAGMA table_info(admin_notifications)').all().map((c) => c.name);
+    if (!nCols.includes('customer_key')) adminDb.exec("ALTER TABLE admin_notifications ADD COLUMN customer_key TEXT DEFAULT ''");
+    if (!nCols.includes('meta')) adminDb.exec("ALTER TABLE admin_notifications ADD COLUMN meta TEXT DEFAULT '{}'");
+    adminDb.exec('CREATE INDEX IF NOT EXISTS idx_admin_notif_customer ON admin_notifications(customer_key, created_at)');
+    adminDb.exec('CREATE INDEX IF NOT EXISTS idx_admin_notif_ref ON admin_notifications(ref_id)');
+  }
+
+  // One shared connection, schema migrated once — previously every request opened a new
+  // connection and re-ran PRAGMA/ALTER checks (and never closed it).
+  let bookingDbConn = null;
   function getBookingDb() {
+    if (bookingDbConn) return bookingDbConn;
     const bdb = new DatabaseSync(bookingDbPath);
+    try { bdb.exec('PRAGMA busy_timeout = 4000'); } catch {}
     bdb.exec(`
       CREATE TABLE IF NOT EXISTS booking_requests (
         id TEXT PRIMARY KEY,
@@ -300,6 +366,9 @@ module.exports = function registerAdminSystem(app, options) {
     if (!cols.includes('dropoff_location')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN dropoff_location TEXT DEFAULT ''");
     if (!cols.includes('price_usd')) bdb.exec('ALTER TABLE booking_requests ADD COLUMN price_usd REAL DEFAULT 0');
     if (!cols.includes('driver_status')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN driver_status TEXT DEFAULT 'assigned'");
+    if (!cols.includes('extra_drivers')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN extra_drivers TEXT DEFAULT '[]'");
+    if (!cols.includes('extra_cars')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN extra_cars TEXT DEFAULT '[]'");
+    bookingDbConn = bdb;
     return bdb;
   }
 
@@ -371,7 +440,9 @@ module.exports = function registerAdminSystem(app, options) {
               ...base,
               label: String(v.label || base.label || k),
               color: /^#[0-9a-fA-F]{6}$/.test(String(v.color || '')) ? v.color : (base.color || '#eebc45'),
-              permissions: (k === 'developer' || k === 'super_admin') ? ['*'] : (Array.isArray(v.permissions) ? v.permissions : (base.permissions || []))
+              permissions: (k === 'developer' || k === 'super_admin') ? ['*'] : (Array.isArray(v.permissions) ? v.permissions : (base.permissions || [])),
+              // Role-wide notification defaults: { events: { key: bool } }; a missing key means "on".
+              notify: v.notify && typeof v.notify === 'object' ? v.notify : (base.notify || {})
             };
           }
         }
@@ -407,6 +478,67 @@ module.exports = function registerAdminSystem(app, options) {
     return out;
   }
 
+  // Per-member permission overrides on top of the role: { grant: [], revoke: [] }.
+  function parsePermOverrides(raw) {
+    let o = {};
+    try { o = JSON.parse(raw || '{}') || {}; } catch {}
+    const valid = (arr) => (Array.isArray(arr) ? [...new Set(arr.map(String))].filter((p) => ALL_PERMISSIONS.some((a) => a.id === p)) : []);
+    return { grant: valid(o.grant), revoke: valid(o.revoke) };
+  }
+
+  function effectivePermissions(role, overridesRaw, rolesMap = getRolesMap()) {
+    const base = rolesMap[role]?.permissions || ROLES[role]?.permissions || [];
+    if (base.includes('*')) return ['*'];
+    const o = parsePermOverrides(overridesRaw);
+    const set = new Set(base);
+    o.grant.forEach((p) => set.add(p));
+    o.revoke.forEach((p) => set.delete(p));
+    return [...set];
+  }
+
+  const EGPlate = require('./public/js/plate.js');
+  // The specific vehicle a driver drives: plate, colour, year and notes on top of the fleet model.
+  function parseVehicleInfo(raw) {
+    let v = {};
+    try { v = (typeof raw === 'string' ? JSON.parse(raw || '{}') : raw) || {}; } catch {}
+    const s = (x, n) => String(x ?? '').trim().slice(0, n);
+    const pl = EGPlate.parse(s(v.plate, 24));
+    return { plate: pl.error || !pl.canonical ? s(v.plate, 24) : pl.canonical, color: s(v.color, 30), year: s(v.year, 4).replace(/\D/g, ''), notes: s(v.notes, 200), unitId: s(v.unitId, 40) };
+  }
+
+  // A driver's cars: [{ carId, plate, color, year, notes }], first = main car. Falls back to the old single-car columns.
+  function parseDriverCars(raw, fallbackCarId = '', fallbackVehicle = '{}') {
+    let list = [];
+    try { list = (typeof raw === 'string' ? JSON.parse(raw || '[]') : raw) || []; } catch {}
+    if (!Array.isArray(list)) list = [];
+    const seen = new Set();
+    const out = [];
+    for (const c of list) {
+      const carId = String(c?.carId || '').trim().slice(0, 80);
+      if (!carId || seen.has(carId)) continue;
+      seen.add(carId);
+      out.push({ carId, ...parseVehicleInfo(c) });
+      if (out.length >= 12) break;
+    }
+    if (!out.length && fallbackCarId) out.push({ carId: fallbackCarId, ...parseVehicleInfo(fallbackVehicle) });
+    return out;
+  }
+  const userCars = (row) => parseDriverCars(row?.driver_cars, row?.assigned_car_id || '', row?.vehicle_info || '{}');
+
+  // Saves the list and keeps the legacy single-car columns (read by older screens) in step with the main car.
+  function writeDriverCars(userId, cars) {
+    const list = parseDriverCars(cars);
+    const main = list[0] || null;
+    adminDb.prepare('UPDATE admin_users SET driver_cars = ?, assigned_car_id = ?, vehicle_info = ? WHERE id = ?')
+      .run(JSON.stringify(list), main?.carId || '', JSON.stringify(main ? parseVehicleInfo(main) : {}), userId);
+    return list;
+  }
+
+  function userHasPerm(user, perm) {
+    const perms = Array.isArray(user?.permissions) ? user.permissions : [];
+    return perms.includes('*') || perms.includes(perm);
+  }
+
   dynamicRolesGetter = getRolesMap;
   dynamicRanksGetter = () => {
     const m = getDriverRanksMap();
@@ -419,7 +551,7 @@ module.exports = function registerAdminSystem(app, options) {
     const clean = String(email || '').trim().toLowerCase();
     if (!clean) return null;
     const row = adminDb.prepare(`
-      SELECT id, email, name, role, driver_rank, phone, assigned_car_id, active
+      SELECT id, email, name, role, driver_rank, phone, assigned_car_id, active, perm_overrides
       FROM admin_users
       WHERE lower(email) = ? AND active = 1
     `).get(clean);
@@ -436,7 +568,7 @@ module.exports = function registerAdminSystem(app, options) {
       driverRankLabel: ranksMap[row.driver_rank]?.label || '',
       phone: row.phone || '',
       assignedCarId: row.assigned_car_id || '',
-      permissions: rolesMap[row.role]?.permissions || []
+      permissions: effectivePermissions(row.role, row.perm_overrides, rolesMap)
     };
   }
 
@@ -447,7 +579,7 @@ module.exports = function registerAdminSystem(app, options) {
       const tHash = hashToken(rawToken);
       const nowIso = new Date().toISOString();
       const row = adminDb.prepare(`
-        SELECT s.token_hash, s.expires_at, u.id, u.email, u.name, u.role, u.driver_rank, u.phone, u.assigned_car_id, u.active
+        SELECT s.token_hash, s.expires_at, u.id, u.email, u.name, u.role, u.driver_rank, u.phone, u.assigned_car_id, u.active, u.perm_overrides
         FROM admin_sessions s
         JOIN admin_users u ON u.id = s.user_id
         WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1
@@ -465,7 +597,7 @@ module.exports = function registerAdminSystem(app, options) {
           driverRankLabel: ranksMap[row.driver_rank]?.label || '',
           phone: row.phone || '',
           assignedCarId: row.assigned_car_id || '',
-          permissions: rolesMap[row.role]?.permissions || [],
+          permissions: effectivePermissions(row.role, row.perm_overrides, rolesMap),
           tokenHash: row.token_hash
         };
       }
@@ -523,7 +655,7 @@ module.exports = function registerAdminSystem(app, options) {
 
   function requirePermission(perm) {
     return (req, res, next) => {
-      if (!req.adminUser || !hasPermission(req.adminUser.role, perm)) {
+      if (!req.adminUser || !userHasPerm(req.adminUser, perm)) {
         return res.status(403).json({ error: 'ليس لديك صلاحية لتنفيذ هذا الإجراء.' });
       }
       next();
@@ -687,6 +819,166 @@ module.exports = function registerAdminSystem(app, options) {
     next();
   });
 
+  // ===== Public site profile: company social accounts + the team roster shown on the home page =====
+  // Defaults are exactly what the static pages showed before this was editable.
+  const SITE_PROFILE_DEFAULT = {
+    social: {
+      whatsapp: '201142009426',
+      phone: '201142009426',
+      email: '',
+      instagram: '',
+      tiktok: 'https://www.tiktok.com/@mohamed.hassss',
+      snapchat: 'https://www.snapchat.com/add/mohamed.hassss',
+      x: '',
+      facebook: '',
+      youtube: '',
+      mapsUrl: 'https://www.google.com/maps/place/%D8%B4%D8%B1%D9%83%D8%A9+%D8%A7%D9%8A%D8%AA%D9%8A+%D8%A7%D9%8A%D8%AA+88+%D9%84%D8%AA%D8%A3%D8%AC%D9%8A%D8%B1+%D8%A7%D9%84%D8%B3%D9%8A%D8%A7%D8%B1%D8%A7%D8%AA+%D8%A8%D8%A7%D9%84%D8%B3%D8%A7%D8%A6%D9%82/@30.0528627,31.2092796,17z/data=!4m8!3m7!1s0x14584164f7f3d287:0x3ee8e704a6212013!8m2!3d30.0528627!4d31.2092796!9m1!1b1!16s%2Fg%2F11lcvlh_h5'
+    },
+    reviews: { rating: '4.8', count: '78' },
+    showFooterSocial: true,
+    rosterTitle: 'تواصل معنا مباشرة',
+    rosterLead: 'فريق الإدارة واستقبال المطار في خدمتك على مدار الساعة.',
+    roster: [
+      { id: 'mohamed', name: 'م. محمد حسن', role: '', phone: '201142009426', whatsapp: '201142009426', snapchat: 'https://www.snapchat.com/add/mohamed.hassss', tiktok: 'https://www.tiktok.com/@mohamed.hassss', instagram: '', avatar: '/assets/av-mohamed.jpg', visible: true, bookingContact: true },
+      { id: 'mustafa', name: 'م. مصطفى ربيع', role: '', phone: '201272501246', whatsapp: '201272501246', snapchat: 'https://www.snapchat.com/add/mustafa.rbee', tiktok: 'https://www.tiktok.com/@mostafa.sasa93', instagram: '', avatar: '/assets/av-mustafa.jpg', visible: true, bookingContact: true }
+    ]
+  };
+  const SOCIAL_KEYS = ['instagram', 'tiktok', 'snapchat', 'x', 'facebook', 'youtube', 'mapsUrl'];
+  // Platform kinds an admin can add. "number" values are digits (calls / WhatsApp), the rest https links.
+  const PLATFORM_TYPES = {
+    whatsapp: 'number', phone: 'number', email: 'email',
+    instagram: 'url', tiktok: 'url', snapchat: 'url', x: 'url', facebook: 'url', youtube: 'url', linkedin: 'url',
+    telegram: 'url', threads: 'url', pinterest: 'url', maps: 'url', website: 'url', custom: 'url'
+  };
+  const cleanEmail = (v) => (/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(String(v || '').trim()) ? String(v).trim().slice(0, 120) : '');
+  // One platform/link entry; returns null when the value does not fit its type.
+  function cleanPlatform(x, i) {
+    const type = PLATFORM_TYPES[x?.type] ? x.type : 'custom';
+    const kind = PLATFORM_TYPES[type];
+    const raw = x?.value ?? x?.url ?? '';
+    const value = kind === 'number' ? cleanDigits(raw) : kind === 'email' ? cleanEmail(raw) : cleanUrl(raw);
+    if (!value) return null;
+    return {
+      id: String(x?.id || `p${i}`).replace(/[^\w-]/g, '').slice(0, 32) || `p${i}`,
+      type,
+      label: String(x?.label || '').trim().slice(0, 40),
+      value,
+      visible: x?.visible !== false
+    };
+  }
+  const cleanPlatforms = (list, max) => (Array.isArray(list) ? list : []).slice(0, max).map(cleanPlatform).filter(Boolean);
+  const cleanUrl = (v) => {
+    const s = String(v || '').trim().slice(0, 600);
+    return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s : '';
+  };
+  const cleanDigits = (v) => String(v || '').replace(/\D/g, '').slice(0, 15);
+  const cleanAvatar = (v) => {
+    const s = String(v || '').trim();
+    return /^\/assets\/[\w./-]+\.(?:jpe?g|png|webp)(?:\?v=\d+)?$/i.test(s) && !s.includes('..') ? s : cleanUrl(s);
+  };
+  // v1 stored fixed fields (social.{instagram,...}, roster[].{whatsapp,snapchat,...}); v2 stores ordered,
+  // free-form lists. Old data is converted on read so nothing saved before is lost.
+  function upgradeSiteProfile(p = {}) {
+    if (p.v === 2) return p;
+    const s = p.social || {};
+    const platforms = [];
+    if (s.whatsapp) platforms.push({ id: 'whatsapp', type: 'whatsapp', value: s.whatsapp, visible: false });
+    if (s.phone) platforms.push({ id: 'phone', type: 'phone', value: s.phone, visible: false });
+    for (const k of ['instagram', 'tiktok', 'snapchat', 'x', 'facebook', 'youtube']) if (s[k]) platforms.push({ id: k, type: k, value: s[k], visible: true });
+    if (s.email) platforms.push({ id: 'email', type: 'email', value: s.email, visible: true });
+    return {
+      ...p,
+      v: 2,
+      fabWhatsapp: s.whatsapp || '',
+      mapsUrl: s.mapsUrl || '',
+      platforms,
+      roster: (Array.isArray(p.roster) ? p.roster : []).map((m) => ({
+        ...m,
+        links: Array.isArray(m.links) ? m.links : [
+          m.phone && { id: 'call', type: 'phone', value: m.phone },
+          m.whatsapp && { id: 'wa', type: 'whatsapp', value: m.whatsapp },
+          ...['snapchat', 'tiktok', 'instagram'].map((k) => m[k] && { id: k, type: k, value: m[k] })
+        ].filter(Boolean)
+      }))
+    };
+  }
+  function cleanSiteProfile(input = {}) {
+    const d = SITE_PROFILE_DEFAULT;
+    const p = upgradeSiteProfile(input);
+    const roster = (Array.isArray(p.roster) ? p.roster : []).slice(0, 20).map((m, i) => ({
+      id: String(m.id || `m${i}`).replace(/[^\w-]/g, '').slice(0, 32) || `m${i}`,
+      name: String(m.name || '').trim().slice(0, 60),
+      role: String(m.role || '').trim().slice(0, 60),
+      phone: cleanDigits(m.phone),
+      avatar: cleanAvatar(m.avatar),
+      visible: m.visible !== false,
+      bookingContact: m.bookingContact !== false,
+      links: cleanPlatforms(m.links, 12)
+    })).filter((m) => m.name);
+    const rating = String(p.reviews?.rating ?? '').trim().replace(/[^\d.]/g, '').slice(0, 4);
+    const count = String(p.reviews?.count ?? '').trim().replace(/\D/g, '').slice(0, 7);
+    return {
+      v: 2,
+      platforms: cleanPlatforms(p.platforms, 30),
+      fabWhatsapp: cleanDigits(p.fabWhatsapp),
+      mapsUrl: cleanUrl(p.mapsUrl),
+      reviews: { rating, count },
+      showFooterSocial: p.showFooterSocial !== false,
+      rosterTitle: String(p.rosterTitle ?? d.rosterTitle).trim().slice(0, 80),
+      rosterLead: String(p.rosterLead ?? d.rosterLead).trim().slice(0, 200),
+      roster
+    };
+  }
+  function readSiteProfile() {
+    try {
+      const row = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'site_profile'").get();
+      if (row) return { ...cleanSiteProfile(JSON.parse(row.value || '{}')), customized: true };
+    } catch {}
+    return { ...cleanSiteProfile(SITE_PROFILE_DEFAULT), customized: false };
+  }
+  app.locals.eeReadSiteProfile = readSiteProfile;
+
+  app.get('/api/site-profile', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const p = readSiteProfile();
+    res.json({ ...p, roster: p.roster.filter((m) => m.visible) });
+  });
+
+  app.get('/api/admin/site-profile', requireAuth, requirePermission('settings.view'), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, profile: readSiteProfile(), defaults: SITE_PROFILE_DEFAULT });
+  });
+
+  app.put('/api/admin/site-profile', verifySameOrigin, requireAuth, requirePermission('settings.edit'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const clean = cleanSiteProfile(req.body || {});
+    adminDb.prepare('INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+      .run('site_profile', JSON.stringify(clean), new Date().toISOString());
+    logAudit(req, req.adminUser, 'site.profile_save', 'site_profile', `${clean.roster.length} عضو في الواجهة`);
+    res.json({ ok: true, profile: { ...clean, customized: true } });
+  });
+
+  app.delete('/api/admin/site-profile', verifySameOrigin, requireAuth, requirePermission('settings.edit'), (req, res) => {
+    adminDb.prepare("DELETE FROM site_settings WHERE key = 'site_profile'").run();
+    logAudit(req, req.adminUser, 'site.profile_reset', 'site_profile', 'استعادة القيم الأصلية');
+    res.json({ ok: true, profile: readSiteProfile() });
+  });
+
+  app.post('/api/admin/site-profile/avatar', verifySameOrigin, requireAuth, requirePermission('settings.edit'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const m = String(req.body?.dataUrl || '').match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/i);
+    if (!m) return res.status(400).json({ error: 'صيغة الصورة غير مدعومة (JPG/PNG/WebP فقط).' });
+    const buf = Buffer.from(m[2], 'base64');
+    if (!buf.length || buf.length > 700 * 1024) return res.status(400).json({ error: 'الصورة كبيرة جداً.' });
+    const ext = m[1].toLowerCase() === 'png' ? 'png' : m[1].toLowerCase() === 'webp' ? 'webp' : 'jpg';
+    const dir = path.join(publicDir, 'assets', 'team');
+    fs.mkdirSync(dir, { recursive: true });
+    const fname = `${crypto.randomBytes(8).toString('hex')}.${ext}`;
+    fs.writeFileSync(path.join(dir, fname), buf);
+    logAudit(req, req.adminUser, 'site.avatar_upload', fname, '');
+    res.json({ ok: true, url: `/assets/team/${fname}` });
+  });
+
   // ===== First-Party Website Analytics Tracker =====
   const TRACKED_PAGES = new Set(['/', '/fleet', '/comfort', '/travel-to-cairo', '/cairo-map', '/advisor', '/booking', '/refund-policy', '/account', '/support']);
   const geoIpCache = new Map();
@@ -815,24 +1107,29 @@ module.exports = function registerAdminSystem(app, options) {
       if (devices[r.deviceType] !== undefined) devices[r.deviceType] = r.visits;
     }
 
-    const trendRows = adminDb.prepare(`
-      SELECT substr(created_at, 1, 10) AS day,
-             COUNT(*) AS visits,
-             COUNT(DISTINCT (CASE WHEN COALESCE(session_id,'') <> '' THEN session_id ELSE visitor_hash END || '|' || substr(created_at,1,13))) AS visitEntries,
-             COUNT(DISTINCT visitor_hash) AS uniqueVisitors
-      FROM site_visits
-      WHERE created_at >= ?
-      GROUP BY substr(created_at, 1, 10)
-      ORDER BY day ASC
-    `).all(new Date(trendStart).toISOString());
-    const trendMap = new Map(trendRows.map((r) => [r.day, r]));
-    const dailyTrend = [];
-    for (let i = 0; i < 14; i++) {
-      const d = new Date(trendStart + i * 86400000).toISOString().slice(0, 10);
-      const hit = trendMap.get(d);
-      dailyTrend.push({ day: d, pageViews: hit?.visits || 0, visits: hit?.visits || 0, visitEntries: hit?.visitEntries || 0, uniqueVisitors: hit?.uniqueVisitors || 0 });
+    // Days follow Cairo time (the site's audience), not UTC, so "today" and the last bar agree with the clock people see.
+    const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' });
+    const cairoDay = (ms) => dayFmt.format(new Date(ms));
+    const todayCairo = cairoDay(now);
+    const [ty, tm, td] = todayCairo.split('-').map(Number);
+    const dayList = [];
+    for (let i = 13; i >= 0; i--) dayList.push(new Date(Date.UTC(ty, tm - 1, td - i)).toISOString().slice(0, 10));
+    const buckets = new Map(dayList.map((d) => [d, { views: 0, entries: new Set(), uniq: new Set() }]));
+    const trendFrom = new Date(Date.parse(`${dayList[0]}T00:00:00Z`) - 4 * 3600000).toISOString();
+    for (const r of adminDb.prepare('SELECT created_at, session_id, visitor_hash FROM site_visits WHERE created_at >= ? ORDER BY id DESC LIMIT 300000').iterate(trendFrom)) {
+      const ms = Date.parse(r.created_at);
+      if (!Number.isFinite(ms)) continue;
+      const b = buckets.get(cairoDay(ms));
+      if (!b) continue;
+      b.views += 1;
+      b.entries.add(`${r.session_id || r.visitor_hash}|${String(r.created_at).slice(0, 13)}`);
+      b.uniq.add(r.visitor_hash);
     }
-
+    const dailyTrend = dayList.map((d) => {
+      const b = buckets.get(d);
+      return { day: d, pageViews: b.views, visits: b.views, visitEntries: b.entries.size, uniqueVisitors: b.uniq.size, isToday: d === todayCairo };
+    });
+    const todayRow = dailyTrend[dailyTrend.length - 1];
     const recentVisits = adminDb.prepare(`
       SELECT path, country_code AS countryCode, country_name AS countryName, city, device_type AS deviceType, created_at AS createdAt
       FROM site_visits
@@ -846,7 +1143,8 @@ module.exports = function registerAdminSystem(app, options) {
 
     res.json({
       ok: true,
-      totals: { allVisits, todayVisits, weekVisits, uniqueVisitors, todayUnique, visitEntries, todayVisitEntries, customersCount },
+      totals: { allVisits, todayVisits: todayRow.pageViews, weekVisits, uniqueVisitors, todayUnique: todayRow.uniqueVisitors, visitEntries, todayVisitEntries: todayRow.visitEntries, customersCount },
+      timezone: 'Africa/Cairo',
       topCountries,
       worldCountries,
       topPages,
@@ -1043,8 +1341,8 @@ module.exports = function registerAdminSystem(app, options) {
         email: user.email,
         name: user.name,
         role: user.role,
-        roleLabel: ROLES[user.role]?.label || user.role,
-        permissions: ROLES[user.role]?.permissions || []
+        roleLabel: getRolesMap()[user.role]?.label || user.role,
+        permissions: effectivePermissions(user.role, user.perm_overrides)
       }
     });
   });
@@ -1261,20 +1559,18 @@ module.exports = function registerAdminSystem(app, options) {
   app.get('/api/admin/overview', requireAuth, requirePermission('analytics.view'), (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const bdb = getBookingDb();
-    const bookingRows = bdb.prepare('SELECT id, created_at, confirmed_at, status, details FROM booking_requests ORDER BY created_at DESC').all();
-    const stats = { total: bookingRows.length, pending: 0, contacted: 0, confirmed: 0, cancelled: 0 };
-    const recentBookings = bookingRows.slice(0, 6).map((r) => {
-      const st = r.status || (r.confirmed_at ? 'confirmed' : 'pending');
-      if (stats[st] !== undefined) stats[st] += 1;
+    // Counts are aggregated in SQL instead of loading and parsing every booking.
+    const stats = { total: 0, pending: 0, contacted: 0, confirmed: 0, completed: 0, cancelled: 0 };
+    const statusExpr = "COALESCE(NULLIF(status, ''), CASE WHEN confirmed_at IS NOT NULL AND confirmed_at != '' THEN 'confirmed' ELSE 'pending' END)";
+    for (const row of bdb.prepare(`SELECT ${statusExpr} AS st, COUNT(*) AS cnt FROM booking_requests GROUP BY st`).all()) {
+      stats.total += Number(row.cnt) || 0;
+      if (stats[row.st] !== undefined) stats[row.st] += Number(row.cnt) || 0;
+    }
+    const recentBookings = bdb.prepare(`SELECT id, created_at, ${statusExpr} AS st, details, car_name FROM booking_requests ORDER BY created_at DESC LIMIT 6`).all().map((r) => {
       let parsed = {};
       try { parsed = JSON.parse(r.details); } catch {}
-      return { id: r.id, createdAt: r.created_at, status: st, name: parsed.name || 'عميل', phone: parsed.phone || '' };
+      return { id: r.id, createdAt: r.created_at, status: r.st, name: parsed.name || 'عميل', phone: parsed.phone || '', carName: r.car_name || parsed.car || '' };
     });
-    for (let i = 6; i < bookingRows.length; i++) {
-      const r = bookingRows[i];
-      const st = r.status || (r.confirmed_at ? 'confirmed' : 'pending');
-      if (stats[st] !== undefined) stats[st] += 1;
-    }
 
     const fleet = readEditableJson(path.join(editableDataDir, 'fleet.json'), { cars: [] });
     const locations = readEditableJson(path.join(editableDataDir, 'locations.json'), { points: [] });
@@ -1371,11 +1667,6 @@ module.exports = function registerAdminSystem(app, options) {
     });
 
     const bdb = getBookingDb();
-    try {
-      const cols = bdb.prepare('PRAGMA table_info(booking_requests)').all().map((c) => c.name);
-      if (!cols.includes('extra_drivers')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN extra_drivers TEXT DEFAULT '[]'");
-      if (!cols.includes('extra_cars')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN extra_cars TEXT DEFAULT '[]'");
-    } catch {}
     const extraDriversJson = Array.isArray(b.extraDriverIds)
       ? JSON.stringify(b.extraDriverIds.map((did) => {
           const d = adminDb.prepare('SELECT id, name, driver_rank FROM admin_users WHERE id = ?').get(String(did || '').trim());
@@ -1437,11 +1728,6 @@ module.exports = function registerAdminSystem(app, options) {
     const dropoffLocation = b.dropoffLocation !== undefined ? String(b.dropoffLocation).trim().slice(0, 200) : (existing.dropoff_location || '');
     const priceUsd = b.priceUsd !== undefined ? Math.max(0, Number(b.priceUsd) || 0) : (Number(existing.price_usd) || 0);
     const driverStatus = b.driverStatus !== undefined ? b.driverStatus : (existing.driver_status || 'assigned');
-    try {
-      const cols = bdb.prepare('PRAGMA table_info(booking_requests)').all().map((c) => c.name);
-      if (!cols.includes('extra_drivers')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN extra_drivers TEXT DEFAULT '[]'");
-      if (!cols.includes('extra_cars')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN extra_cars TEXT DEFAULT '[]'");
-    } catch {}
     let extraDriversJson = existing.extra_drivers || '[]';
     if (Array.isArray(b.extraDriverIds)) {
       const drvs = b.extraDriverIds.map((did) => {
@@ -1485,6 +1771,18 @@ module.exports = function registerAdminSystem(app, options) {
     );
 
     logAudit(req, req.adminUser, 'bookings.update', id, `الحالة: ${nextStatus}${driverName ? ` | السائق: ${driverName}` : ''}`);
+    if (nextStatus !== existing.status || driverStatus !== existing.driver_status) {
+      const STATUS_AR = { pending: 'قيد المراجعة', contacted: 'تم التواصل', confirmed: 'مؤكد', completed: 'مكتمل', cancelled: 'ملغي' };
+      dispatchAdminNotification({
+        eventType: 'booking_status',
+        title: `تحديث حالة الحجز #${id.slice(0, 8)}`,
+        body: `تم تحديث الحالة إلى: ${STATUS_AR[nextStatus] || nextStatus}${driverName ? ` · السائق: ${driverName}` : ''} بواسطة ${req.adminUser.name}`,
+        linkTab: 'bookings',
+        refId: id,
+        actorId: req.adminUser.id,
+        actorName: req.adminUser.name
+      });
+    }
     // Automatic branded email notifications on booking confirmation or driver assignment
     const sendMail = app.locals.eeSendCustomerEmail;
     if (typeof sendMail === 'function') {
@@ -1512,14 +1810,19 @@ module.exports = function registerAdminSystem(app, options) {
     res.json({ ok: true, id, status: nextStatus, staffNotes: nextNotes, driverId, driverName, carId, carName, driverStatus });
   });
 
-  app.get('/api/admin/drivers', requireAuth, (_req, res) => {
+  app.get('/api/admin/drivers', requireAuth, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    const canSee = ['bookings.view', 'schedules.view', 'users.view', 'support.view'].some((p) => userHasPerm(req.adminUser, p));
+    if (!canSee) return res.status(403).json({ error: 'ليس لديك صلاحية لعرض قائمة السائقين.' });
+    // Contact details only for staff who manage operations or the team — not for drivers.
+    const showContact = ['bookings.manage', 'schedules.manage', 'users.view'].some((p) => userHasPerm(req.adminUser, p));
     const rows = adminDb.prepare(`
-      SELECT id, email, name, role, driver_rank, phone, assigned_car_id
+      SELECT id, email, name, role, driver_rank, phone, assigned_car_id, vehicle_info, driver_cars, driver_availability
       FROM admin_users
       WHERE active = 1 AND (role = 'driver' OR driver_rank != '')
       ORDER BY name ASC
     `).all();
+    const fleetCars = readEditableJson(fleetPath, { cars: [] }).cars || [];
     const bdb = getBookingDb();
     const counts = new Map();
     try {
@@ -1530,28 +1833,118 @@ module.exports = function registerAdminSystem(app, options) {
       ok: true,
       drivers: rows.map((u) => ({
         id: u.id,
-        email: u.email,
+        email: showContact ? u.email : '',
         name: u.name,
-        phone: u.phone || '',
-        driverRank: u.driver_rank || 'certified_driver',
-        driverRankLabel: DRIVER_RANKS[u.driver_rank] || DRIVER_RANKS.certified_driver,
+        phone: showContact ? (u.phone || '') : '',
+        driverRank: u.driver_rank || '',
+        driverRankLabel: (u.driver_rank && getDriverRanksMap()[u.driver_rank]?.label) || '',
         assignedCarId: u.assigned_car_id || '',
+        assignedCarName: fleetCars.find((c) => c.id === u.assigned_car_id)?.name || '',
+        vehicle: parseVehicleInfo(u.vehicle_info),
+        cars: userCars(u).map((c) => ({ ...c, name: fleetCars.find((f) => f.id === c.carId)?.name || c.carId })),
+        availability: u.driver_availability || 'available',
         activeTasks: counts.get(u.id) || 0
       }))
     });
   });
 
+  // ===== Team tasks (calendar) — internal to-dos shown next to bookings =====
+  adminDb.exec(`
+    CREATE TABLE IF NOT EXISTS team_tasks (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      notes TEXT DEFAULT '',
+      kind TEXT DEFAULT 'task',
+      due_date TEXT DEFAULT '',
+      due_time TEXT DEFAULT '',
+      assignee_id TEXT DEFAULT '',
+      done INTEGER NOT NULL DEFAULT 0,
+      created_by TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_team_tasks_due ON team_tasks(due_date);
+  `);
+  const TEAM_TASK_KINDS = ['task', 'maintenance', 'meeting', 'reminder'];
+  const canViewTeamTasks = (u) => ['schedules.view', 'bookings.view'].some((p) => userHasPerm(u, p));
+  const canManageTeamTasks = (u) => ['schedules.manage', 'bookings.manage'].some((p) => userHasPerm(u, p));
+  function cleanTeamTask(b = {}, prev = {}) {
+    const pick = (k, fb) => (b[k] !== undefined ? b[k] : fb);
+    const date = String(pick('dueDate', prev.due_date || '')).trim();
+    const time = String(pick('dueTime', prev.due_time || '')).trim();
+    return {
+      title: String(pick('title', prev.title || '')).trim().slice(0, 140),
+      notes: String(pick('notes', prev.notes || '')).trim().slice(0, 1000),
+      kind: TEAM_TASK_KINDS.includes(pick('kind', prev.kind)) ? pick('kind', prev.kind) : 'task',
+      due_date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '',
+      due_time: /^\d{2}:\d{2}$/.test(time) ? time : '',
+      assignee_id: String(pick('assigneeId', prev.assignee_id || '')).trim().slice(0, 80),
+      done: pick('done', Boolean(prev.done)) ? 1 : 0
+    };
+  }
+  function mapTeamTask(r, names) {
+    return {
+      id: r.id, title: r.title, notes: r.notes || '', kind: r.kind || 'task',
+      dueDate: r.due_date || '', dueTime: r.due_time || '',
+      assigneeId: r.assignee_id || '', assigneeName: names.get(r.assignee_id) || '',
+      done: Boolean(r.done), createdBy: names.get(r.created_by) || '', createdAt: r.created_at, updatedAt: r.updated_at
+    };
+  }
+  const staffNames = () => new Map(adminDb.prepare('SELECT id, name FROM admin_users').all().map((u) => [u.id, u.name]));
+
+  app.get('/api/admin/team-tasks', requireAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!canViewTeamTasks(req.adminUser)) return res.status(403).json({ error: 'ليس لديك صلاحية لعرض المهام.' });
+    const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || '')) ? req.query.from : '0000-00-00';
+    const to = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.to || '')) ? req.query.to : '9999-12-31';
+    const rows = adminDb.prepare("SELECT * FROM team_tasks WHERE due_date = '' OR (due_date >= ? AND due_date <= ?) ORDER BY due_date, due_time LIMIT 500").all(from, to);
+    const names = staffNames();
+    res.json({ ok: true, tasks: rows.map((r) => mapTeamTask(r, names)), canManage: canManageTeamTasks(req.adminUser) });
+  });
+
+  app.post('/api/admin/team-tasks', verifySameOrigin, requireAuth, (req, res) => {
+    if (!canManageTeamTasks(req.adminUser)) return res.status(403).json({ error: 'ليس لديك صلاحية لإضافة المهام.' });
+    const t = cleanTeamTask(req.body || {});
+    if (!t.title) return res.status(400).json({ error: 'عنوان المهمة مطلوب.' });
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    adminDb.prepare('INSERT INTO team_tasks (id, title, notes, kind, due_date, due_time, assignee_id, done, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, t.title, t.notes, t.kind, t.due_date, t.due_time, t.assignee_id, t.done, req.adminUser.id, now, now);
+    logAudit(req, req.adminUser, 'team_tasks.create', t.title, `${t.due_date} ${t.due_time}`.trim());
+    res.json({ ok: true, task: mapTeamTask(adminDb.prepare('SELECT * FROM team_tasks WHERE id = ?').get(id), staffNames()) });
+  });
+
+  app.patch('/api/admin/team-tasks/:id', verifySameOrigin, requireAuth, (req, res) => {
+    const prev = adminDb.prepare('SELECT * FROM team_tasks WHERE id = ?').get(String(req.params.id || ''));
+    if (!prev) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+    // The assignee may tick their own task as done even without manage rights.
+    const onlyDone = Object.keys(req.body || {}).every((k) => k === 'done');
+    if (!canManageTeamTasks(req.adminUser) && !(onlyDone && prev.assignee_id === req.adminUser.id)) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية لتعديل المهام.' });
+    }
+    const t = cleanTeamTask(req.body || {}, prev);
+    if (!t.title) return res.status(400).json({ error: 'عنوان المهمة مطلوب.' });
+    adminDb.prepare('UPDATE team_tasks SET title = ?, notes = ?, kind = ?, due_date = ?, due_time = ?, assignee_id = ?, done = ?, updated_at = ? WHERE id = ?')
+      .run(t.title, t.notes, t.kind, t.due_date, t.due_time, t.assignee_id, t.done, new Date().toISOString(), prev.id);
+    logAudit(req, req.adminUser, 'team_tasks.update', t.title, t.done ? 'منجزة' : `${t.due_date} ${t.due_time}`.trim());
+    res.json({ ok: true, task: mapTeamTask(adminDb.prepare('SELECT * FROM team_tasks WHERE id = ?').get(prev.id), staffNames()) });
+  });
+
+  app.delete('/api/admin/team-tasks/:id', verifySameOrigin, requireAuth, (req, res) => {
+    if (!canManageTeamTasks(req.adminUser)) return res.status(403).json({ error: 'ليس لديك صلاحية لحذف المهام.' });
+    const prev = adminDb.prepare('SELECT id, title FROM team_tasks WHERE id = ?').get(String(req.params.id || ''));
+    if (!prev) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+    adminDb.prepare('DELETE FROM team_tasks WHERE id = ?').run(prev.id);
+    logAudit(req, req.adminUser, 'team_tasks.delete', prev.title, '');
+    res.json({ ok: true });
+  });
+
   app.get('/api/admin/schedules', requireAuth, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    if (!hasPermission(req.adminUser.role, 'schedules.view') && !hasPermission(req.adminUser.role, 'bookings.view')) {
+    if (!userHasPerm(req.adminUser, 'schedules.view') && !userHasPerm(req.adminUser, 'bookings.view')) {
       return res.status(403).json({ error: 'ليس لديك صلاحية لعرض الجداول والمهام.' });
     }
     const bdb = getBookingDb();
-    try {
-      const cols = bdb.prepare('PRAGMA table_info(booking_requests)').all().map((c) => c.name);
-      if (!cols.includes('extra_drivers')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN extra_drivers TEXT DEFAULT '[]'");
-      if (!cols.includes('extra_cars')) bdb.exec("ALTER TABLE booking_requests ADD COLUMN extra_cars TEXT DEFAULT '[]'");
-    } catch {}
     const isDriver = req.adminUser.role === 'driver';
     const sql = isDriver
       ? `SELECT * FROM booking_requests WHERE (driver_id = ? OR extra_drivers LIKE ?) AND status != 'cancelled' ORDER BY CASE WHEN pickup_date = '' THEN 1 ELSE 0 END, pickup_date ASC, pickup_time ASC, created_at DESC LIMIT 200`
@@ -1602,7 +1995,7 @@ module.exports = function registerAdminSystem(app, options) {
 
   app.patch('/api/admin/driver-tasks/:id', verifySameOrigin, requireAuth, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    if (!hasPermission(req.adminUser.role, 'driver.tasks') && !hasPermission(req.adminUser.role, 'bookings.manage')) {
+    if (!userHasPerm(req.adminUser, 'driver.tasks') && !userHasPerm(req.adminUser, 'bookings.manage')) {
       return res.status(403).json({ error: 'ليس لديك صلاحية لتحديث حالة المهمة.' });
     }
     const id = String(req.params.id || '').trim();
@@ -1659,10 +2052,75 @@ module.exports = function registerAdminSystem(app, options) {
     return slots;
   }
 
+  // ===== Fleet units: every model can have several physical cars, each with its own plate / colour / status =====
+  const UNIT_STATUSES = ['available', 'in_service', 'maintenance', 'out'];
+  const cleanDay = (x) => { const v = String(x ?? '').trim().slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; };
+  function cleanUnits(raw, fallbackYear = '') {
+    if (!Array.isArray(raw)) return null;
+    const s = (x, n) => String(x ?? '').trim().slice(0, n);
+    const seen = new Set();
+    const out = [];
+    for (const u of raw.slice(0, 200)) {
+      if (!u || typeof u !== 'object') continue;
+      let id = s(u.id, 40).replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!id || seen.has(id)) id = `u${crypto.randomBytes(5).toString('hex')}`;
+      seen.add(id);
+      out.push({
+        id,
+        plate: (() => { const pl = EGPlate.parse(s(u.plate, 24)); return pl.error || !pl.canonical ? s(u.plate, 24) : pl.canonical; })(),
+        color: s(u.color, 30),
+        year: s(u.year || fallbackYear, 4).replace(/\D/g, ''),
+        status: UNIT_STATUSES.includes(u.status) ? u.status : 'available',
+        vin: s(u.vin, 32),
+        mileageKm: Math.max(0, Math.min(5000000, Math.round(Number(u.mileageKm) || 0))),
+        insuranceUntil: cleanDay(u.insuranceUntil),
+        serviceDue: cleanDay(u.serviceDue),
+        notes: s(u.notes, 300)
+      });
+    }
+    return out;
+  }
+  // Plates must be valid Egyptian plates (an unchanged legacy value is tolerated) and unique across the whole fleet.
+  function checkUnitPlates(units, allCars, carId) {
+    const prev = new Map(((allCars.find((c) => c.id === carId) || {}).units || []).map((u) => [u.id, u.plate]));
+    const seen = new Map();
+    for (const c of allCars) if (c.id !== carId) for (const u of c.units || []) if (u.plate) seen.set(EGPlate.key(u.plate), c.name);
+    for (const u of units) {
+      if (!u.plate) continue;
+      const pl = EGPlate.parse(u.plate);
+      if (pl.error && prev.get(u.id) !== u.plate) return { status: 400, error: `اللوحة «${u.plate}»: ${pl.error}` };
+      const k = EGPlate.key(u.plate);
+      if (seen.has(k)) return { status: 409, error: `اللوحة ${pl.canonical || u.plate} مسجلة مسبقاً${seen.get(k) === true ? ' في نفس السيارة' : ` على ${seen.get(k)}`}.` };
+      seen.set(k, true);
+    }
+    return null;
+  }  // Drivers that use each unit: linked by unitId, or by the same plate on the same model.
+  function unitDriversMap(cars) {
+    const map = new Map();
+    let rows = [];
+    try { rows = adminDb.prepare("SELECT id, name, driver_cars, assigned_car_id, vehicle_info FROM admin_users WHERE active = 1 AND (driver_cars != '' OR assigned_car_id != '')").all(); } catch {}
+    for (const r of rows) {
+      for (const dc of userCars(r)) {
+        const car = cars.find((c) => c.id === dc.carId);
+        if (!car) continue;
+        const unit = (car.units || []).find((u) => (dc.unitId && u.id === dc.unitId) || (!dc.unitId && dc.plate && u.plate && EGPlate.key(u.plate) === EGPlate.key(dc.plate)));
+        if (!unit) continue;
+        const k = `${car.id}:${unit.id}`;
+        if (!map.has(k)) map.set(k, []);
+        map.get(k).push({ id: r.id, name: r.name });
+      }
+    }
+    return map;
+  }
+  function fleetCarOut(c) {
+    const units = Array.isArray(c.units) ? c.units : [];
+    return { ...c, units, quantity: units.length, availableCount: units.filter((u) => u.status === 'available').length, gallerySlots: getCarGalleryMap(c.id) };
+  }
   app.get('/api/admin/fleet', requireAuth, requirePermission('fleet.view'), (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const data = readEditableJson(fleetPath, { categories: [], cars: [] });
-    const cars = (data.cars || []).map((c) => ({ ...c, gallerySlots: getCarGalleryMap(c.id) }));
+    const dmap = unitDriversMap(data.cars || []);
+    const cars = (data.cars || []).map((c) => { const o = fleetCarOut(c); o.units = o.units.map((u) => ({ ...u, drivers: dmap.get(`${c.id}:${u.id}`) || [] })); return o; });
     res.json({ ok: true, categories: data.categories || [], cars });
   });
 
@@ -1702,12 +2160,15 @@ module.exports = function registerAdminSystem(app, options) {
       } : undefined,
       description: String(body.description || '').trim(),
       featured: Boolean(body.featured),
-      hidden: Boolean(body.hidden)
+      hidden: Boolean(body.hidden),
+      units: cleanUnits(body.units, String(body.year || '').trim()) || []
     };
+    const plateErr = checkUnitPlates(car.units, data.cars || [], car.id);
+    if (plateErr) return res.status(plateErr.status).json({ error: plateErr.error });
     data.cars = [car, ...(data.cars || [])];
     atomicWriteJson(fleetPath, data);
     logAudit(req, req.adminUser, 'fleet.create', car.id, car.name);
-    res.json({ ok: true, car: { ...car, gallerySlots: getCarGalleryMap(car.id) } });
+    res.json({ ok: true, car: fleetCarOut(car) });
   });
 
   app.post('/api/admin/fleet/reorder', verifySameOrigin, requireAuth, requirePermission('fleet.edit'), (req, res) => {
@@ -1866,6 +2327,12 @@ module.exports = function registerAdminSystem(app, options) {
         ? body.perks.map((p) => String(p).trim()).filter(Boolean)
         : String(body.perks).split('\n').map((p) => p.trim()).filter(Boolean);
     }
+    const nextUnits = body.units !== undefined ? cleanUnits(body.units, updated.year) : null;
+    if (nextUnits) {
+      const plateErr = checkUnitPlates(nextUnits, data.cars || [], id);
+      if (plateErr) return res.status(plateErr.status).json({ error: plateErr.error });
+      updated.units = nextUnits;
+    }
     if (body.modeNotes !== undefined && typeof body.modeNotes === 'object') {
       updated.modeNotes = {
         airport: String(body.modeNotes.airport || '').trim(),
@@ -1876,7 +2343,7 @@ module.exports = function registerAdminSystem(app, options) {
     data.cars[idx] = updated;
     atomicWriteJson(fleetPath, data);
     logAudit(req, req.adminUser, 'fleet.update', id, updated.name);
-    res.json({ ok: true, car: updated });
+    res.json({ ok: true, car: fleetCarOut(updated) });
   });
 
   app.delete('/api/admin/fleet/:id', verifySameOrigin, requireAuth, requirePermission('fleet.edit'), (req, res) => {
@@ -2144,7 +2611,16 @@ module.exports = function registerAdminSystem(app, options) {
       const row = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'custom_roles'").get();
       if (row) saved = JSON.parse(row.value || '{}');
     } catch {}
-    saved[id] = { label, color, permissions };
+    // Keep the role's notification defaults unless this request sends new ones.
+    const prevNotify = saved[id]?.notify || getRolesMap()[id]?.notify || {};
+    let notify = prevNotify;
+    if (req.body?.notify && typeof req.body.notify === 'object') {
+      const events = {};
+      const src = req.body.notify.events || {};
+      for (const k of NOTIF_EVENT_KEYS) if (typeof src[k] === 'boolean') events[k] = src[k];
+      notify = { events };
+    }
+    saved[id] = { label, color, permissions, notify };
     adminDb.prepare('INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
       .run('custom_roles', JSON.stringify(saved), new Date().toISOString());
     logAudit(req, req.adminUser, 'rbac.role_save', id, `${label} (${permissions.length} صلاحية)`);
@@ -2189,6 +2665,22 @@ module.exports = function registerAdminSystem(app, options) {
     res.json({ ok: true });
   });
 
+  // New order of the ranks list: priority becomes the position (1 = first).
+  app.post('/api/admin/rbac/driver-ranks-order', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
+    const order = Array.isArray(req.body?.order) ? req.body.order.map(String) : [];
+    const map = getDriverRanksMap();
+    let saved = {};
+    try {
+      const row = adminDb.prepare("SELECT value FROM site_settings WHERE key = 'custom_driver_ranks'").get();
+      if (row) saved = JSON.parse(row.value || '{}');
+    } catch {}
+    const ids = [...order.filter((id) => map[id]), ...Object.keys(map).filter((id) => !order.includes(id))];
+    ids.forEach((id, i) => { const r = map[id]; saved[id] = { label: r.label, color: r.color, priority: i + 1, notes: r.notes || '' }; });
+    adminDb.prepare('INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+      .run('custom_driver_ranks', JSON.stringify(saved), new Date().toISOString());
+    logAudit(req, req.adminUser, 'rbac.driver_rank_order', 'ranks', ids.join(','));
+    res.json({ ok: true });
+  });
   app.delete('/api/admin/rbac/driver-ranks/:id', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
     const id = String(req.params.id || '').trim();
     let saved = {};
@@ -2200,19 +2692,34 @@ module.exports = function registerAdminSystem(app, options) {
     else delete saved[id];
     adminDb.prepare('INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
       .run('custom_driver_ranks', JSON.stringify(saved), new Date().toISOString());
-    logAudit(req, req.adminUser, 'rbac.driver_rank_delete', id, 'حذف رتبة سائق');
-    res.json({ ok: true });
+    const cleared = Number(adminDb.prepare("UPDATE admin_users SET driver_rank = '' WHERE driver_rank = ?").run(id).changes) || 0;
+    logAudit(req, req.adminUser, 'rbac.driver_rank_delete', id, `حذف رتبة سائق (أُزيلت من ${cleared} عضو)`);
+    res.json({ ok: true, cleared });
   });
 
   app.get('/api/admin/users', requireAuth, requirePermission('users.view'), (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const rolesMap = getRolesMap();
     const ranksMap = getDriverRanksMap();
-    const users = adminDb.prepare('SELECT id, email, name, role, driver_rank, phone, assigned_car_id, active, created_at, last_login_at FROM admin_users ORDER BY created_at DESC').all();
+    const users = adminDb.prepare('SELECT id, email, name, role, driver_rank, phone, assigned_car_id, vehicle_info, driver_cars, staff_notes, driver_availability, perm_overrides, notify_prefs, active, created_at, last_login_at FROM admin_users ORDER BY created_at DESC').all();
+    const openTrips = new Map();
+    try {
+      for (const a of getBookingDb().prepare("SELECT driver_id, COUNT(*) AS cnt FROM booking_requests WHERE driver_id != '' AND status != 'cancelled' AND COALESCE(driver_status, '') != 'completed' GROUP BY driver_id").all()) openTrips.set(a.driver_id, a.cnt);
+    } catch {}
+    const sessionCounts = new Map(adminDb.prepare('SELECT user_id, COUNT(*) AS cnt FROM admin_sessions WHERE expires_at > ? GROUP BY user_id').all(new Date().toISOString()).map((r) => [r.user_id, r.cnt]));
     res.json({
       ok: true,
-      users: users.map((u) => ({
+      users: users.map(({ vehicle_info: vehicleRaw, driver_cars: carsRaw, staff_notes: notesRaw, driver_availability: availRaw, perm_overrides: permRaw, notify_prefs: notifyRaw, ...u }) => ({
         ...u,
+        vehicle: parseVehicleInfo(vehicleRaw),
+        cars: parseDriverCars(carsRaw, u.assigned_car_id || '', vehicleRaw),
+        staffNotes: notesRaw || '',
+        availability: availRaw || 'available',
+        openTrips: openTrips.get(u.id) || 0,
+        permOverrides: parsePermOverrides(permRaw),
+        permissions: effectivePermissions(u.role, permRaw, rolesMap),
+        notifyPrefs: parseNotifyPrefs(notifyRaw, u.role, rolesMap),
+        activeSessions: sessionCounts.get(u.id) || 0,
         roleLabel: rolesMap[u.role]?.label || u.role,
         roleColor: rolesMap[u.role]?.color || '#eebc45',
         driverRank: u.driver_rank || '',
@@ -2221,11 +2728,62 @@ module.exports = function registerAdminSystem(app, options) {
         phone: u.phone || '',
         assignedCarId: u.assigned_car_id || ''
       })),
-      roles: Object.entries(rolesMap).map(([id, def]) => ({ id, label: def.label, color: def.color, builtin: Boolean(def.builtin), permissions: def.permissions })),
+      roles: Object.entries(rolesMap).map(([id, def]) => ({ id, label: def.label, color: def.color, builtin: Boolean(def.builtin), permissions: def.permissions, notifyDefaults: roleNotifyDefaults(id, rolesMap), notifEvents: notifEventsForPerms(def.permissions || []) })),
       driverRanks: Object.values(ranksMap).sort((a, b) => (a.priority || 9) - (b.priority || 9)),
-      allPermissions: ALL_PERMISSIONS
+      allPermissions: ALL_PERMISSIONS,
+      notifEvents: app.locals.eeNotifMeta()
     });
   });
+
+  function isFleetCarId(carId) {
+    if (!carId) return true;
+    return (readEditableJson(fleetPath, { cars: [] }).cars || []).some((c) => c.id === carId);
+  }
+  // Returns an error message when a submitted car list names a car that is not in the fleet.
+  function badCarsError(body) {
+    if (body?.cars === undefined) return '';
+    if (!Array.isArray(body.cars)) return 'قائمة السيارات غير صالحة.';
+    const ids = new Set((readEditableJson(fleetPath, { cars: [] }).cars || []).map((c) => c.id));
+    const bad = body.cars.find((c) => c?.carId && !ids.has(String(c.carId)));
+    return bad ? 'إحدى السيارات المختارة غير موجودة في الأسطول.' : '';
+  }
+
+  // Optional member fields sent with create/update: cars, vehicle, availability, notes, permission overrides, notification prefs.
+  function saveMemberExtras(id, body) {
+    const changed = [];
+    if (Array.isArray(body.cars)) {
+      const list = writeDriverCars(id, body.cars);
+      changed.push(`السيارات (${list.length})`);
+    } else if (body.assignedCarId !== undefined || body.vehicle !== undefined) {
+      // Legacy single-car callers: the given car becomes the main one, the rest of the list stays.
+      const row = adminDb.prepare('SELECT driver_cars, assigned_car_id, vehicle_info FROM admin_users WHERE id = ?').get(id);
+      let list = userCars(row);
+      if (body.assignedCarId !== undefined) {
+        const cid = String(body.assignedCarId || '').trim();
+        list = cid ? [list.find((c) => c.carId === cid) || { carId: cid }, ...list.filter((c) => c.carId !== cid)] : [];
+      }
+      if (body.vehicle !== undefined && list[0]) list[0] = { ...list[0], ...parseVehicleInfo(body.vehicle) };
+      writeDriverCars(id, list);
+      changed.push('بيانات المركبة');
+    }
+    if (body.availability !== undefined) {
+      const av = ['available', 'busy', 'off_duty'].includes(body.availability) ? body.availability : 'available';
+      adminDb.prepare('UPDATE admin_users SET driver_availability = ? WHERE id = ?').run(av, id);
+    }
+    if (body.staffNotes !== undefined) {
+      adminDb.prepare('UPDATE admin_users SET staff_notes = ? WHERE id = ?').run(String(body.staffNotes || '').trim().slice(0, 1000), id);
+    }
+    if (body.permOverrides !== undefined) {
+      const o = parsePermOverrides(JSON.stringify(body.permOverrides || {}));
+      adminDb.prepare('UPDATE admin_users SET perm_overrides = ? WHERE id = ?').run(JSON.stringify(o), id);
+      changed.push(`صلاحيات خاصة (+${o.grant.length} / -${o.revoke.length})`);
+    }
+    if (body.notifyPrefs !== undefined) {
+      adminDb.prepare('UPDATE admin_users SET notify_prefs = ? WHERE id = ?').run(JSON.stringify(cleanNotifyPrefsInput(body.notifyPrefs || {})), id);
+      changed.push('الإشعارات');
+    }
+    return changed;
+  }
 
   app.post('/api/admin/users', verifySameOrigin, requireAuth, requirePermission('users.manage'), (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -2236,13 +2794,19 @@ module.exports = function registerAdminSystem(app, options) {
     const password = String(req.body?.password || '');
     const role = String(req.body?.role || 'booking_agent');
     const driverRank = role === 'driver'
-      ? (ranksMap[req.body?.driverRank] ? String(req.body.driverRank) : 'certified_driver')
+      ? (ranksMap[req.body?.driverRank] ? String(req.body.driverRank) : '')
       : (ranksMap[req.body?.driverRank] ? String(req.body.driverRank) : '');
     const phone = String(req.body?.phone || '').trim().slice(0, 32);
     const assignedCarId = String(req.body?.assignedCarId || '').trim().slice(0, 80);
     if (!email || !email.includes('@') || !name || password.length < 8 || !rolesMap[role]) {
       return res.status(400).json({ error: 'تحقق من البريد الإلكتروني والاسم والرتبة وكلمة المرور (8 أحرف على الأقل).' });
     }
+    if (role === 'developer' && req.adminUser.role !== 'developer') {
+      return res.status(403).json({ error: 'لا يمكن منح رتبة مطور النظام إلا من المطور نفسه.' });
+    }
+    if (!isFleetCarId(assignedCarId)) return res.status(400).json({ error: 'السيارة المختارة غير موجودة في الأسطول.' });
+    const carsErr = badCarsError(req.body);
+    if (carsErr) return res.status(400).json({ error: carsErr });
     const exists = adminDb.prepare('SELECT id FROM admin_users WHERE email = ?').get(email);
     if (exists) return res.status(409).json({ error: 'البريد الإلكتروني مسجل مسبقاً.' });
 
@@ -2251,6 +2815,7 @@ module.exports = function registerAdminSystem(app, options) {
       INSERT INTO admin_users (id, email, name, password_hash, role, driver_rank, phone, assigned_car_id, active, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
     `).run(id, email, name, hashPassword(password), role, driverRank, phone, assignedCarId, new Date().toISOString());
+    saveMemberExtras(id, req.body || {});
 
     logAudit(req, req.adminUser, 'users.create', email, `رتبة: ${role}${driverRank ? ` | رتبة سائق: ${driverRank}` : ''}`);
     res.json({ ok: true, id });
@@ -2272,7 +2837,7 @@ module.exports = function registerAdminSystem(app, options) {
       return res.status(403).json({ error: 'لا يمكن منح رتبة مطور النظام إلا من المطور نفسه.' });
     }
     const driverRank = role === 'driver'
-      ? (ranksMap[req.body?.driverRank] ? String(req.body.driverRank) : 'certified_driver')
+      ? (ranksMap[req.body?.driverRank] ? String(req.body.driverRank) : '')
       : '';
     const assignedCarId = String(req.body?.assignedCarId || '').trim().slice(0, 80);
     const fullPhone = cust.phone ? `${cust.phone_country || ''}${cust.phone}`.trim() : '';
@@ -2284,14 +2849,18 @@ module.exports = function registerAdminSystem(app, options) {
       if ((existing.role === 'developer' || existing.email === 'naifalshaikh69@gmail.com') && req.adminUser.role !== 'developer') {
         return res.status(403).json({ error: 'حساب مطور النظام محمي بالكامل.' });
       }
-      adminDb.prepare('UPDATE admin_users SET role = ?, driver_rank = ?, assigned_car_id = ?, active = 1 WHERE id = ?')
-        .run(role, driverRank, assignedCarId, existing.id);
+      adminDb.prepare('UPDATE admin_users SET role = ?, driver_rank = ?, active = 1 WHERE id = ?')
+        .run(role, driverRank, existing.id);
+      // The chosen car becomes the main one; cars already on the member stay.
+      if (assignedCarId && isFleetCarId(assignedCarId)) saveMemberExtras(existing.id, { assignedCarId });
     } else {
       const rawPass = String(req.body?.password || '').trim() || crypto.randomBytes(16).toString('hex');
+      const newId = crypto.randomUUID();
       adminDb.prepare(`
         INSERT INTO admin_users (id, email, name, password_hash, role, driver_rank, phone, assigned_car_id, active, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
-      `).run(crypto.randomUUID(), email, cust.name || email.split('@')[0], hashPassword(rawPass), role, driverRank, fullPhone, assignedCarId, nowIso);
+        VALUES (?, ?, ?, ?, ?, ?, ?, '', 1, ?)
+      `).run(newId, email, cust.name || email.split('@')[0], hashPassword(rawPass), role, driverRank, fullPhone, nowIso);
+      if (assignedCarId && isFleetCarId(assignedCarId)) saveMemberExtras(newId, { assignedCarId });
     }
     logAudit(req, req.adminUser, 'users.grant_role', email, `منح رتبة: ${role}${driverRank ? ` (${driverRank})` : ''}`);
     res.json({ ok: true, email, role, roleLabel: rolesMap[role]?.label || role });
@@ -2312,8 +2881,8 @@ module.exports = function registerAdminSystem(app, options) {
     const nextActive = req.body?.active !== undefined ? (req.body.active ? 1 : 0) : target.active;
     const nextName = req.body?.name !== undefined ? String(req.body.name).trim() : target.name;
     const nextDriverRank = req.body?.driverRank !== undefined
-      ? (ranksMap[req.body.driverRank] ? String(req.body.driverRank) : (nextRole === 'driver' ? 'certified_driver' : ''))
-      : (nextRole === 'driver' ? (target.driver_rank || 'certified_driver') : (target.driver_rank || ''));
+      ? (ranksMap[req.body.driverRank] ? String(req.body.driverRank) : '')
+      : (target.driver_rank || '');
     const nextPhone = req.body?.phone !== undefined ? String(req.body.phone).trim().slice(0, 32) : (target.phone || '');
     const nextCarId = req.body?.assignedCarId !== undefined ? String(req.body.assignedCarId).trim().slice(0, 80) : (target.assigned_car_id || '');
     if (!rolesMap[nextRole]) return res.status(400).json({ error: 'الرتبة غير صالحة.' });
@@ -2323,18 +2892,34 @@ module.exports = function registerAdminSystem(app, options) {
     if (id === req.adminUser.id && (!nextActive || (nextRole !== 'super_admin' && nextRole !== 'developer'))) {
       return res.status(400).json({ error: 'لا يمكنك تعطيل حسابك أو تخفيض رتبتك بنفسك.' });
     }
+    if (id === req.adminUser.id && req.body?.permOverrides !== undefined) {
+      return res.status(400).json({ error: 'لا يمكنك تعديل صلاحياتك الخاصة بنفسك.' });
+    }
+    if (!isFleetCarId(nextCarId)) return res.status(400).json({ error: 'السيارة المختارة غير موجودة في الأسطول.' });
+    const carsErr = badCarsError(req.body);
+    if (carsErr) return res.status(400).json({ error: carsErr });
+    if (!nextName) return res.status(400).json({ error: 'الاسم مطلوب.' });
+    let nextEmail = target.email;
+    if (req.body?.email !== undefined) {
+      nextEmail = String(req.body.email).trim().toLowerCase();
+      if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(nextEmail)) return res.status(400).json({ error: 'البريد الإلكتروني غير صالح.' });
+      if (nextEmail !== target.email && adminDb.prepare('SELECT id FROM admin_users WHERE LOWER(email) = ? AND id != ?').get(nextEmail, id)) {
+        return res.status(409).json({ error: 'البريد الإلكتروني مستخدم لعضو آخر.' });
+      }
+    }
 
-    adminDb.prepare('UPDATE admin_users SET name = ?, role = ?, driver_rank = ?, phone = ?, assigned_car_id = ?, active = ? WHERE id = ?')
-      .run(nextName, nextRole, nextDriverRank, nextPhone, nextCarId, nextActive, id);
+    adminDb.prepare('UPDATE admin_users SET name = ?, email = ?, role = ?, driver_rank = ?, phone = ?, assigned_car_id = ?, active = ? WHERE id = ?')
+      .run(nextName, nextEmail, nextRole, nextDriverRank, nextPhone, nextCarId, nextActive, id);
     if (req.body?.password && String(req.body.password).length >= 8) {
       adminDb.prepare('UPDATE admin_users SET password_hash = ? WHERE id = ?')
         .run(hashPassword(String(req.body.password)), id);
     }
-    if (!nextActive) {
+    if (!nextActive || req.body?.revokeSessions === true) {
       adminDb.prepare('DELETE FROM admin_sessions WHERE user_id = ?').run(id);
     }
+    const extras = saveMemberExtras(id, req.body || {});
 
-    logAudit(req, req.adminUser, 'users.update', target.email, `رتبة: ${nextRole} | نشط: ${nextActive}`);
+    logAudit(req, req.adminUser, 'users.update', target.email, `رتبة: ${nextRole} | نشط: ${nextActive}${extras.length ? ` | ${extras.join('، ')}` : ''}${req.body?.revokeSessions === true ? ' | إنهاء الجلسات' : ''}`);
     res.json({ ok: true });
   });
 
@@ -2382,6 +2967,14 @@ module.exports = function registerAdminSystem(app, options) {
       INSERT INTO refund_requests (id, reference_code, booking_ref, name, phone, payment_method, reason, status, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
     `).run(id, referenceCode, bookingRef, name, phone, paymentMethod, reason, nowIso, nowIso);
+    dispatchAdminNotification({
+      eventType: 'refund_request',
+      title: `طلب استرجاع جديد ${referenceCode}`,
+      body: `الحجز: ${bookingRef} · الدفع: ${paymentMethod} — ${reason.slice(0, 120)}`,
+      linkTab: 'refunds',
+      refId: id,
+      customer: { name, phone }
+    });
     res.json({ ok: true, id, referenceCode });
   });
 
@@ -2994,8 +3587,8 @@ module.exports = function registerAdminSystem(app, options) {
           staffRole: stRole,
           staffRoleLabel: stRole ? (rolesMap[stRole]?.label || stRole) : '',
           staffRoleColor: stRole ? (rolesMap[stRole]?.color || '#eebc45') : '',
-          driverRank: stRole === 'driver' ? (st.driver_rank || 'certified_driver') : '',
-          driverRankLabel: stRole === 'driver' ? (ranksMap[st.driver_rank]?.label || 'سائق معتمد') : '',
+          driverRank: stRole === 'driver' ? (st.driver_rank || '') : '',
+          driverRankLabel: stRole === 'driver' ? (ranksMap[st.driver_rank]?.label || '') : '',
           assignedCarId: st?.assigned_car_id || '',
           createdAt: r.created_at,
           lastLoginAt: r.last_login_at || ''
@@ -3031,6 +3624,41 @@ module.exports = function registerAdminSystem(app, options) {
     const row = cdb.prepare('SELECT * FROM customers WHERE id = ?').get(id);
     if (!row) return res.status(404).json({ error: 'العميل غير موجود.' });
     const sessions = cdb.prepare('SELECT token_hash AS tokenHash, ip, user_agent AS userAgent, created_at AS createdAt, expires_at AS expiresAt FROM customer_sessions WHERE customer_id = ? AND expires_at > ? ORDER BY created_at DESC').all(id, new Date().toISOString());
+
+    // Booking history and the team notifications about this customer.
+    const email = String(row.email || '').trim().toLowerCase();
+    const tail = phoneTail(`${row.phone_country || ''}${row.phone || ''}`);
+    const bookings = [];
+    try {
+      const rows = getBookingDb().prepare('SELECT id, status, car_name, pickup_date, price_usd, created_at, details FROM booking_requests WHERE LOWER(details) LIKE ? OR details LIKE ? ORDER BY created_at DESC')
+        .all(email ? `%${email}%` : '\u0000', tail.length >= 7 ? `%${tail}%` : '\u0000');
+      for (const b of rows) {
+        let d = {};
+        try { d = JSON.parse(b.details || '{}'); } catch {}
+        const match = (email && String(d.email || '').trim().toLowerCase() === email) || (tail.length >= 7 && phoneTail(d.phone) === tail);
+        if (!match) continue;
+        bookings.push({
+          id: b.id, status: b.status || 'pending', carName: b.car_name || d.car || '',
+          date: b.pickup_date || d.arrivalDate || d.date || '', priceUsd: Number(b.price_usd) || 0, createdAt: b.created_at
+        });
+      }
+    } catch {}
+    const keys = [email, tail.length >= 7 ? `tel:${tail}` : ''].filter(Boolean);
+    let activity = [];
+    if (keys.length) {
+      try {
+        activity = adminDb.prepare(`
+          SELECT event_type, title, body, link_tab, ref_id, MIN(created_at) AS created_at
+          FROM admin_notifications
+          WHERE customer_key IN (${keys.map(() => '?').join(',')}) OR (ref_id != '' AND ref_id IN (${bookings.map(() => '?').join(',') || "''"}))
+          GROUP BY event_type, ref_id, title
+          ORDER BY created_at DESC LIMIT 20
+        `).all(...keys, ...bookings.map((b) => b.id)).map((a) => ({
+          eventType: a.event_type, title: a.title, body: a.body, linkTab: a.link_tab, refId: a.ref_id, createdAt: a.created_at
+        }));
+      } catch {}
+    }
+    const live = bookings.filter((b) => b.status !== 'cancelled');
     res.json({
       ok: true,
       customer: {
@@ -3039,7 +3667,15 @@ module.exports = function registerAdminSystem(app, options) {
         otpEnabled: Boolean(row.otp_enabled), googleLinked: Boolean(row.google_sub), suspended: Boolean(row.suspended),
         createdAt: row.created_at, lastLoginAt: row.last_login_at || ''
       },
-      sessions
+      sessions,
+      bookings: bookings.slice(0, 30),
+      stats: {
+        bookingsCount: bookings.length,
+        completedCount: bookings.filter((b) => b.status === 'completed').length,
+        cancelledCount: bookings.length - live.length,
+        spendUsd: Math.round(live.reduce((s, b) => s + b.priceUsd, 0))
+      },
+      activity
     });
   });
 
@@ -3297,7 +3933,7 @@ module.exports = function registerAdminSystem(app, options) {
       .replace(/"/g, '&quot;');
 
     const preheaderHtml = preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;">${escHtml(preheader)}</div>` : '';
-    const logoHtml = effShowLogo ? `<div style="margin-bottom:12px;"><img src="https://88eg.xyz/assets/logo.png" alt="EIGHTY EIGHT" style="height:40px;width:auto;vertical-align:middle;"></div>` : '';
+    const logoHtml = effShowLogo ? `<div style="margin-bottom:12px;"><img src="https://88eg.xyz/assets/logo.png?v=20261211" alt="EIGHTY EIGHT" style="height:40px;width:auto;vertical-align:middle;"></div>` : '';
     const safeBodyHtml = escHtml(bodyText).replace(/\n/g, '<br>');
     const otpBoxHtml = otpCode
       ? `<div style="margin:18px 0;background:${isLight ? '#f3f4f6' : '#060606'};border:1px solid ${accent}88;border-radius:4px;padding:16px;text-align:center;font-size:30px;font-weight:800;letter-spacing:8px;color:${accent};direction:ltr;">${escHtml(otpCode)}</div>`
@@ -3562,8 +4198,9 @@ module.exports = function registerAdminSystem(app, options) {
 
   function resolveAdvisorUsageKey(req) {
     const custSess = typeof app.locals.eeGetCustomerSession === 'function' ? app.locals.eeGetCustomerSession(req) : null;
-    if (custSess?.customer?.id) {
-      return { key: `cust:${custSess.customer.id}`, authenticated: true };
+    const custId = custSess?.id || custSess?.customer?.id;
+    if (custId) {
+      return { key: `cust:${custId}`, authenticated: true };
     }
     return { key: `guest:${getClientIp(req)}`, authenticated: false };
   }
@@ -3637,7 +4274,8 @@ module.exports = function registerAdminSystem(app, options) {
     // Also check active admin/staff session cookie (ee_admin_session)
     const adminSess = getSessionUser(req);
     if (adminSess && ['driver', 'developer', 'super_admin'].includes(adminSess.role)) {
-      return adminSess;
+      // The session object is camelCase and partial; the portal reads the raw row (car, rank, availability).
+      return adminDb.prepare('SELECT * FROM admin_users WHERE id = ? AND active = 1').get(adminSess.id) || adminSess;
     }
     // Also authenticate seamlessly via the main /account session (Google / OTP / Password)
     if (typeof app.locals.eeGetCustomerSession === 'function') {
@@ -3720,6 +4358,11 @@ module.exports = function registerAdminSystem(app, options) {
     const ranksMap = getDriverRanksMap();
     const fleet = readEditableJson(fleetPath, { cars: [] }).cars || [];
     const assignedCar = fleet.find((c) => c.id === drv.assigned_car_id) || null;
+    // Every car the driver may drive, fleet model + the specific unit's plate/colour/year.
+    const cars = userCars(drv).map((c) => {
+      const f = fleet.find((x) => x.id === c.carId);
+      return f ? { id: f.id, name: f.name, image: f.image || '', year: f.year || '', ownershipType: f.ownershipType || '', supplierName: f.supplierName || '', supplierPhone: f.supplierPhone || '', sourcingNotes: f.sourcingNotes || '', vehicle: parseVehicleInfo(c) } : null;
+    }).filter(Boolean);
     const driversList = req.isDriverAdmin
       ? adminDb.prepare("SELECT id, name, driver_rank FROM admin_users WHERE role = 'driver' AND active = 1 ORDER BY name ASC").all()
           .map((d) => ({ id: d.id, name: d.name, rankLabel: ranksMap[d.driver_rank]?.label || 'سائق' }))
@@ -3733,10 +4376,12 @@ module.exports = function registerAdminSystem(app, options) {
         name: drv.name,
         email: drv.email,
         phone: drv.phone || '',
-        rank: drv.driver_rank || 'certified_driver',
-        rankLabel: req.isDriverAdmin ? 'صلاحية الإدارة الكاملة' : (ranksMap[drv.driver_rank]?.label || 'سائق معتمد'),
+        rank: drv.driver_rank || '',
+        rankLabel: req.isDriverAdmin ? 'صلاحية الإدارة الكاملة' : (ranksMap[drv.driver_rank]?.label || ''),
         availability: drv.driver_availability || 'available',
-        assignedCar
+        assignedCar,
+        vehicle: parseVehicleInfo(drv.vehicle_info),
+        cars
       }
     });
   });
@@ -3817,7 +4462,44 @@ module.exports = function registerAdminSystem(app, options) {
       : existing.status;
     bdb.prepare('UPDATE booking_requests SET driver_status = ?, status = ?, staff_notes = ? WHERE id = ?').run(driverStatus, nextBookingStatus, nextNotes, id);
     logAudit(req, req.driverUser, 'driver.portal_task_update', id, driverStatus);
+    dispatchAdminNotification({
+      eventType: 'driver_update',
+      title: `تحديث رحلة من ${req.driverUser.name}`,
+      body: `تغيرت حالة المهمة #${id.slice(0, 8)} إلى: ${driverStatus}${note ? ` — ${note}` : ''}`,
+      linkTab: 'bookings',
+      refId: id,
+      actorId: req.driverUser.id,
+      actorName: req.driverUser.name
+    });
     res.json({ ok: true, id, driverStatus, status: nextBookingStatus, staffNotes: nextNotes });
+  });
+
+  // A note to operations without changing the trip status.
+  app.post('/api/driver/tasks/:id/note', verifySameOrigin, requireDriverAuth, (req, res) => {
+    const id = String(req.params.id || '').trim();
+    const note = String(req.body?.note || '').trim().slice(0, 300);
+    if (!note) return res.status(400).json({ error: 'اكتب الملاحظة أولاً.' });
+    const bdb = getBookingDb();
+    const existing = bdb.prepare('SELECT id, driver_id, extra_drivers, staff_notes FROM booking_requests WHERE id = ?').get(id);
+    if (!existing) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+    if (!req.isDriverAdmin && existing.driver_id !== req.driverUser.id && !String(existing.extra_drivers || '').includes(req.driverUser.id)) {
+      return res.status(403).json({ error: 'هذه المهمة غير مسندة إليك.' });
+    }
+    const stamp = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
+    const actor = req.isDriverAdmin ? `الإدارة ${req.driverUser.name}` : `السائق ${req.driverUser.name}`;
+    const nextNotes = `${existing.staff_notes ? existing.staff_notes + '\n' : ''}[${actor} ${stamp}]: ${note}`.slice(-1000);
+    bdb.prepare('UPDATE booking_requests SET staff_notes = ? WHERE id = ?').run(nextNotes, id);
+    logAudit(req, req.driverUser, 'driver.portal_task_note', id, note.slice(0, 120));
+    dispatchAdminNotification({
+      eventType: 'driver_update',
+      title: `ملاحظة من ${req.driverUser.name}`,
+      body: `المهمة #${id.slice(0, 8)}: ${note}`,
+      linkTab: 'bookings',
+      refId: id,
+      actorId: req.driverUser.id,
+      actorName: req.driverUser.name
+    });
+    res.json({ ok: true, staffNotes: nextNotes });
   });
 
   app.get('/api/driver/chats', requireDriverAuth, (req, res) => {
@@ -3866,5 +4548,1200 @@ module.exports = function registerAdminSystem(app, options) {
     if (!body) return res.status(400).json({ error: 'يرجى كتابة نص الرسالة.' });
     const id = svc.createOpsDm(req.driverUser, subject, body);
     res.json({ ok: true, id });
+  });
+
+  // ===== Developer-Only Staff Notification Controls & Live Admin Notifications =====
+  // Which staff may receive each event: a permission that lets them act on it.
+  // `driverOwn`: a driver also gets it when the booking is assigned to them.
+  const NOTIF_EVENTS = {
+    new_booking: { perms: ['bookings.view'] },
+    booking_message: { perms: ['bookings.view'], driverOwn: true },
+    booking_status: { perms: ['bookings.view'], driverOwn: true },
+    refund_request: { perms: ['bookings.view'] },
+    driver_update: { perms: ['bookings.view', 'schedules.manage'] },
+    inbound_email: { perms: ['bookings.view'] },
+    new_customer: { perms: ['users.view', 'bookings.view'] },
+    support_handoff: { perms: ['support.view', 'bookings.view'] }
+  };
+  const NOTIF_EVENT_KEYS = Object.keys(NOTIF_EVENTS);
+  const NOTIF_EVENT_LABELS = {
+    new_booking: 'طلب حجز جديد',
+    booking_message: 'رسالة جديدة من العميل',
+    booking_status: 'تغيير حالة الحجز',
+    driver_update: 'تحديث رحلة من السائق',
+    refund_request: 'طلب استرجاع',
+    inbound_email: 'رسالة بريد واردة',
+    new_customer: 'تسجيل عميل جديد',
+    support_handoff: 'طلب دعم من موظف'
+  };
+
+  // Role-wide default for each event (missing = on).
+  function roleNotifyDefaults(role, rolesMap = getRolesMap()) {
+    const saved = rolesMap[role]?.notify?.events || {};
+    const out = {};
+    for (const k of NOTIF_EVENT_KEYS) out[k] = typeof saved[k] === 'boolean' ? saved[k] : true;
+    return out;
+  }
+
+  /**
+   * A member's notification settings. `overrides` holds only the events the member set explicitly;
+   * every other event follows the role default. Prefs saved before overrides existed (no `v`) stored
+   * every event; only their explicit "off" values are kept, since "on" was the default anyway.
+   */
+  function parseNotifyPrefs(raw, role = '', rolesMap = null) {
+    let p = {};
+    try { p = JSON.parse(raw || '{}') || {}; } catch {}
+    const overrides = {};
+    const src = p.events && typeof p.events === 'object' ? p.events : {};
+    for (const k of NOTIF_EVENT_KEYS) {
+      if (typeof src[k] !== 'boolean') continue;
+      if (p.v === 2 || src[k] === false) overrides[k] = src[k];
+    }
+    const defaults = roleNotifyDefaults(role, rolesMap || getRolesMap());
+    const events = {};
+    for (const k of NOTIF_EVENT_KEYS) events[k] = k in overrides ? overrides[k] : defaults[k];
+    return {
+      // On by default: a member only stops receiving notifications when switched off explicitly.
+      enabled: p.enabled !== false,
+      inApp: p.inApp !== false,
+      email: Boolean(p.email),
+      overrides,
+      roleDefaults: defaults,
+      events
+    };
+  }
+
+  // Input: { enabled, inApp, email, events: { key: 'inherit' | 'on' | 'off' | true | false | null } }
+  function cleanNotifyPrefsInput(b = {}) {
+    const events = {};
+    const src = b.events && typeof b.events === 'object' ? b.events : {};
+    for (const k of NOTIF_EVENT_KEYS) {
+      const v = src[k];
+      if (v === true || v === 'on') events[k] = true;
+      else if (v === false || v === 'off') events[k] = false;
+    }
+    return { v: 2, enabled: b.enabled !== false, inApp: b.inApp !== false, email: Boolean(b.email), events };
+  }
+
+  // Which events a role can receive at all (it needs one of the event's permissions).
+  function notifEventsForPerms(perms) {
+    const has = (p) => perms.includes('*') || perms.includes(p);
+    return NOTIF_EVENT_KEYS.filter((k) => NOTIF_EVENTS[k].perms.some(has) || (NOTIF_EVENTS[k].driverOwn && has('driver.tasks')));
+  }
+  app.locals.eeNotifMeta = () => NOTIF_EVENT_KEYS.map((k) => ({ key: k, label: NOTIF_EVENT_LABELS[k] || k, perms: NOTIF_EVENTS[k].perms, driverOwn: Boolean(NOTIF_EVENTS[k].driverOwn) }));
+
+  const phoneTail = (v) => String(v || '').replace(/\D/g, '').slice(-9);
+
+  // Builds the customer snapshot a notification carries: account, contact and booking history.
+  function resolveNotifCustomer({ customer = null, refId = '', linkTab = '' } = {}) {
+    let email = String(customer?.email || '').trim().toLowerCase();
+    let phone = String(customer?.phone || '').trim();
+    let name = String(customer?.name || '').trim();
+    let driverId = '';
+    let bookingId = '';
+    const bdb = getBookingDb();
+    if (linkTab === 'bookings' && refId) {
+      try {
+        const row = bdb.prepare('SELECT id, details, driver_id FROM booking_requests WHERE id = ?').get(refId);
+        if (row) {
+          bookingId = row.id;
+          driverId = row.driver_id || '';
+          const d = JSON.parse(row.details || '{}');
+          if (!email) email = String(d.email || '').trim().toLowerCase();
+          if (!phone) phone = String(d.phone || '').trim();
+          if (!name) name = String(d.name || '').trim();
+        }
+      } catch {}
+    }
+    const tail = phoneTail(phone);
+    if (!email && tail.length < 7 && !name) return { snapshot: null, key: '', driverId };
+
+    let acct = null;
+    const cdb = app.locals.eeCustomerDb;
+    if (cdb) {
+      try {
+        if (email) acct = cdb.prepare('SELECT * FROM customers WHERE LOWER(email) = ?').get(email) || null;
+        if (!acct && tail.length >= 7) {
+          acct = cdb.prepare("SELECT * FROM customers WHERE substr(replace(replace(replace(replace(COALESCE(phone_country, '') || COALESCE(phone, ''), ' ', ''), '-', ''), '+', ''), '()', ''), -9) = ? LIMIT 1").get(tail) || null;
+        }
+      } catch {}
+    }
+    if (acct) {
+      if (!email) email = String(acct.email || '').toLowerCase();
+      if (!name) name = acct.name || '';
+      if (!phone && acct.phone) phone = `${acct.phone_country || ''}${acct.phone}`;
+    }
+
+    // Booking history matched on e-mail or the last 9 phone digits.
+    let bookingsCount = 0;
+    let completedCount = 0;
+    let cancelledCount = 0;
+    let spendUsd = 0;
+    let lastBookingAt = '';
+    try {
+      const likeEmail = email ? `%${email}%` : '\u0000';
+      const likeTail = tail.length >= 7 ? `%${tail}%` : '\u0000';
+      const rows = bdb.prepare('SELECT id, status, price_usd, created_at, details FROM booking_requests WHERE LOWER(details) LIKE ? OR details LIKE ?').all(likeEmail, likeTail);
+      for (const r of rows) {
+        let d = {};
+        try { d = JSON.parse(r.details || '{}'); } catch {}
+        const sameEmail = email && String(d.email || '').trim().toLowerCase() === email;
+        const samePhone = tail.length >= 7 && phoneTail(d.phone) === tail;
+        if (!sameEmail && !samePhone) continue;
+        bookingsCount += 1;
+        if (r.status === 'completed') completedCount += 1;
+        if (r.status === 'cancelled') cancelledCount += 1;
+        else spendUsd += Number(r.price_usd) || 0;
+        if (r.id !== bookingId && r.created_at > lastBookingAt) lastBookingAt = r.created_at;
+      }
+    } catch {}
+
+    const key = email || (tail.length >= 7 ? `tel:${tail}` : '');
+    const snapshot = {
+      customerId: acct?.id || '',
+      name: name || 'عميل',
+      email,
+      phone,
+      avatarUrl: acct?.avatar_url || '',
+      registered: Boolean(acct),
+      memberSince: acct?.created_at || '',
+      bookingsCount,
+      completedCount,
+      cancelledCount,
+      spendUsd: Math.round(spendUsd),
+      lastBookingAt,
+      returning: bookingsCount > 1,
+      vip: completedCount >= 3 || spendUsd >= 1500
+    };
+    return { snapshot, key, driverId };
+  }
+
+  function customerLinesForEmail(c) {
+    if (!c) return '';
+    const parts = [`العميل: ${c.name}`];
+    if (c.phone) parts.push(`الجوال: ${c.phone}`);
+    if (c.email) parts.push(`البريد: ${c.email}`);
+    parts.push(c.bookingsCount > 1 ? `عميل عائد — ${c.bookingsCount} حجوزات` : 'أول حجز لهذا العميل');
+    if (c.vip) parts.push('عميل VIP');
+    return parts.join('\n');
+  }
+
+  let lastNotifPrune = 0;
+  function pruneOldNotifications() {
+    if (Date.now() - lastNotifPrune < 3600e3) return;
+    lastNotifPrune = Date.now();
+    try {
+      adminDb.prepare('DELETE FROM admin_notifications WHERE created_at < ?').run(new Date(Date.now() - 90 * 86400e3).toISOString());
+    } catch {}
+  }
+
+  /**
+   * Sends a notification to every active staff member who may act on it.
+   * customer: optional { email, phone, name } — for booking events it is read from the booking itself.
+   * actorId: the staff member who caused the event (not notified about their own action).
+   * includeAllStaff: in-app copy to every non-driver staff member allowed to see it, even if their
+   *   personal switch is off (booking forms with "notify all admins").
+   */
+  // ===== Web Push: devices an admin enabled notifications on (phone / desktop browser) =====
+  const webPush = require('./web-push');
+  adminDb.exec(`
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      endpoint TEXT UNIQUE NOT NULL,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      label TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      last_ok_at TEXT DEFAULT '',
+      fail_count INTEGER DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_push_user ON push_subscriptions(user_id);
+  `);
+  let vapidKeys = null;
+  const getVapid = () => vapidKeys || (vapidKeys = webPush.ensureVapid(adminDb));
+  try { getVapid(); } catch (err) { console.warn('[push] VAPID setup failed:', err.message); }
+  const PUSH_SUBJECT = process.env.EE_VAPID_SUBJECT || 'mailto:admin@88eg.xyz';
+
+  function deviceLabel(ua = '') {
+    const os = /iPhone|iPad/i.test(ua) ? 'iPhone' : /Android/i.test(ua) ? 'Android' : /Windows/i.test(ua) ? 'Windows' : /Mac OS X|Macintosh/i.test(ua) ? 'Mac' : /Linux/i.test(ua) ? 'Linux' : 'جهاز';
+    const br = /Edg\//i.test(ua) ? 'Edge' : /Firefox\//i.test(ua) ? 'Firefox' : /Chrome\//i.test(ua) ? 'Chrome' : /Safari\//i.test(ua) ? 'Safari' : '';
+    return `${os}${br ? ` · ${br}` : ''}`;
+  }
+
+  // Pushes one payload to every device of a member. Dead subscriptions (404/410) are removed. Never throws.
+  async function pushToUser(userId, payload) {
+    const out = { sent: 0, failed: 0, removed: 0 };
+    try {
+      const subs = adminDb.prepare('SELECT * FROM push_subscriptions WHERE user_id = ?').all(userId);
+      if (!subs.length) return out;
+      const keys = getVapid();
+      await Promise.all(subs.map(async (s) => {
+        const r = await webPush.sendWebPush({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, keys, { subject: PUSH_SUBJECT });
+        if (r.ok) {
+          out.sent += 1;
+          adminDb.prepare('UPDATE push_subscriptions SET last_ok_at = ?, fail_count = 0 WHERE id = ?').run(new Date().toISOString(), s.id);
+        } else if (r.gone) {
+          out.removed += 1;
+          adminDb.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(s.id);
+        } else {
+          out.failed += 1;
+          adminDb.prepare('UPDATE push_subscriptions SET fail_count = fail_count + 1 WHERE id = ?').run(s.id);
+          // A device that failed many times in a row without ever being "gone" is dropped to keep the table clean.
+          adminDb.prepare('DELETE FROM push_subscriptions WHERE id = ? AND fail_count >= 20').run(s.id);
+        }
+      }));
+    } catch (err) {
+      console.warn('[push] send failed:', err.message);
+    }
+    return out;
+  }
+
+  function dispatchAdminNotification({
+    eventType = 'new_booking', title = '', body = '', linkTab = 'bookings', refId = '',
+    customer = null, actorId = '', actorName = '', includeAllStaff = false
+  } = {}) {
+    let delivered = 0;
+    try {
+      pruneOldNotifications();
+      const ev = NOTIF_EVENTS[eventType] || { perms: ['bookings.view'] };
+      const { snapshot, key, driverId } = resolveNotifCustomer({ customer, refId, linkTab });
+      const meta = JSON.stringify({ customer: snapshot, actor: actorName ? { name: String(actorName).slice(0, 80) } : null });
+      const users = adminDb.prepare('SELECT id, name, email, role, notify_prefs, perm_overrides FROM admin_users WHERE active = 1').all();
+      const rolesMap = getRolesMap();
+      const nowIso = new Date().toISOString();
+      const insertStmt = adminDb.prepare(`
+        INSERT INTO admin_notifications (id, user_id, event_type, title, body, link_tab, ref_id, is_read, created_at, customer_key, meta)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+      `);
+      const sendMail = app.locals.eeSendCustomerEmail;
+      const pushTo = [];
+      for (const u of users) {
+        if (actorId && u.id === actorId) continue;
+        const uPerms = effectivePermissions(u.role, u.perm_overrides, rolesMap);
+        const allowed = ev.perms.some((p) => uPerms.includes('*') || uPerms.includes(p)) || Boolean(ev.driverOwn && driverId && u.id === driverId);
+        if (!allowed) continue;
+        const prefs = parseNotifyPrefs(u.notify_prefs, u.role, rolesMap);
+        const forced = includeAllStaff && u.role !== 'driver';
+        const wants = prefs.enabled && prefs.events[eventType] !== false;
+        if (!wants && !forced) continue;
+        if (prefs.inApp || forced) {
+          insertStmt.run(
+            crypto.randomUUID(), u.id, String(eventType).slice(0, 40), String(title).slice(0, 160), String(body).slice(0, 400),
+            String(linkTab).slice(0, 40), String(refId).slice(0, 80), nowIso, key, meta
+          );
+          delivered += 1;
+        }
+        // Same rule as the in-app bell (role defaults + member overrides); a device only exists if the member enabled push.
+        if (wants || forced) pushTo.push(u.id);
+        if (wants && prefs.email && u.email && typeof sendMail === 'function') {
+          try {
+            const em = renderBrandedEmail({
+              subject: `[تنبيه إداري] ${title}`,
+              heading: title,
+              badgeText: 'إشعار النظام',
+              bodyText: `مرحباً ${u.name}،\n${body}${snapshot ? `\n\n${customerLinesForEmail(snapshot)}` : ''}`,
+              ctaLabel: 'فتح لوحة التحكم',
+              ctaUrl: `https://88eg.xyz/admin#${encodeURIComponent(linkTab || 'overview')}`
+            });
+            sendMail({ from: em.from, to: u.email, subject: em.subject, html: em.html, text: em.text }).catch(() => {});
+          } catch {}
+        }
+      }
+      if (pushTo.length) {
+        const payload = {
+          title: String(title).slice(0, 120) || 'إشعار جديد',
+          body: String(body).slice(0, 220),
+          tag: `ee-${eventType}-${String(refId || nowIso).slice(0, 40)}`,
+          tab: String(linkTab || 'overview').slice(0, 40),
+          ref: String(refId || '').slice(0, 80),
+          url: `/admin?push=1&tab=${encodeURIComponent(String(linkTab || 'overview').slice(0, 40))}${refId ? `&ref=${encodeURIComponent(String(refId).slice(0, 80))}` : ''}`
+        };
+        // Fire and forget: a slow push service must never delay the request that raised the event.
+        for (const id of pushTo) pushToUser(id, payload).catch(() => {});
+      }
+    } catch (err) {
+      console.warn('[notifications] dispatch failed:', err.message);
+    }
+    return delivered;
+  }
+  app.locals.eeDispatchAdminNotification = dispatchAdminNotification;
+
+  // Home-screen app for the admin panel: opens straight on /admin (the public manifest starts on the home page).
+  app.get('/admin.webmanifest', (_req, res) => {
+    res.type('application/manifest+json').set('Cache-Control', 'public, max-age=3600').send(JSON.stringify({
+      id: '/admin',
+      name: 'EIGHTY EIGHT — لوحة الإدارة',
+      short_name: '88 الإدارة',
+      start_url: '/admin',
+      scope: '/',
+      display: 'standalone',
+      orientation: 'portrait',
+      dir: 'rtl',
+      lang: 'ar',
+      background_color: '#070707',
+      theme_color: '#070707',
+      icons: [
+        { src: '/assets/logo-square-512.png?v=20261211', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: '/assets/logo-square-512.png?v=20261211', sizes: '192x192', type: 'image/png', purpose: 'any' }
+      ]
+    }));
+  });
+
+  const pushTestAt = new Map();
+  app.get('/api/admin/push/config', requireAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    let publicKey = '';
+    try { publicKey = getVapid().publicKey; } catch {}
+    const devices = adminDb.prepare('SELECT id, endpoint, label, created_at, last_ok_at FROM push_subscriptions WHERE user_id = ? ORDER BY created_at DESC').all(req.adminUser.id)
+      .map((d) => ({ id: d.id, label: d.label, createdAt: d.created_at, lastOkAt: d.last_ok_at, tail: d.endpoint.slice(-24) }));
+    res.json({ ok: true, publicKey, devices });
+  });
+  app.post('/api/admin/push/subscribe', verifySameOrigin, requireAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const sub = req.body?.subscription || {};
+    const endpoint = String(sub.endpoint || '').trim();
+    const p256dh = String(sub.keys?.p256dh || '').trim();
+    const auth = String(sub.keys?.auth || '').trim();
+    if (!webPush.isAllowedEndpoint(endpoint) || endpoint.length > 1000) return res.status(400).json({ error: 'خدمة الإشعارات في هذا المتصفح غير مدعومة.' });
+    if (webPush.fromB64u(p256dh).length !== 65 || webPush.fromB64u(auth).length < 16) return res.status(400).json({ error: 'بيانات الاشتراك غير صالحة.' });
+    const label = String(req.body?.label || '').trim().slice(0, 60) || deviceLabel(req.headers['user-agent'] || '');
+    // One endpoint = one browser install; if it was registered by someone else (shared device) it moves to this member.
+    const existing = adminDb.prepare('SELECT id FROM push_subscriptions WHERE endpoint = ?').get(endpoint);
+    if (existing) {
+      adminDb.prepare('UPDATE push_subscriptions SET user_id = ?, p256dh = ?, auth = ?, label = ?, fail_count = 0 WHERE id = ?').run(req.adminUser.id, p256dh, auth, label, existing.id);
+    } else {
+      adminDb.prepare('INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, label, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(crypto.randomUUID(), req.adminUser.id, endpoint, p256dh, auth, label, new Date().toISOString());
+      // At most 10 devices per member; the oldest go first.
+      adminDb.prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND id NOT IN (SELECT id FROM push_subscriptions WHERE user_id = ? ORDER BY created_at DESC LIMIT 10)').run(req.adminUser.id, req.adminUser.id);
+    }
+    logAudit(req, req.adminUser, 'push.subscribe', label, '');
+    res.json({ ok: true });
+  });
+  app.post('/api/admin/push/unsubscribe', verifySameOrigin, requireAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const endpoint = String(req.body?.endpoint || '').trim();
+    const id = String(req.body?.id || '').trim();
+    const r = endpoint
+      ? adminDb.prepare('DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?').run(endpoint, req.adminUser.id)
+      : adminDb.prepare('DELETE FROM push_subscriptions WHERE id = ? AND user_id = ?').run(id, req.adminUser.id);
+    res.json({ ok: true, removed: Number(r.changes) || 0 });
+  });
+  app.post('/api/admin/push/test', verifySameOrigin, requireAuth, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const last = pushTestAt.get(req.adminUser.id) || 0;
+    if (Date.now() - last < 4000) return res.status(429).json({ error: 'انتظر ثواني قبل التجربة مرة ثانية.' });
+    pushTestAt.set(req.adminUser.id, Date.now());
+    const r = await pushToUser(req.adminUser.id, { title: 'تجربة الإشعارات ✓', body: 'وصلتك! بتوصلك تنبيهات الحجوزات والدعم بنفس الطريقة.', tag: 'ee-test', tab: 'overview', ref: '', url: '/admin?push=1&tab=overview' });
+    res.json({ ok: true, ...r });
+  });
+
+  function requireDeveloperOnly(req, res, next) {
+    if (!req.adminUser || req.adminUser.role !== 'developer') {
+      return res.status(403).json({ error: 'هذا القسم مخصص لحساب المطور فقط.' });
+    }
+    next();
+  }
+
+  app.get('/api/admin/dev/notification-prefs', requireAuth, requireDeveloperOnly, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const rolesMap = getRolesMap();
+    const rows = adminDb.prepare('SELECT id, name, email, role, active, notify_prefs FROM admin_users ORDER BY created_at ASC').all();
+    res.json({
+      ok: true,
+      users: rows.map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role,
+        roleLabel: rolesMap[u.role]?.label || u.role,
+        active: Boolean(u.active),
+        prefs: parseNotifyPrefs(u.notify_prefs, u.role, rolesMap)
+      }))
+    });
+  });
+
+  app.put('/api/admin/dev/notification-prefs/:userId', verifySameOrigin, requireAuth, requireDeveloperOnly, (req, res) => {
+    const userId = String(req.params.userId || '').trim();
+    const target = adminDb.prepare('SELECT id, name FROM admin_users WHERE id = ?').get(userId);
+    if (!target) return res.status(404).json({ error: 'المسؤول غير موجود.' });
+    const cleanPrefs = cleanNotifyPrefsInput(req.body || {});
+    adminDb.prepare('UPDATE admin_users SET notify_prefs = ? WHERE id = ?').run(JSON.stringify(cleanPrefs), userId);
+    logAudit(req, req.adminUser, 'dev.notify_prefs', target.name, `enabled=${cleanPrefs.enabled}, email=${cleanPrefs.email}`);
+    res.json({ ok: true, prefs: cleanPrefs });
+  });
+
+  function mapNotificationRow(r) {
+    let meta = {};
+    try { meta = JSON.parse(r.meta || '{}') || {}; } catch {}
+    return {
+      id: r.id,
+      eventType: r.event_type,
+      title: r.title,
+      body: r.body,
+      linkTab: r.link_tab || 'bookings',
+      refId: r.ref_id || '',
+      isRead: Boolean(r.is_read),
+      createdAt: r.created_at,
+      customer: meta.customer || null,
+      actor: meta.actor || null
+    };
+  }
+
+  app.get('/api/admin/notifications', requireAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const limit = Math.min(Math.max(Number(req.query.limit) || 40, 1), 100);
+    const rows = adminDb.prepare('SELECT * FROM admin_notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT ?').all(req.adminUser.id, limit);
+    const unreadRow = adminDb.prepare('SELECT COUNT(*) AS cnt FROM admin_notifications WHERE user_id = ? AND is_read = 0').get(req.adminUser.id);
+    res.json({
+      ok: true,
+      unreadCount: Number(unreadRow?.cnt || 0),
+      notifications: rows.map(mapNotificationRow)
+    });
+  });
+
+  // Mark one notification (id), everything about one booking/record (refId), or all as read.
+  app.post('/api/admin/notifications/read', verifySameOrigin, requireAuth, (req, res) => {
+    const id = String(req.body?.id || '').trim();
+    const refId = String(req.body?.refId || '').trim();
+    if (id) {
+      adminDb.prepare('UPDATE admin_notifications SET is_read = 1 WHERE id = ? AND user_id = ?').run(id, req.adminUser.id);
+    } else if (refId) {
+      adminDb.prepare('UPDATE admin_notifications SET is_read = 1 WHERE ref_id = ? AND user_id = ?').run(refId, req.adminUser.id);
+    } else {
+      adminDb.prepare('UPDATE admin_notifications SET is_read = 1 WHERE user_id = ?').run(req.adminUser.id);
+    }
+    const unreadRow = adminDb.prepare('SELECT COUNT(*) AS cnt FROM admin_notifications WHERE user_id = ? AND is_read = 0').get(req.adminUser.id);
+    res.json({ ok: true, unreadCount: Number(unreadRow?.cnt || 0) });
+  });
+
+  // ===== Custom Booking Forms (Landing Page Links) =====
+  const express = require('express');
+  const FORM_PAYMENT_KEYS = ['bank_transfer', 'cash_on_arrival', 'card_on_arrival'];
+  const FORM_PAYMENT_LABELS = {
+    bank_transfer: 'تحويل بنكي',
+    cash_on_arrival: 'نقداً عند الوصول',
+    card_on_arrival: 'بطاقة عند الوصول'
+  };
+  const FORM_LOGIN_MODES = ['off', 'optional', 'required'];
+  const FORM_UPLOAD_TYPES = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'application/pdf': 'pdf'
+  };
+  const formUploadsDir = path.join(stateDir, 'form-uploads');
+  fs.mkdirSync(formUploadsDir, { recursive: true });
+  const formSubmitLimiter = createRateLimiter(6, 10 * 60 * 1000, 'تم إرسال عدة طلبات خلال وقت قصير، يرجى الانتظار قليلاً.');
+  const formUploadLimiter = createRateLimiter(10, 10 * 60 * 1000, 'تم رفع عدة ملفات خلال وقت قصير، يرجى الانتظار قليلاً.');
+
+  const FORM_DEFAULT_SETTINGS = {
+    loginMode: 'optional',
+    lockCar: false,
+    showPrices: true,
+    stepParty: true,
+    stepAddress: true,
+    stepFlight: true,
+    addressRequired: true,
+    emailRequired: false,
+    flightRequired: false,
+    allowTicketUpload: true,
+    ticketUploadRequired: false,
+    requireTerms: true,
+    maxPassengers: 14,
+    maxLuggage: 20,
+    minLeadDays: 0,
+    bankDetails: '',
+    cashNote: '',
+    cardNote: '',
+    successMessage: '',
+    whatsapp: '',
+    expiresAt: '',
+    maxSubmissions: 0,
+    notifyAllAdmins: true,
+    notifyEmails: '',
+    clientLabel: '',
+    internalNote: '',
+    prefillName: '',
+    prefillPhone: '',
+    prefillEmail: ''
+  };
+
+  const cleanStr = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, max);
+  const clampInt = (v, min, max, fallback) => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+  };
+  const isEmail = (v) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/.test(String(v || ''));
+  const normalizeSlug = (v) => String(v || '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '').slice(0, 60);
+
+  function sanitizeFormSettings(input = {}, base = FORM_DEFAULT_SETTINGS) {
+    const src = input && typeof input === 'object' ? input : {};
+    const pick = (k) => (src[k] !== undefined ? src[k] : base[k]);
+    const bool = (k) => Boolean(pick(k));
+    const notifyEmails = String(pick('notifyEmails') || '')
+      .split(/[\s,;]+/)
+      .map((e) => e.trim().toLowerCase())
+      .filter(isEmail)
+      .slice(0, 5)
+      .join(', ');
+    const expiresRaw = cleanStr(pick('expiresAt'), 10);
+    return {
+      loginMode: FORM_LOGIN_MODES.includes(pick('loginMode')) ? pick('loginMode') : 'optional',
+      lockCar: bool('lockCar'),
+      showPrices: bool('showPrices'),
+      stepParty: bool('stepParty'),
+      stepAddress: bool('stepAddress'),
+      stepFlight: bool('stepFlight'),
+      addressRequired: bool('addressRequired'),
+      emailRequired: bool('emailRequired'),
+      flightRequired: bool('flightRequired'),
+      allowTicketUpload: bool('allowTicketUpload'),
+      ticketUploadRequired: bool('ticketUploadRequired') && bool('allowTicketUpload'),
+      requireTerms: bool('requireTerms'),
+      maxPassengers: clampInt(pick('maxPassengers'), 1, 60, 14),
+      maxLuggage: clampInt(pick('maxLuggage'), 0, 80, 20),
+      minLeadDays: clampInt(pick('minLeadDays'), 0, 60, 0),
+      bankDetails: cleanStr(pick('bankDetails'), 800),
+      cashNote: cleanStr(pick('cashNote'), 240),
+      cardNote: cleanStr(pick('cardNote'), 240),
+      successMessage: cleanStr(pick('successMessage'), 400),
+      whatsapp: cleanStr(pick('whatsapp'), 20).replace(/[^\d+]/g, ''),
+      expiresAt: /^\d{4}-\d{2}-\d{2}$/.test(expiresRaw) ? expiresRaw : '',
+      maxSubmissions: clampInt(pick('maxSubmissions'), 0, 100000, 0),
+      notifyAllAdmins: bool('notifyAllAdmins'),
+      notifyEmails,
+      clientLabel: cleanStr(pick('clientLabel'), 120),
+      internalNote: cleanStr(pick('internalNote'), 600),
+      prefillName: cleanStr(pick('prefillName'), 120),
+      prefillPhone: cleanStr(pick('prefillPhone'), 24),
+      prefillEmail: isEmail(pick('prefillEmail')) ? cleanStr(pick('prefillEmail'), 140).toLowerCase() : ''
+    };
+  }
+
+  function parseFormSettings(raw) {
+    let parsed = {};
+    try { parsed = JSON.parse(raw || '{}') || {}; } catch {}
+    return sanitizeFormSettings({ ...FORM_DEFAULT_SETTINGS, ...parsed });
+  }
+
+  const serializeForm = (r) => {
+    let allowedCars = [];
+    let paymentMethods = [...FORM_PAYMENT_KEYS];
+    try { allowedCars = JSON.parse(r.allowed_cars || '[]'); } catch {}
+    try {
+      const pm = JSON.parse(r.payment_methods || '[]');
+      if (Array.isArray(pm) && pm.length) paymentMethods = pm.filter((m) => FORM_PAYMENT_KEYS.includes(m));
+    } catch {}
+    if (!paymentMethods.length) paymentMethods = [...FORM_PAYMENT_KEYS];
+    const views = Number(r.views_count || 0);
+    const subs = Number(r.submissions_count || 0);
+    return {
+      id: r.id,
+      slug: r.slug,
+      title: r.title,
+      subtitle: r.subtitle || '',
+      badge: r.badge || 'VIP BOOKING',
+      heroNote: r.hero_note || '',
+      defaultCar: r.default_car || '',
+      allowedCars: Array.isArray(allowedCars) ? allowedCars : [],
+      paymentMethods,
+      showAirportOption: Boolean(r.show_airport_option),
+      accentColor: r.accent_color || '#eebc45',
+      active: Boolean(r.active),
+      submissionsCount: subs,
+      viewsCount: views,
+      conversionRate: views > 0 ? Math.round((subs / views) * 1000) / 10 : 0,
+      lastSubmissionAt: r.last_submission_at || '',
+      settings: parseFormSettings(r.settings),
+      createdBy: r.created_by || '',
+      createdAt: r.created_at,
+      updatedAt: r.updated_at
+    };
+  };
+
+  function getFormAvailability(form) {
+    const s = form.settings;
+    if (!form.active) return { ok: false, reason: 'رابط الحجز هذا معطّل حالياً من الإدارة.' };
+    if (s.expiresAt && new Date().toISOString().slice(0, 10) > s.expiresAt) {
+      return { ok: false, reason: 'انتهت صلاحية رابط الحجز هذا. تواصل معنا للحصول على رابط جديد.' };
+    }
+    if (s.maxSubmissions > 0 && form.submissionsCount >= s.maxSubmissions) {
+      return { ok: false, reason: 'تم استخدام رابط الحجز هذا بالكامل. تواصل معنا للحصول على رابط جديد.' };
+    }
+    return { ok: true, reason: '' };
+  }
+
+  function customerAuthSiteEnabled() {
+    try { return readFeatureControls().customerAuthEnabled !== false; } catch { return true; }
+  }
+
+  function effectiveLoginMode(form) {
+    if (!customerAuthSiteEnabled()) return 'off';
+    return form.settings.loginMode;
+  }
+
+  function carGallery(carId) {
+    if (!carId || !/^[a-z0-9-]+$/i.test(carId)) return [];
+    return ['angle', 'interior', 'rear']
+      .map((kind) => `/assets/fleet/gallery/${carId}-${kind}.jpg`)
+      .filter((p) => fs.existsSync(path.join(publicDir, p)));
+  }
+
+  function getFormCars(form) {
+    const allCars = (readEditableJson(fleetPath, { cars: [] }).cars || []).filter((c) => c && !c.hidden);
+    let cars = form.allowedCars.length
+      ? allCars.filter((c) => form.allowedCars.includes(c.id) || form.allowedCars.includes(c.name))
+      : allCars;
+    if (form.settings.lockCar && form.defaultCar) {
+      const locked = allCars.find((c) => c.id === form.defaultCar || c.name === form.defaultCar);
+      if (locked) cars = [locked];
+    }
+    return cars;
+  }
+
+  const findFormBySlug = (rawSlug) => {
+    const slug = normalizeSlug(rawSlug);
+    if (!slug) return null;
+    const row = adminDb.prepare('SELECT * FROM booking_forms WHERE slug = ?').get(slug);
+    return row ? { row, form: serializeForm(row) } : null;
+  };
+
+  function publicCustomer(req) {
+    const cust = typeof app.locals.eeGetCustomerSession === 'function' ? app.locals.eeGetCustomerSession(req) : null;
+    if (!cust) return null;
+    return {
+      id: cust.id,
+      name: cust.name || '',
+      email: cust.email || '',
+      phone: cust.phone || '',
+      avatarUrl: cust.avatar_url || cust.google_avatar_url || ''
+    };
+  }
+
+  app.get('/f/:slug', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(path.join(publicDir, 'form.html'));
+  });
+
+  app.get('/api/forms/:slug', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const found = findFormBySlug(req.params.slug);
+    if (!found) return res.status(404).json({ error: 'رابط الحجز غير موجود. تأكد من الرابط أو تواصل معنا.' });
+    const { form } = found;
+    const avail = getFormAvailability(form);
+    const isPreview = req.query.preview === '1' && Boolean(getSessionUser(req));
+    if (!avail.ok && !isPreview) return res.status(410).json({ error: avail.reason });
+    if (!isPreview && req.query.count !== '0') {
+      try { adminDb.prepare('UPDATE booking_forms SET views_count = views_count + 1 WHERE id = ?').run(form.id); } catch {}
+    }
+    const s = form.settings;
+    const cars = getFormCars(form).map((c) => ({
+      id: c.id,
+      name: c.name,
+      category: c.category || '',
+      categoryLabel: c.categoryLabel || '',
+      year: c.year || '',
+      seats: Number(c.seats) || 4,
+      luggage: Number(c.luggage) || 2,
+      badge: c.badge || '',
+      description: c.description || '',
+      image: c.image || '',
+      gallery: carGallery(c.id),
+      dailyRateUsd: s.showPrices ? (Number(c.dailyRateUsd) || 0) : 0
+    }));
+    const loginMode = effectiveLoginMode(form);
+    const customer = loginMode === 'off' ? null : publicCustomer(req);
+    let googleEnabled = false;
+    try {
+      const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
+      googleEnabled = Boolean(cfg.googleClientId && cfg.googleClientSecret);
+    } catch {}
+    res.json({
+      ok: true,
+      preview: isPreview,
+      unavailableReason: avail.ok ? '' : avail.reason,
+      form: {
+        slug: form.slug,
+        title: form.title,
+        subtitle: form.subtitle,
+        badge: form.badge,
+        heroNote: form.heroNote,
+        accentColor: form.accentColor,
+        defaultCar: form.defaultCar,
+        paymentMethods: form.paymentMethods,
+        showAirportOption: form.showAirportOption,
+        settings: {
+          loginMode,
+          lockCar: s.lockCar && cars.length === 1,
+          showPrices: s.showPrices,
+          stepParty: s.stepParty,
+          stepAddress: s.stepAddress,
+          stepFlight: s.stepFlight,
+          addressRequired: s.addressRequired,
+          emailRequired: s.emailRequired,
+          flightRequired: s.flightRequired,
+          allowTicketUpload: s.allowTicketUpload,
+          ticketUploadRequired: s.ticketUploadRequired,
+          requireTerms: s.requireTerms,
+          maxPassengers: s.maxPassengers,
+          maxLuggage: s.maxLuggage,
+          minLeadDays: s.minLeadDays,
+          bankDetails: s.bankDetails,
+          cashNote: s.cashNote,
+          cardNote: s.cardNote,
+          whatsapp: s.whatsapp,
+          clientLabel: s.clientLabel,
+          prefillName: s.prefillName,
+          prefillPhone: s.prefillPhone,
+          prefillEmail: s.prefillEmail
+        }
+      },
+      cars,
+      customer,
+      auth: { googleEnabled, registrationEnabled: readFeatureControls().customerRegistrationEnabled !== false }
+    });
+  });
+
+  // Flight ticket upload (image/PDF, raw body) → returns a file token referenced at submit time
+  app.post(
+    '/api/forms/:slug/upload',
+    verifySameOrigin,
+    formUploadLimiter,
+    express.raw({ type: Object.keys(FORM_UPLOAD_TYPES), limit: '6mb' }),
+    (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const found = findFormBySlug(req.params.slug);
+      if (!found) return res.status(404).json({ error: 'رابط الحجز غير موجود.' });
+      const avail = getFormAvailability(found.form);
+      if (!avail.ok) return res.status(410).json({ error: avail.reason });
+      if (!found.form.settings.allowTicketUpload) return res.status(403).json({ error: 'رفع التذكرة غير متاح في هذا الرابط.' });
+      if (effectiveLoginMode(found.form) === 'required' && !publicCustomer(req)) {
+        return res.status(401).json({ error: 'يرجى تسجيل الدخول أولاً.', requireAuth: true });
+      }
+      const ctype = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+      const ext = FORM_UPLOAD_TYPES[ctype];
+      const buf = Buffer.isBuffer(req.body) ? req.body : null;
+      if (!ext || !buf || buf.length < 64) return res.status(400).json({ error: 'صيغة الملف غير مدعومة. ارفع صورة (JPG/PNG/WEBP) أو ملف PDF.' });
+      const sig = buf.subarray(0, 12);
+      const magicOk = (ext === 'jpg' && sig[0] === 0xff && sig[1] === 0xd8)
+        || (ext === 'png' && sig.subarray(0, 4).toString('hex') === '89504e47')
+        || (ext === 'webp' && sig.subarray(0, 4).toString() === 'RIFF' && sig.subarray(8, 12).toString() === 'WEBP')
+        || (ext === 'pdf' && sig.subarray(0, 4).toString() === '%PDF');
+      if (!magicOk) return res.status(400).json({ error: 'الملف تالف أو لا يطابق صيغته.' });
+      const fileId = `${crypto.randomUUID()}.${ext}`;
+      fs.writeFileSync(path.join(formUploadsDir, fileId), buf);
+      res.json({ ok: true, fileId, size: buf.length, type: ext });
+    }
+  );
+
+  function notifyFormSubmission(form, { bookingId, title, body }) {
+    const s = form.settings;
+    dispatchAdminNotification({
+      eventType: 'new_booking', title, body, linkTab: 'bookings', refId: bookingId,
+      includeAllStaff: Boolean(s.notifyAllAdmins)
+    });
+    const sendMail = app.locals.eeSendCustomerEmail;
+    if (s.notifyEmails && typeof sendMail === 'function') {
+      for (const to of s.notifyEmails.split(/,\s*/).filter(isEmail)) {
+        try {
+          const em = renderBrandedEmail({
+            subject: `[حجز جديد] ${title}`,
+            heading: title,
+            badgeText: 'رابط حجز مخصص',
+            bodyText: body,
+            ctaLabel: 'فتح لوحة التحكم',
+            ctaUrl: 'https://88eg.xyz/admin'
+          });
+          sendMail({ from: em.from, to, subject: em.subject, html: em.html, text: em.text }).catch(() => {});
+        } catch {}
+      }
+    }
+  }
+
+  function buildFormBookingSummary(id, d, showPrice) {
+    return {
+      id,
+      shortId: id.slice(0, 8).toUpperCase(),
+      name: d.name,
+      phone: d.phone,
+      email: d.email,
+      carName: d.car,
+      arrivalDate: d.arrivalDate,
+      arrivalTime: d.arrivalTime,
+      departureDate: d.departureDate,
+      departureTime: d.departureTime,
+      daysCount: d.durationDays,
+      passengers: d.passengers,
+      luggage: d.luggage,
+      address: d.address,
+      district: d.districtName || '',
+      flightNumber: d.flight?.number || '',
+      airline: d.flight?.airline || '',
+      ticketUploaded: Boolean(d.flight?.ticketFile),
+      includeAirport: d.includeAirport,
+      paymentMethod: d.paymentMethod,
+      paymentLabel: d.paymentLabel,
+      priceUsd: showPrice ? Number(d.estimateUsd) || 0 : 0,
+      linkedToAccount: Boolean(d.customerId)
+    };
+  }
+
+  app.post('/api/forms/:slug/submit', verifySameOrigin, formSubmitLimiter, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const found = findFormBySlug(req.params.slug);
+    if (!found) return res.status(404).json({ error: 'رابط الحجز غير موجود.' });
+    const { row, form } = found;
+    const s = form.settings;
+    const avail = getFormAvailability(form);
+    if (!avail.ok) return res.status(410).json({ error: avail.reason });
+
+    const loginMode = effectiveLoginMode(form);
+    const cust = loginMode === 'off' ? null : publicCustomer(req);
+    if (loginMode === 'required' && !cust) {
+      return res.status(401).json({ error: 'هذا الرابط يتطلب تسجيل الدخول لإتمام الحجز.', requireAuth: true });
+    }
+
+    const b = req.body || {};
+    const id = String(b.requestId || '');
+    if (!/^[a-f0-9-]{36}$/i.test(id)) return res.status(400).json({ error: 'طلب غير صالح، أعد تحميل الصفحة وحاول مجدداً.' });
+
+    const bdb = getBookingDb();
+    const existing = bdb.prepare('SELECT details FROM booking_requests WHERE id = ?').get(id);
+    if (existing) {
+      let d = {};
+      try { d = JSON.parse(existing.details || '{}'); } catch {}
+      if (d.formId !== form.id) return res.status(409).json({ error: 'تعارض في رقم الطلب، أعد تحميل الصفحة.' });
+      return res.json({ ok: true, duplicate: true, booking: buildFormBookingSummary(id, d, s.showPrices) });
+    }
+
+    const fail = (msg, step) => res.status(400).json({ error: msg, step });
+
+    // 1. Car
+    const cars = getFormCars(form);
+    const carKey = cleanStr(b.carId || b.carName, 120);
+    const car = cars.find((c) => c.id === carKey || c.name === carKey);
+    if (!car) return fail('السيارة المختارة غير متاحة في هذا الرابط.', 'car');
+
+    // 2. Dates
+    const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+    const timeRe = /^([01]\d|2[0-3]):[0-5]\d$/;
+    const arrivalDate = cleanStr(b.arrivalDate, 10);
+    const departureDate = cleanStr(b.departureDate, 10);
+    const arrivalTime = timeRe.test(String(b.arrivalTime || '')) ? b.arrivalTime : '';
+    const departureTime = timeRe.test(String(b.departureTime || '')) ? b.departureTime : '';
+    if (!dateRe.test(arrivalDate)) return fail('يرجى تحديد تاريخ الوصول.', 'dates');
+    const minDate = new Date(Date.now() - 86400000 + s.minLeadDays * 86400000).toISOString().slice(0, 10);
+    if (arrivalDate < minDate) return fail('تاريخ الوصول غير متاح، اختر تاريخاً لاحقاً.', 'dates');
+    if (!dateRe.test(departureDate)) return fail('يرجى تحديد تاريخ المغادرة.', 'dates');
+    if (departureDate < arrivalDate) return fail('تاريخ المغادرة يجب أن يكون بعد تاريخ الوصول.', 'dates');
+    const diffDays = Math.round((new Date(`${departureDate}T00:00:00Z`) - new Date(`${arrivalDate}T00:00:00Z`)) / 86400000);
+    if (diffDays > 60) return fail('أقصى مدة للحجز عبر الرابط 60 يوماً.', 'dates');
+    const durationDays = Math.max(1, diffDays);
+
+    // 3. Party
+    const passengers = s.stepParty ? clampInt(b.passengers, 1, s.maxPassengers, 1) : 1;
+    const luggage = s.stepParty ? clampInt(b.luggage, 0, s.maxLuggage, 0) : 0;
+
+    // 4. Contact & address
+    const name = cleanStr(b.name || cust?.name, 120);
+    const phone = cleanStr(b.phone, 24).replace(/[^\d+]/g, '');
+    const email = cust?.email ? String(cust.email).toLowerCase() : cleanStr(b.email, 140).toLowerCase();
+    if (name.length < 2) return fail('يرجى إدخال الاسم الكامل.', 'address');
+    if (!/^\+?\d{7,15}$/.test(phone)) return fail('رقم الجوال غير صحيح، اكتبه مع رمز الدولة.', 'address');
+    if (email && !isEmail(email)) return fail('البريد الإلكتروني غير صحيح.', 'address');
+    if (s.emailRequired && !email) return fail('يرجى إدخال البريد الإلكتروني.', 'address');
+    const address = s.stepAddress ? cleanStr(b.address, 240) : '';
+    const districtId = s.stepAddress ? cleanStr(b.districtId, 60) : '';
+    const districtName = s.stepAddress ? cleanStr(b.districtName, 80) : '';
+    const mapsLink = s.stepAddress && /^https:\/\/[^\s<>"']{5,300}$/.test(String(b.mapsLink || '')) ? String(b.mapsLink) : '';
+    if (s.stepAddress && s.addressRequired && address.length < 4) return fail('يرجى إدخال عنوان السكن أو الفندق.', 'address');
+
+    // 5. Flight
+    const flightNumber = s.stepFlight ? cleanStr(b.flightNumber, 12).toUpperCase().replace(/[^A-Z0-9 ]/g, '') : '';
+    const airline = s.stepFlight ? cleanStr(b.airline, 80) : '';
+    const terminal = s.stepFlight ? cleanStr(b.terminal, 20) : '';
+    const flightArrivalTime = s.stepFlight && timeRe.test(String(b.flightArrivalTime || '')) ? b.flightArrivalTime : '';
+    let ticketFile = '';
+    if (s.stepFlight && s.allowTicketUpload && b.ticketFile) {
+      const tf = String(b.ticketFile);
+      if (/^[a-f0-9-]{36}\.(jpg|png|webp|pdf)$/i.test(tf) && fs.existsSync(path.join(formUploadsDir, tf))) ticketFile = tf;
+    }
+    if (s.stepFlight && s.flightRequired && !flightNumber) return fail('يرجى إدخال رقم رحلة الطيران.', 'flight');
+    if (s.stepFlight && s.ticketUploadRequired && !ticketFile) return fail('يرجى رفع صورة تذكرة الطيران.', 'flight');
+    const includeAirport = form.showAirportOption && s.stepFlight ? Boolean(b.includeAirport) : false;
+
+    // 6. Payment
+    const paymentMethod = String(b.paymentMethod || '');
+    if (!form.paymentMethods.includes(paymentMethod)) return fail('يرجى اختيار طريقة دفع متاحة.', 'payment');
+    if (s.requireTerms && b.acceptTerms !== true) return fail('يرجى الموافقة على الشروط وسياسة الإلغاء.', 'payment');
+    const notes = cleanStr(b.notes, 600);
+
+    const dailyRate = Number(car.dailyRateUsd) || 0;
+    const estimateUsd = dailyRate > 0 ? dailyRate * durationDays : 0;
+    const createdAt = new Date().toISOString();
+    const paymentLabel = FORM_PAYMENT_LABELS[paymentMethod];
+    const flightText = flightNumber
+      ? `${flightNumber}${airline ? ` (${airline})` : ''}${flightArrivalTime ? ` · هبوط ${flightArrivalTime}` : ''}${terminal ? ` · ${terminal}` : ''}`
+      : 'غير مضافة';
+
+    const detailsText = [
+      `طلب عبر رابط حجز مخصص: ${form.title} (/f/${form.slug})${s.clientLabel ? ` — ${s.clientLabel}` : ''}`,
+      `السيارة: ${car.name}`,
+      `الوصول: ${arrivalDate}${arrivalTime ? ` ${arrivalTime}` : ''} | المغادرة: ${departureDate}${departureTime ? ` ${departureTime}` : ''} (${durationDays} ${durationDays > 2 && durationDays <= 10 ? 'أيام' : 'يوم'})`,
+      s.stepParty ? `الأشخاص: ${passengers} | الشنط: ${luggage}` : '',
+      s.stepAddress ? `السكن: ${districtName ? `${districtName} — ` : ''}${address || 'غير محدد'}${mapsLink ? ` (${mapsLink})` : ''}` : '',
+      s.stepFlight ? `الطيران: ${flightText}` : '',
+      ticketFile ? `صورة التذكرة: /api/admin/forms/uploads/${ticketFile}` : '',
+      includeAirport ? 'خدمة استقبال المطار VIP: مطلوبة' : '',
+      `الدفع: ${paymentLabel}`,
+      notes ? `ملاحظات العميل: ${notes}` : ''
+    ].filter(Boolean).join('\n');
+
+    const detailsObj = {
+      source: 'form_link',
+      formId: form.id,
+      formSlug: form.slug,
+      formTitle: form.title,
+      clientLabel: s.clientLabel,
+      customerId: cust?.id || '',
+      name,
+      phone,
+      email,
+      car: car.name,
+      carId: car.id,
+      arrivalDate,
+      arrivalTime,
+      departureDate,
+      departureTime,
+      durationDays,
+      passengers,
+      luggage,
+      address,
+      districtId,
+      districtName,
+      mapsLink,
+      flightTicket: flightNumber,
+      flight: { number: flightNumber, airline, terminal, arrivalTime: flightArrivalTime, ticketFile },
+      includeCar: true,
+      includeAirport,
+      paymentMethod,
+      paymentLabel,
+      estimateUsd,
+      notes,
+      details: detailsText
+    };
+
+    bdb.prepare(`
+      INSERT OR IGNORE INTO booking_requests (id, created_at, status, car_id, car_name, service_type, pickup_date, pickup_time, pickup_location, dropoff_location, price_usd, details)
+      VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id,
+      createdAt,
+      car.id || '',
+      car.name,
+      includeAirport ? 'both' : 'car',
+      arrivalDate,
+      flightArrivalTime || arrivalTime,
+      flightNumber ? `مطار القاهرة الدولي${terminal ? ` — ${terminal}` : ''}` : '',
+      [districtName, address].filter(Boolean).join(' — ').slice(0, 180),
+      estimateUsd,
+      JSON.stringify(detailsObj)
+    );
+
+    adminDb.prepare('UPDATE booking_forms SET submissions_count = submissions_count + 1, last_submission_at = ?, updated_at = ? WHERE id = ?').run(createdAt, createdAt, row.id);
+
+    notifyFormSubmission(form, {
+      bookingId: id,
+      title: `حجز جديد عبر رابط «${form.title}» #${id.slice(0, 8).toUpperCase()}`,
+      body: `العميل: ${name} (${phone})${s.clientLabel ? ` · ${s.clientLabel}` : ''} · السيارة: ${car.name} · ${arrivalDate} → ${departureDate} · الدفع: ${paymentLabel}`
+    });
+
+    if (email && typeof app.locals.eeSendCustomerEmail === 'function') {
+      try {
+        const em = renderBrandedEmail({
+          templateKey: 'booking_created',
+          vars: { name, bookingId: id.slice(0, 8).toUpperCase(), car: car.name }
+        });
+        app.locals.eeSendCustomerEmail({ from: em.from, to: email, subject: em.subject, html: em.html, text: em.text }).catch(() => {});
+      } catch {}
+    }
+
+    res.json({
+      ok: true,
+      booking: buildFormBookingSummary(id, detailsObj, s.showPrices),
+      next: {
+        bankDetails: paymentMethod === 'bank_transfer' ? s.bankDetails : '',
+        successMessage: s.successMessage,
+        whatsapp: s.whatsapp
+      }
+    });
+  });
+
+  // ----- Admin management -----
+  function readFormPayload(b, existing) {
+    const prev = existing ? serializeForm(existing) : null;
+    const has = (k) => b[k] !== undefined;
+    const allowedCars = Array.isArray(b.allowedCars)
+      ? b.allowedCars.map((x) => cleanStr(x, 120)).filter(Boolean).slice(0, 60)
+      : (prev?.allowedCars || []);
+    let paymentMethods = Array.isArray(b.paymentMethods)
+      ? b.paymentMethods.filter((m) => FORM_PAYMENT_KEYS.includes(m))
+      : (prev?.paymentMethods || [...FORM_PAYMENT_KEYS]);
+    if (!paymentMethods.length) paymentMethods = [...FORM_PAYMENT_KEYS];
+    const settings = sanitizeFormSettings(b.settings || {}, prev?.settings || FORM_DEFAULT_SETTINGS);
+    return {
+      slug: has('slug') ? normalizeSlug(b.slug) : prev?.slug,
+      title: has('title') ? cleanStr(b.title, 140) : prev?.title,
+      subtitle: has('subtitle') ? cleanStr(b.subtitle, 300) : (prev?.subtitle || ''),
+      badge: has('badge') ? cleanStr(b.badge, 60) : (prev?.badge || 'VIP BOOKING'),
+      heroNote: has('heroNote') ? cleanStr(b.heroNote, 300) : (prev?.heroNote || ''),
+      defaultCar: has('defaultCar') ? cleanStr(b.defaultCar, 120) : (prev?.defaultCar || ''),
+      allowedCars,
+      paymentMethods,
+      showAirportOption: has('showAirportOption') ? Boolean(b.showAirportOption) : (prev ? prev.showAirportOption : true),
+      accentColor: /^#[0-9a-fA-F]{6}$/.test(String(b.accentColor || '')) ? b.accentColor : (prev?.accentColor || '#eebc45'),
+      active: has('active') ? Boolean(b.active) : (prev ? prev.active : true),
+      settings
+    };
+  }
+
+  function validateFormPayload(p, excludeId = '') {
+    if (!p.slug || p.slug.length < 2) return 'اكتب رابطاً مخصصاً بالإنجليزية (حرفين على الأقل).';
+    if (!p.title) return 'يرجى إدخال عنوان صفحة الحجز.';
+    const clash = adminDb.prepare('SELECT id FROM booking_forms WHERE slug = ? AND id != ?').get(p.slug, excludeId);
+    if (clash) return 'هذا الرابط مستخدم لفورم آخر، اختر اسماً مختلفاً.';
+    if (p.settings.lockCar && !p.defaultCar) return 'لتثبيت السيارة يجب اختيار السيارة الافتراضية.';
+    return '';
+  }
+
+  app.get('/api/admin/forms', requireAuth, requirePermission('bookings.view'), (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const rows = adminDb.prepare('SELECT * FROM booking_forms ORDER BY created_at DESC').all();
+    const forms = rows.map(serializeForm).map((f) => ({ ...f, availability: getFormAvailability(f) }));
+    const totals = forms.reduce((acc, f) => {
+      acc.views += f.viewsCount;
+      acc.submissions += f.submissionsCount;
+      if (f.availability.ok) acc.live += 1;
+      return acc;
+    }, { views: 0, submissions: 0, live: 0 });
+    res.json({ ok: true, forms, totals, defaults: FORM_DEFAULT_SETTINGS, customerAuthEnabled: customerAuthSiteEnabled() });
+  });
+
+  app.post('/api/admin/forms', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    const p = readFormPayload(req.body || {}, null);
+    const err = validateFormPayload(p);
+    if (err) return res.status(400).json({ error: err });
+    const id = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    adminDb.prepare(`
+      INSERT INTO booking_forms (id, slug, title, subtitle, badge, hero_note, default_car, allowed_cars, payment_methods, show_airport_option, accent_color, active, settings, created_by, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id, p.slug, p.title, p.subtitle, p.badge, p.heroNote, p.defaultCar,
+      JSON.stringify(p.allowedCars), JSON.stringify(p.paymentMethods),
+      p.showAirportOption ? 1 : 0, p.accentColor, p.active ? 1 : 0, JSON.stringify(p.settings),
+      req.adminUser.name || req.adminUser.email, nowIso, nowIso
+    );
+    logAudit(req, req.adminUser, 'forms.create', p.slug, p.title);
+    res.json({ ok: true, form: serializeForm(adminDb.prepare('SELECT * FROM booking_forms WHERE id = ?').get(id)) });
+  });
+
+  app.put('/api/admin/forms/:id', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    const id = String(req.params.id || '').trim();
+    const existing = adminDb.prepare('SELECT * FROM booking_forms WHERE id = ?').get(id);
+    if (!existing) return res.status(404).json({ error: 'الفورم غير موجود.' });
+    const p = readFormPayload(req.body || {}, existing);
+    const err = validateFormPayload(p, id);
+    if (err) return res.status(400).json({ error: err });
+    adminDb.prepare(`
+      UPDATE booking_forms
+      SET slug = ?, title = ?, subtitle = ?, badge = ?, hero_note = ?, default_car = ?, allowed_cars = ?, payment_methods = ?,
+          show_airport_option = ?, accent_color = ?, active = ?, settings = ?, updated_at = ?
+      WHERE id = ?
+    `).run(
+      p.slug, p.title, p.subtitle, p.badge, p.heroNote, p.defaultCar,
+      JSON.stringify(p.allowedCars), JSON.stringify(p.paymentMethods),
+      p.showAirportOption ? 1 : 0, p.accentColor, p.active ? 1 : 0, JSON.stringify(p.settings),
+      new Date().toISOString(), id
+    );
+    logAudit(req, req.adminUser, 'forms.update', p.slug, p.title);
+    res.json({ ok: true, form: serializeForm(adminDb.prepare('SELECT * FROM booking_forms WHERE id = ?').get(id)) });
+  });
+
+  app.post('/api/admin/forms/:id/duplicate', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    const src = adminDb.prepare('SELECT * FROM booking_forms WHERE id = ?').get(String(req.params.id || ''));
+    if (!src) return res.status(404).json({ error: 'الفورم غير موجود.' });
+    let slug = `${src.slug}-copy`.slice(0, 54);
+    for (let i = 2; adminDb.prepare('SELECT id FROM booking_forms WHERE slug = ?').get(slug); i++) slug = `${src.slug}-copy${i}`.slice(0, 60);
+    const id = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    adminDb.prepare(`
+      INSERT INTO booking_forms (id, slug, title, subtitle, badge, hero_note, default_car, allowed_cars, payment_methods, show_airport_option, accent_color, active, settings, created_by, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
+    `).run(
+      id, slug, `${src.title} (نسخة)`.slice(0, 140), src.subtitle, src.badge, src.hero_note, src.default_car,
+      src.allowed_cars, src.payment_methods, src.show_airport_option, src.accent_color, src.settings || '{}',
+      req.adminUser.name || req.adminUser.email, nowIso, nowIso
+    );
+    logAudit(req, req.adminUser, 'forms.duplicate', slug, src.title);
+    res.json({ ok: true, form: serializeForm(adminDb.prepare('SELECT * FROM booking_forms WHERE id = ?').get(id)) });
+  });
+
+  app.get('/api/admin/forms/:id/submissions', requireAuth, requirePermission('bookings.view'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const id = String(req.params.id || '').trim();
+    const rows = getBookingDb().prepare(`
+      SELECT id, created_at, status, car_name, price_usd, details FROM booking_requests
+      WHERE json_valid(details) AND json_extract(details, '$.formId') = ?
+      ORDER BY created_at DESC LIMIT 300
+    `).all(id);
+    res.json({
+      ok: true,
+      submissions: rows.map((r) => {
+        let d = {};
+        try { d = JSON.parse(r.details || '{}'); } catch {}
+        return {
+          id: r.id,
+          shortId: r.id.slice(0, 8).toUpperCase(),
+          createdAt: r.created_at,
+          status: r.status || 'pending',
+          name: d.name || '',
+          phone: d.phone || '',
+          email: d.email || '',
+          carName: r.car_name || d.car || '',
+          arrivalDate: d.arrivalDate || '',
+          departureDate: d.departureDate || '',
+          durationDays: d.durationDays || 1,
+          passengers: d.passengers || 0,
+          luggage: d.luggage || 0,
+          address: [d.districtName, d.address].filter(Boolean).join(' — '),
+          flightNumber: d.flight?.number || d.flightTicket || '',
+          ticketFile: d.flight?.ticketFile || '',
+          paymentLabel: d.paymentLabel || '',
+          priceUsd: Number(r.price_usd) || 0,
+          linkedAccount: Boolean(d.customerId)
+        };
+      })
+    });
+  });
+
+  app.get('/api/admin/forms/uploads/:file', requireAuth, requirePermission('bookings.view'), (req, res) => {
+    const file = String(req.params.file || '');
+    if (!/^[a-f0-9-]{36}\.(jpg|png|webp|pdf)$/i.test(file)) return res.sendStatus(400);
+    const full = path.join(formUploadsDir, file);
+    if (!fs.existsSync(full)) return res.sendStatus(404);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Disposition', `inline; filename="ticket-${file}"`);
+    res.sendFile(full);
+  });
+
+  app.delete('/api/admin/forms/:id', verifySameOrigin, requireAuth, requirePermission('bookings.manage'), (req, res) => {
+    const id = String(req.params.id || '').trim();
+    const existing = adminDb.prepare('SELECT slug FROM booking_forms WHERE id = ?').get(id);
+    adminDb.prepare('DELETE FROM booking_forms WHERE id = ?').run(id);
+    logAudit(req, req.adminUser, 'forms.delete', existing?.slug || id, 'حذف رابط حجز مخصص');
+    res.json({ ok: true });
   });
 };

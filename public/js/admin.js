@@ -53,6 +53,7 @@
   }
 
   function closeModal() {
+    modalBody.closest('.adm-modal')?.classList.remove('frm-modal-wide');
     modalBackdrop.classList.remove('open');
     modalBackdrop.setAttribute('aria-hidden', 'true');
     modalBody.innerHTML = '';
@@ -66,21 +67,60 @@
   document.getElementById('admOpenMenu').addEventListener('click', () => sidebarEl.classList.add('open'));
   document.getElementById('admCloseMenu').addEventListener('click', () => sidebarEl.classList.remove('open'));
 
+  // Any failed action that the calling code did not catch still reaches the user as an
+  // error alert, instead of a button that silently does nothing.
+  window.addEventListener('unhandledrejection', (e) => {
+    const msg = e.reason?.message || '';
+    if (msg === 'Unauthorized') { e.preventDefault(); return; }
+    e.preventDefault();
+    showToast(msg && !/^(Failed to fetch|NetworkError|Load failed)/i.test(msg) ? msg : 'تعذّر الاتصال بالخادم — تحقق من الإنترنت وحاول مرة أخرى.', 'error');
+  });
+
+  function redirectToLogin() {
+    if (redirectToLogin.done) return;
+    redirectToLogin.done = true;
+    const back = `/admin${location.hash || ''}`;
+    window.location.replace(`/account?next=${encodeURIComponent(back)}`);
+  }
+
   async function api(url, opts = {}) {
-    const res = await fetch(url, {
-      ...opts,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(opts.headers || {})
+    const method = String(opts.method || 'GET').toUpperCase();
+    // Lock the button that triggered a write until it finishes — no double submits.
+    const trigger = method !== 'GET' && document.activeElement instanceof HTMLButtonElement && !document.activeElement.disabled
+      ? document.activeElement
+      : null;
+    if (trigger) { trigger.disabled = true; trigger.setAttribute('aria-busy', 'true'); }
+    try {
+      let res;
+      try {
+        res = await fetch(url, {
+          ...opts,
+          headers: {
+            'Content-Type': 'application/json',
+            ...(opts.headers || {})
+          }
+        });
+      } catch {
+        throw new Error('تعذّر الاتصال بالخادم — تحقق من الإنترنت وحاول مرة أخرى.');
       }
-    });
-    if (res.status === 401) {
-      window.location.replace('/account?next=/admin');
-      throw new Error('Unauthorized');
+      if (res.status === 401) {
+        redirectToLogin();
+        throw new Error('Unauthorized');
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || (res.status === 403 ? 'ليس لديك صلاحية لتنفيذ هذا الإجراء.' : 'حدث خطأ غير متوقع'));
+      return data;
+    } finally {
+      if (trigger) { trigger.disabled = false; trigger.removeAttribute('aria-busy'); }
     }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'حدث خطأ غير متوقع');
-    return data;
+  }
+
+  function csvCell(v) {
+    let s = String(v ?? '');
+    // Neutralise spreadsheet formula injection (=, +, -, @, tab, CR at the start of a cell).
+    // Plain numbers such as "+966501234567" or "-5" stay untouched.
+    if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?[\d\s().]+$/.test(s)) s = `'${s}`;
+    return `"${s.replace(/"/g, '""')}"`;
   }
 
   const STATUS_LABELS = {
@@ -322,54 +362,123 @@
     });
   }
 
+  // ===== Marketing: 14-day traffic chart (bars = page views, gold line = visits, dashed = unique visitors) =====
+  const MK_DAY_FMT = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'short', timeZone: 'UTC' });
+  const MK_DAY_LONG = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const mkDate = (iso) => new Date(`${iso}T12:00:00Z`);
+
+  function mkNiceScale(maxVal) {
+    const target = Math.max(4, maxVal);
+    const raw = target / 4;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || raw;
+    return { step, max: step * 4 };
+  }
+
   function renderTrafficChart(trend) {
-    const rows = Array.isArray(trend) && trend.length ? trend : [];
-    if (!rows.length) return '<div style="color:var(--muted);padding:16px;">لا توجد بيانات كافية للرسم البياني بعد.</div>';
-    const W = 720;
-    const H = 210;
-    const padX = 28;
-    const padY = 18;
-    const views = (row) => Number(row.pageViews ?? row.visits ?? 0);
-    const maxV = Math.max(1, ...rows.map((r) => Math.max(views(r), Number(r.visitEntries || 0), Number(r.uniqueVisitors || 0))));
-    const stepX = rows.length > 1 ? (W - padX * 2) / (rows.length - 1) : 0;
-    const pt = (i, val) => {
-      const x = padX + i * stepX;
-      const y = H - padY - ((val / maxV) * (H - padY * 2));
-      return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
-    };
-    const ePts = rows.map((r, i) => pt(i, Number(r.visitEntries || 0)));
-    const uPts = rows.map((r, i) => pt(i, Number(r.uniqueVisitors || 0)));
-    const vPts = rows.map((r, i) => pt(i, views(r)));
-    const ePath = ePts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0]},${p[1]}`).join(' ');
-    const eArea = `${ePath} L${ePts[ePts.length - 1][0]},${H - padY} L${ePts[0][0]},${H - padY} Z`;
-    const uPath = uPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0]},${p[1]}`).join(' ');
-    const vPath = vPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0]},${p[1]}`).join(' ');
-    return `
-      <div class="adm-chart-wrap" id="admDualChartWrap">
-        <div class="adm-chart-tooltip" id="admChartTooltip"></div>
-        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" role="group" aria-label="مشاهدات الصفحات ومرات الزيارة والزوار الفريدون">
-          <defs>
-            <linearGradient id="eeGoldArea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#eebc45" stop-opacity="0.28"/>
-              <stop offset="100%" stop-color="#eebc45" stop-opacity="0"/>
-            </linearGradient>
-          </defs>
-          ${[0.25, 0.5, 0.75, 1].map((f) => {
-            const y = Math.round(H - padY - f * (H - padY * 2));
-            const lbl = Math.round(f * maxV);
-            return `<line x1="${padX}" y1="${y}" x2="${W - padX}" y2="${y}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 4"/><text x="${padX - 4}" y="${y + 3}" text-anchor="end" fill="#6b7280" font-size="9">${lbl}</text>`;
+    const rows = Array.isArray(trend) ? trend : [];
+    if (!rows.length) return '<div class="mk-empty">لا توجد بيانات كافية للرسم البياني بعد.</div>';
+    const sum = (k) => rows.reduce((n, r) => n + Number(r[k] || 0), 0);
+    const views = rows.map((r) => Number(r.pageViews ?? r.visits ?? 0));
+    const peakIdx = views.indexOf(Math.max(...views));
+    const chips = `
+      <div class="mk-chips">
+        <div class="mk-chip"><i style="background:#34d399"></i><span>مشاهدات الصفحات</span><b>${sum('pageViews')}</b></div>
+        <div class="mk-chip"><i style="background:#eebc45"></i><span>مرات الزيارة</span><b>${sum('visitEntries')}</b></div>
+        <div class="mk-chip"><i style="background:#38bdf8"></i><span>الزوار الفريدون (مجموع الأيام)</span><b>${sum('uniqueVisitors')}</b></div>
+        ${Math.max(...views) > 0 ? `<div class="mk-chip is-peak"><span>أعلى يوم</span><b>${esc(MK_DAY_LONG.format(mkDate(rows[peakIdx].day)))}</b><small>${views[peakIdx]} مشاهدة</small></div>` : ''}
+      </div>`;
+    return `${chips}<div class="mk-chart" id="mkChart"><div class="mk-tip" id="mkTip" role="status"></div><div class="mk-chart-svg" id="mkChartSvg"></div></div>`;
+  }
+
+  function mountTrafficChart(trend) {
+    const host = document.getElementById('mkChartSvg');
+    if (!host) return;
+    const rows = Array.isArray(trend) ? trend : [];
+    const tip = document.getElementById('mkTip');
+    const draw = () => {
+      if (!host.isConnected) return;
+      const W = Math.max(260, Math.floor(host.clientWidth || 320));
+      const narrow = W < 520;
+      const H = narrow ? 230 : 270;
+      const padL = narrow ? 30 : 38;
+      const padR = 8;
+      const padT = 14;
+      const padB = 44;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const val = (r) => Number(r.pageViews ?? r.visits ?? 0);
+      const anyData = rows.some((r) => val(r) || r.visitEntries || r.uniqueVisitors);
+      const { step, max } = mkNiceScale(Math.max(0, ...rows.map((r) => Math.max(val(r), Number(r.visitEntries || 0), Number(r.uniqueVisitors || 0)))));
+      const n = rows.length;
+      const colW = plotW / n;
+      const cx = (i) => padL + colW * (i + 0.5);
+      const y = (v) => padT + plotH - (v / max) * plotH;
+      const bw = Math.max(6, Math.min(26, colW * 0.56));
+      const line = (key) => rows.map((r, i) => `${i ? 'L' : 'M'}${cx(i).toFixed(1)},${y(Number(r[key] || 0)).toFixed(1)}`).join(' ');
+      const eLine = line('visitEntries');
+      const area = `${eLine} L${cx(n - 1).toFixed(1)},${y(0)} L${cx(0).toFixed(1)},${y(0)} Z`;
+      const showEvery = colW >= 34 ? 1 : 2;
+      const ticks = [0, 1, 2, 3, 4].map((k) => k * step);
+      host.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="حركة الموقع آخر ${n} يوماً: مشاهدات الصفحات ومرات الزيارة والزوار الفريدون">
+          <defs><linearGradient id="mkGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eebc45" stop-opacity=".26"/><stop offset="1" stop-color="#eebc45" stop-opacity="0"/></linearGradient></defs>
+          ${ticks.map((tv) => `<line x1="${padL}" x2="${W - padR}" y1="${y(tv)}" y2="${y(tv)}" stroke="rgba(255,255,255,${tv ? '.07' : '.18'})" ${tv ? 'stroke-dasharray="3 5"' : ''}/><text x="${padL - 6}" y="${y(tv) + 3.5}" text-anchor="end" fill="#7b8190" font-size="10.5">${tv}</text>`).join('')}
+          ${rows.map((r, i) => {
+            const v = val(r);
+            const h = Math.max(v ? 3 : 0, y(0) - y(v));
+            return `<rect class="mk-bar${r.isToday ? ' is-today' : ''}" x="${(cx(i) - bw / 2).toFixed(1)}" y="${(y(0) - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="#34d399" fill-opacity="${r.isToday ? '.55' : '.3'}"/>`;
           }).join('')}
-          <path d="${eArea}" fill="url(#eeGoldArea)" />
-          <path d="${vPath}" fill="none" stroke="#34d399" stroke-width="5" stroke-linejoin="round" />
-          <path d="${ePath}" fill="none" stroke="#eebc45" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
-          <path d="${uPath}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 3" stroke-linecap="round" />
-          ${ePts.map((p, i) => `
-            <rect class="adm-chart-dot" x="${p[0] - Math.max(10, stepX / 2)}" y="${padY - 6}" width="${Math.max(20, stepX)}" height="${H - 2 * padY + 12}" fill="transparent" tabindex="0" aria-label="${esc(rows[i].day)}: ${views(rows[i])} مشاهدة، ${esc(rows[i].visitEntries || 0)} زيارة، ${esc(rows[i].uniqueVisitors || 0)} زائر فريد" data-day="${esc(rows[i].day)}" data-views="${views(rows[i])}" data-entries="${esc(rows[i].visitEntries || 0)}" data-uniq="${esc(rows[i].uniqueVisitors || 0)}"></rect>
-            ${i % 2 === 0 || i === rows.length - 1 ? `<text x="${p[0]}" y="${H - 2}" text-anchor="middle" fill="#8e95a3" font-size="10">${esc(rows[i].day.slice(5))}</text>` : ''}
-          `).join('')}
-        </svg>
-      </div>
-    `;
+          <path d="${area}" fill="url(#mkGold)"/>
+          <path d="${eLine}" fill="none" stroke="#eebc45" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="${line('uniqueVisitors')}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round"/>
+          ${rows.map((r, i) => `<circle cx="${cx(i).toFixed(1)}" cy="${y(Number(r.visitEntries || 0)).toFixed(1)}" r="${r.isToday ? 4.5 : 3}" fill="#0c0c0c" stroke="#eebc45" stroke-width="2"/>`).join('')}
+          ${rows.map((r, i) => {
+            if ((n - 1 - i) % showEvery) return '';
+            const d = mkDate(r.day);
+            const wk = r.isToday ? 'اليوم' : MK_DAY_FMT.format(d);
+            return `<text x="${cx(i).toFixed(1)}" y="${H - 24}" text-anchor="middle" fill="${r.isToday ? '#eebc45' : '#9aa1ae'}" font-size="${narrow ? 10.5 : 11.5}" font-weight="${r.isToday ? 800 : 600}">${esc(wk)}</text><text x="${cx(i).toFixed(1)}" y="${H - 9}" text-anchor="middle" fill="#6f7685" font-size="${narrow ? 10 : 11}">${d.getUTCDate()}</text>`;
+          }).join('')}
+          <line id="mkGuide" x1="0" x2="0" y1="${padT}" y2="${y(0)}" stroke="rgba(255,255,255,.28)" stroke-dasharray="3 3" visibility="hidden"/>
+          ${rows.map((r, i) => `<rect class="mk-hit" data-i="${i}" x="${(padL + colW * i).toFixed(1)}" y="${padT}" width="${colW.toFixed(1)}" height="${plotH}" fill="transparent" tabindex="0" aria-label="${esc(MK_DAY_LONG.format(mkDate(r.day)))}: ${val(r)} مشاهدة، ${Number(r.visitEntries || 0)} زيارة، ${Number(r.uniqueVisitors || 0)} زائر فريد"/>`).join('')}
+          ${anyData ? '' : `<text x="${W / 2}" y="${padT + plotH / 2}" text-anchor="middle" fill="#8e95a3" font-size="13">ما في زيارات مسجلة في هذي الفترة</text>`}
+        </svg>`;
+      const guide = host.querySelector('#mkGuide');
+      const hide = () => { tip.classList.remove('show'); guide.setAttribute('visibility', 'hidden'); };
+      const show = (i) => {
+        const r = rows[i];
+        const v = val(r);
+        const vis = Number(r.visitEntries || 0);
+        tip.innerHTML = `
+          <strong>${esc(MK_DAY_LONG.format(mkDate(r.day)))}${r.isToday ? ' · اليوم' : ''}</strong>
+          <div><i style="background:#34d399"></i>مشاهدات الصفحات<b>${v}</b></div>
+          <div><i style="background:#eebc45"></i>مرات الزيارة<b>${vis}</b></div>
+          <div><i style="background:#38bdf8"></i>الزوار الفريدون<b>${Number(r.uniqueVisitors || 0)}</b></div>
+          <small>${vis ? `${(v / vis).toFixed(1)} صفحة لكل زيارة` : 'ما في زيارات هذا اليوم'}</small>`;
+        tip.classList.add('show');
+        const tw = tip.offsetWidth || 170;
+        const left = Math.max(4, Math.min(W - tw - 4, cx(i) - tw / 2));
+        tip.style.left = `${left}px`;
+        tip.style.top = `${Math.max(2, y(Math.max(v, vis)) - tip.offsetHeight - 12)}px`;
+        guide.setAttribute('x1', cx(i)); guide.setAttribute('x2', cx(i)); guide.setAttribute('visibility', 'visible');
+      };
+      host.querySelectorAll('.mk-hit').forEach((el) => {
+        const i = Number(el.dataset.i);
+        el.addEventListener('pointerenter', () => show(i));
+        el.addEventListener('pointerdown', () => show(i)); // a tap on a phone
+        el.addEventListener('focus', () => show(i));
+        el.addEventListener('blur', hide);
+      });
+      host.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hide(); });
+    };
+    draw();
+    // Redraw at the real width on resize / rotate, and stop once the page has been replaced.
+    let lastW = host.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (!host.isConnected) { ro.disconnect(); return; }
+      if (Math.abs(host.clientWidth - lastW) > 2) { lastW = host.clientWidth; draw(); }
+    });
+    ro.observe(host);
   }
 
   function renderDonutSvg(segments, centerValue, centerLabel) {
@@ -415,86 +524,95 @@
   }
 
   async function renderOverview() {
-    const [data, analytics] = await Promise.all([
+    const [data, analytics, refundsRes, supportRes] = await Promise.all([
       api('/api/admin/overview'),
-      api('/api/admin/analytics').catch(() => null)
+      api('/api/admin/analytics').catch(() => null),
+      isTabAvailable('refunds') ? api('/api/admin/refunds').catch(() => null) : null,
+      isTabAvailable('support') ? api('/api/admin/support/threads').catch(() => null) : null
     ]);
     const b = data.bookings || {};
     const t = analytics?.totals || {};
-    const topCountries = (analytics?.topCountries || []).slice(0, 5);
-    const maxCountryEntries = Math.max(1, ...(topCountries.map((c) => Number(c.visitEntries || c.visits || 0))));
+    const pendingRefunds = (refundsRes?.refunds || []).filter((r) => r.status === 'pending').length;
+    const openThreads = (supportRes?.threads || []).filter((x) => x.status === 'open').length;
+    const hour = new Date().getHours();
+    const greet = hour < 12 ? 'صباح الخير' : 'مساء الخير';
+    const firstName = String(state.user?.name || '').trim().split(/\s+/)[0] || '';
+    const todayLabel = new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const canManageBookings = hasPerm('bookings.manage');
+    const attention = [
+      hasPerm('bookings.view') && { key: 'pending', label: 'حجوزات بانتظار المراجعة', value: Number(b.pending || 0), tone: 'warn', hint: 'راجعها وتواصل مع العملاء', tab: 'bookings', filter: 'pending', urgent: true },
+      hasPerm('bookings.view') && { key: 'contacted', label: 'تم التواصل — بانتظار التأكيد', value: Number(b.contacted || 0), tone: 'info', hint: 'أكّد الحجز بعد الاتفاق', tab: 'bookings', filter: 'contacted', urgent: true },
+      refundsRes && { key: 'refunds', label: 'طلبات استرجاع جديدة', value: pendingRefunds, tone: 'danger', hint: 'راجع الطلب وقرّر', tab: 'refunds', urgent: true },
+      supportRes && { key: 'support', label: 'محادثات دعم مفتوحة', value: openThreads, tone: 'ok', hint: 'رد على العملاء والسائقين', tab: 'support', urgent: true }
+    ].filter(Boolean);
+    const needsAction = attention.filter((a) => a.urgent).reduce((s, a) => s + a.value, 0);
 
     contentEl.innerHTML = `
+      <section class="ov-hero">
+        <div class="ov-hero-text">
+          <span class="ov-hero-date">${esc(todayLabel)}</span>
+          <h2>${esc(greet)}${firstName ? `، ${esc(firstName)}` : ''}</h2>
+          <p>${needsAction ? `لديك <strong>${esc(needsAction)}</strong> ${needsAction === 1 ? 'مهمة تحتاج' : 'مهام تحتاج'} متابعة اليوم.` : 'كل شيء تحت السيطرة — لا يوجد ما يحتاج متابعة عاجلة.'}</p>
+        </div>
+        <div class="ov-hero-actions">
+          ${canManageBookings ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" data-ov-action="new-booking">+ حجز يدوي</button>' : ''}
+          ${canManageBookings && isTabAvailable('forms') ? '<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-ov-action="new-form">رابط حجز جديد</button>' : ''}
+          <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-ov-action="palette">بحث سريع <kbd>Ctrl K</kbd></button>
+        </div>
+      </section>
+
+      ${attention.length ? `
+      <div class="ov-attn" data-n="${attention.length}">
+        ${attention.map((a) => `
+          <button type="button" class="ov-attn-card ov-tone-${a.tone}${a.value ? '' : ' is-zero'}" data-ov-go="${esc(a.tab)}" data-ov-filter="${esc(a.filter || '')}">
+            <span class="ov-attn-val">${esc(a.value)}</span>
+            <span class="ov-attn-meta"><strong>${esc(a.label)}</strong><small>${esc(a.hint)}</small></span>
+            <span class="ov-attn-go" aria-hidden="true">‹</span>
+          </button>
+        `).join('')}
+      </div>` : ''}
+
       <div class="kpi-grid">
-        <div class="kpi-card"><div class="kpi-label">الزوار الفريدون</div><div class="kpi-val">${esc(t.uniqueVisitors || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayUnique || 0)} متصفحًا فريدًا</div></div>
-        <div class="kpi-card"><div class="kpi-label">مرات الزيارة</div><div class="kpi-val">${esc(t.visitEntries || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayVisitEntries || 0)} | مشاهدات: ${esc(t.allVisits || 0)}</div></div>
         <div class="kpi-card"><div class="kpi-label">إجمالي الحجوزات</div><div class="kpi-val">${esc(b.total || 0)}</div><div class="kpi-sub">قيد المراجعة: ${esc(b.pending || 0)} | مؤكد: ${esc(b.confirmed || 0)}</div></div>
-        <div class="kpi-card"><div class="kpi-label">أكثر دولة دخولاً</div><div class="kpi-val" style="font-size:21px;">${topCountries[0] ? `${renderCountryFlag(topCountries[0].countryCode)} ${esc(topCountries[0].countryName)}` : '—'}</div><div class="kpi-sub">${topCountries[0] ? `${esc(topCountries[0].visitEntries || topCountries[0].visits)} مرة زيارة · ${esc(topCountries[0].uniqueVisitors)} زائر` : 'في انتظار الزيارات'}</div></div>
+        <div class="kpi-card"><div class="kpi-label">حجوزات مكتملة</div><div class="kpi-val">${esc(b.completed || 0)}</div><div class="kpi-sub">ملغاة: ${esc(b.cancelled || 0)}</div></div>
+        <div class="kpi-card"><div class="kpi-label">زوار اليوم</div><div class="kpi-val">${esc(t.todayUnique || 0)}</div><div class="kpi-sub">مرات الزيارة اليوم: ${esc(t.todayVisitEntries || 0)}</div></div>
+        <button type="button" class="kpi-card kpi-card-link" id="jumpAnalyticsBtn"${isTabAvailable('analytics') ? '' : ' hidden'}><div class="kpi-label">الإحصائيات الكاملة</div><div class="kpi-val" style="font-size:18px;">الزوار والدول ‹</div><div class="kpi-sub">الرسوم والخريطة في قسم التسويق</div></button>
       </div>
 
-      <div class="adm-analytics-grid" style="margin-bottom:18px;">
-        <div class="adm-panel" style="margin-bottom:0;">
-          <div class="adm-panel-head">
-            <h2>حركة الموقع (آخر 14 يومًا)</h2>
-            <div class="adm-chart-legend">
-              <span><i style="background:#34d399;"></i>مشاهدات الصفحات</span>
-              <span><i style="background:#eebc45;"></i>مرات الزيارة</span>
-              <span><i style="background:#38bdf8;"></i>الزوار الفريدون</span>
-            </div>
-          </div>
-          ${renderTrafficChart(analytics?.dailyTrend || [])}
-        </div>
+      <div class="adm-analytics-grid ov-split" style="margin-bottom:18px;">
         <div class="adm-panel" style="margin-bottom:0;">
           <div class="adm-panel-head"><h2>توزيع حالات الحجوزات</h2></div>
           ${renderDonutSvg([
             { label: 'قيد المراجعة', value: Number(b.pending || 0), color: '#fbbf24' },
             { label: 'تم التواصل', value: Number(b.contacted || 0), color: '#38bdf8' },
             { label: 'مؤكد', value: Number(b.confirmed || 0), color: '#34d399' },
+            { label: 'مكتمل', value: Number(b.completed || 0), color: '#a78bfa' },
             { label: 'ملغى', value: Number(b.cancelled || 0), color: '#f87171' }
           ], b.total || 0, 'إجمالي الحجوزات')}
         </div>
-      </div>
 
-      ${topCountries.length ? `
-      <div class="adm-panel">
+      <div class="adm-panel" style="margin-bottom:0;">
         <div class="adm-panel-head">
-          <h2>أكثر الدول زيارة (آخر 30 يوم)</h2>
-          <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="jumpAnalyticsBtn">الخريطة التفاعلية والرسومات</button>
+          <h2>أحدث طلبات الحجز</h2>
+          ${isTabAvailable('bookings') ? '<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-ov-go="bookings" data-ov-filter="">كل الحجوزات</button>' : ''}
         </div>
-        <div class="adm-rank-list">
-          ${topCountries.map((c) => {
-            const entries = Number(c.visitEntries || c.visits || 0);
-            return `
-            <div class="adm-rank-item">
-              <div class="adm-rank-top">
-                <span class="adm-rank-name">${renderCountryFlag(c.countryCode)}<span>${esc(c.countryName)}</span></span>
-                <span style="color:var(--gold);font-weight:800;">${esc(entries)} مرة زيارة (${esc(c.uniqueVisitors)} زائر فريد)</span>
-              </div>
-              <div class="adm-progress"><i style="width:${Math.max(4, Math.round((entries / maxCountryEntries) * 100))}%"></i></div>
-            </div>
-          `;
-          }).join('')}
-        </div>
-      </div>
-      ` : ''}
-
-      <div class="adm-panel">
-        <div class="adm-panel-head"><h2>أحدث طلبات الحجز</h2></div>
         <div class="adm-table-wrap">
           <table class="adm-table">
-            <thead><tr><th>العميل</th><th>الجوال</th><th>الحالة</th><th>التاريخ</th></tr></thead>
+            <thead><tr><th>العميل</th><th>الجوال</th><th>السيارة</th><th>الحالة</th><th>التاريخ</th></tr></thead>
             <tbody>
               ${(data.recentBookings || []).length ? data.recentBookings.map((r) => `
-                <tr>
+                <tr class="adm-row-link" ${isTabAvailable('bookings') ? `data-ov-booking="${esc(r.id)}" tabindex="0" title="فتح الحجز"` : ''}>
                   <td><strong>${esc(r.name)}</strong></td>
                   <td dir="ltr">${esc(r.phone || '—')}</td>
+                  <td>${esc(r.carName || '—')}</td>
                   <td>${statusBadge(r.status)}</td>
                   <td>${esc(fmtDate(r.createdAt))}</td>
                 </tr>
-              `).join('') : '<tr><td colspan="4" style="color:var(--muted);">لا توجد طلبات حجز مسجلة بعد.</td></tr>'}
+              `).join('') : '<tr><td colspan="5" style="color:var(--muted);">لا توجد طلبات حجز مسجلة بعد.</td></tr>'}
             </tbody>
           </table>
         </div>
+      </div>
       </div>
 
       <div class="adm-panel">
@@ -517,6 +635,39 @@
       </div>
     `;
     document.getElementById('jumpAnalyticsBtn')?.addEventListener('click', () => switchTab('analytics'));
+    contentEl.querySelectorAll('[data-ov-go]').forEach((btn) => btn.addEventListener('click', async () => {
+      const tab = btn.dataset.ovGo;
+      const filter = btn.dataset.ovFilter;
+      if (tab === 'bookings' && state.bookingsUi) Object.assign(state.bookingsUi, { q: '', st: 'all', drv: 'all', pill: 'all' });
+      await switchTab(tab);
+      if (tab !== 'bookings' || !filter) return;
+      const pill = contentEl.querySelector(`[data-bk-qst="${filter}"]`);
+      if (pill) { pill.click(); return; }
+      const sel = document.getElementById('bookStatusFilter');
+      if (sel) { sel.value = filter; sel.dispatchEvent(new Event('change')); }
+    }));
+    contentEl.querySelector('[data-ov-action="new-booking"]')?.addEventListener('click', async () => {
+      await switchTab('bookings');
+      document.getElementById('addBookingBtn')?.click();
+    });
+    contentEl.querySelector('[data-ov-action="new-form"]')?.addEventListener('click', async () => {
+      await switchTab('forms');
+      document.getElementById('addFormBtn')?.click();
+    });
+    contentEl.querySelectorAll('[data-ov-booking]').forEach((row) => {
+      const open = async () => {
+        const id = row.dataset.ovBooking;
+        if (state.bookingsUi) Object.assign(state.bookingsUi, { q: '', st: 'all', drv: 'all', pill: 'all' });
+        await switchTab('bookings');
+        const btn = contentEl.querySelector(`[data-view-booking="${CSS.escape(id)}"]`);
+        if (btn) { btn.closest('tr')?.scrollIntoView({ block: 'center' }); btn.click(); }
+      };
+      row.addEventListener('click', open);
+      row.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); open(); } });
+    });
+    contentEl.querySelector('[data-ov-action="palette"]')?.addEventListener('click', () => {
+      document.dispatchEvent(new CustomEvent('ee:palette'));
+    });
     wireChartTooltips();
   }
 
@@ -536,56 +687,71 @@
       ? Math.min(100, Math.round(((Number(t.visitEntries) - Number(t.uniqueVisitors)) / Number(t.visitEntries)) * 100))
       : 0;
 
+    const mkSpark = (vals, color) => {
+      const w = 96; const h = 30; const mx = Math.max(1, ...vals);
+      const pts = vals.map((v, i) => `${(i / Math.max(1, vals.length - 1) * w).toFixed(1)},${(h - 3 - (v / mx) * (h - 8)).toFixed(1)}`);
+      return `<svg class="mk-spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><path d="M${pts.join(' L')}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    };
+    const last = trend[trend.length - 1] || {};
+    const prev = trend[trend.length - 2] || {};
+    const delta = (a, b) => {
+      if (!b) return a ? '<em class="mk-up">جديد</em>' : '';
+      const d = Math.round(((a - b) / b) * 100);
+      return d === 0 ? '<em>مثل أمس</em>' : `<em class="${d > 0 ? 'mk-up' : 'mk-down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d)}% عن أمس</em>`;
+    };
+    const kpi = (label, big, sub, spark, color, extra = '') => `
+      <div class="kpi-card mk-kpi"><div class="mk-kpi-top"><div class="kpi-label">${label}</div>${spark ? mkSpark(spark, color) : ''}</div><div class="kpi-val">${esc(big)}</div><div class="kpi-sub">${sub}${extra}</div></div>`;
+    const medal = (i) => `<span class="mk-rank${i < 3 ? ` r${i + 1}` : ''}">${i + 1}</span>`;
+
     contentEl.innerHTML = `
-      <div class="kpi-grid">
-        <div class="kpi-card"><div class="kpi-label">الزوار الفريدون</div><div class="kpi-val">${esc(t.uniqueVisitors || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayUnique || 0)} متصفحًا فريدًا</div></div>
-        <div class="kpi-card"><div class="kpi-label">مرات الزيارة</div><div class="kpi-val">${esc(t.visitEntries || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayVisitEntries || 0)} · تكرار: ${esc(repeatPct)}%</div></div>
-        <div class="kpi-card"><div class="kpi-label">مشاهدات الصفحات (الإجمالي)</div><div class="kpi-val">${esc(t.allVisits || 0)}</div><div class="kpi-sub">اليوم: ${esc(t.todayVisits || 0)} · ${esc(pagesPerVisit)} صفحة/زيارة</div></div>
-        <div class="kpi-card"><div class="kpi-label">العملاء المسجلون</div><div class="kpi-val">${esc(t.customersCount || 0)}</div><div class="kpi-sub">حسابات بوابة العملاء · 7 أيام: ${esc(t.weekVisits || 0)}</div></div>
+      <div class="mk-head">
+        <div><h2>إحصائيات الزوار</h2><p>حركة الموقع حسب توقيت القاهرة. التحديث مباشر عند فتح الصفحة.</p></div>
+        <div class="mk-head-live"><i></i>اليوم ${esc(last.day || '')}</div>
       </div>
 
-      <div class="adm-panel">
+      <div class="kpi-grid mk-kpis">
+        ${kpi('الزوار الفريدون', t.uniqueVisitors || 0, `اليوم: ${esc(t.todayUnique || 0)}`, trend.map((d) => d.uniqueVisitors), '#38bdf8', delta(Number(last.uniqueVisitors || 0), Number(prev.uniqueVisitors || 0)))}
+        ${kpi('مرات الزيارة', t.visitEntries || 0, `اليوم: ${esc(t.todayVisitEntries || 0)} · تكرار ${esc(repeatPct)}%`, trend.map((d) => d.visitEntries), '#eebc45', '')}
+        ${kpi('مشاهدات الصفحات', t.allVisits || 0, `اليوم: ${esc(t.todayVisits || 0)} · ${esc(pagesPerVisit)} صفحة/زيارة`, trend.map((d) => d.pageViews), '#34d399', '')}
+        ${kpi('العملاء المسجلون', t.customersCount || 0, `مشاهدات آخر 7 أيام: ${esc(t.weekVisits || 0)}`, null, '#eebc45')}
+      </div>
+
+      <div class="adm-panel mk-panel">
+        <div class="adm-panel-head">
+          <div><h2>حركة الموقع (آخر 14 يومًا)</h2><small class="mk-sub">الأعمدة = مشاهدات الصفحات · الخط الذهبي = مرات الزيارة · الخط المنقّط = الزوار الفريدون. المس أي يوم لعرض تفاصيله.</small></div>
+        </div>
+        ${renderTrafficChart(trend)}
+        <p class="mk-note">كل صفحة معروضة تُحسب مشاهدة. تبدأ زيارة جديدة بعد 30 دقيقة من الخمول، ويُحسب المتصفح مرة واحدة في اليوم ضمن «الزوار الفريدون».</p>
+      </div>
+
+      <div class="adm-panel mk-panel">
         <div class="adm-panel-head">
           <h2>الخريطة التفاعلية للدول وأماكن الدخول</h2>
-          <div style="font-size:12px;color:var(--muted);">مرّر الماوس على أي نقطة ذهبية لعرض تفاصيل الدولة والزوار</div>
+          <div class="mk-sub">مرّر على أي نقطة ذهبية (أو المسها) لعرض تفاصيل الدولة</div>
         </div>
         ${renderWorldMapSvg(worldCountries)}
       </div>
 
-      <div class="adm-panel">
-        <div class="adm-panel-head">
-          <h2>حركة الموقع (آخر 14 يومًا)</h2>
-          <div class="adm-chart-legend">
-            <span><i style="background:#34d399;"></i>مشاهدات الصفحات</span>
-            <span><i style="background:#eebc45;"></i>مرات الزيارة</span>
-            <span><i style="background:#38bdf8;"></i>الزوار الفريدون</span>
-          </div>
-        </div>
-        ${renderTrafficChart(trend)}
-        <p style="margin:8px 0 0;color:var(--muted);font-size:12px;">كل صفحة معروضة تُحسب مشاهدة. تبدأ زيارة جديدة بعد 30 دقيقة من الخمول، ويُحسب المتصفح مرة واحدة ضمن الفترة المحددة.</p>
-      </div>
-
       <div class="adm-analytics-grid">
-        <div class="adm-panel" style="margin-bottom:0;">
-          <div class="adm-panel-head"><h2>أكثر الدول دخولاً (آخر 30 يوم)</h2></div>
+        <div class="adm-panel mk-panel" style="margin-bottom:0;">
+          <div class="adm-panel-head"><h2>أكثر الدول دخولاً</h2><span class="mk-sub">آخر 30 يوم</span></div>
           <div class="adm-rank-list">
-            ${countries.length ? countries.map((c) => {
+            ${countries.length ? countries.map((c, i) => {
               const entries = Number(c.visitEntries || c.visits || 0);
               return `
               <div class="adm-rank-item">
                 <div class="adm-rank-top">
-                  <span class="adm-rank-name">${renderCountryFlag(c.countryCode)}<span>${esc(c.countryName)}</span></span>
-                  <span style="color:var(--gold);font-weight:800;">${esc(entries)} زيارة · ${esc(c.uniqueVisitors)} زائر · ${esc(c.visits || 0)} مشاهدة</span>
+                  <span class="adm-rank-name">${medal(i)}${renderCountryFlag(c.countryCode)}<span>${esc(c.countryName)}</span></span>
+                  <span class="mk-nums"><b>${esc(entries)}</b> زيارة<small>${esc(c.uniqueVisitors)} زائر · ${esc(c.visits || 0)} مشاهدة</small></span>
                 </div>
                 <div class="adm-progress"><i style="width:${Math.max(4, Math.round((entries / maxCountry) * 100))}%"></i></div>
-              </div>
-            `;
-            }).join('') : '<p style="color:var(--muted);margin:0;">لا توجد بيانات دول بعد.</p>'}
+              </div>`;
+            }).join('') : '<p class="mk-empty">لا توجد بيانات دول بعد.</p>'}
           </div>
         </div>
 
-        <div class="adm-panel" style="margin-bottom:0;">
-          <div class="adm-panel-head"><h2>الأجهزة وأكثر الصفحات</h2></div>
+        <div class="adm-panel mk-panel" style="margin-bottom:0;">
+          <div class="adm-panel-head"><h2>الأجهزة وأكثر الصفحات</h2><span class="mk-sub">آخر 30 يوم</span></div>
           <div style="margin-bottom:18px;">
             ${renderDonutSvg([
               { label: 'جوال', value: Number(devs.mobile || 0), color: '#eebc45' },
@@ -594,20 +760,20 @@
             ], Number(devs.mobile || 0) + Number(devs.desktop || 0) + Number(devs.tablet || 0), 'المشاهدات')}
           </div>
           <div class="adm-rank-list">
-            ${pages.length ? pages.map((p) => `
+            ${pages.length ? pages.map((p, i) => `
               <div class="adm-rank-item">
                 <div class="adm-rank-top">
-                  <code dir="ltr">${esc(p.path)}</code>
-                  <span style="color:var(--gold);font-weight:800;">${esc(p.visits)} مشاهدة · ${esc(p.uniqueVisitors)} زائر</span>
+                  <span class="adm-rank-name">${medal(i)}<code dir="ltr">${esc(p.path)}</code></span>
+                  <span class="mk-nums"><b>${esc(p.visits)}</b> مشاهدة<small>${esc(p.uniqueVisitors)} زائر</small></span>
                 </div>
                 <div class="adm-progress"><i style="width:${Math.max(4, Math.round((p.visits / maxPage) * 100))}%"></i></div>
               </div>
-            `).join('') : '<p style="color:var(--muted);margin:0;">لا توجد بيانات صفحات بعد.</p>'}
+            `).join('') : '<p class="mk-empty">لا توجد بيانات صفحات بعد.</p>'}
           </div>
         </div>
       </div>
 
-      <div class="adm-panel" style="margin-top:18px;">
+      <div class="adm-panel mk-panel" style="margin-top:18px;">
         <div class="adm-panel-head"><h2>أحدث الزيارات المباشرة</h2></div>
         <div class="adm-table-wrap">
           <table class="adm-table">
@@ -626,8 +792,8 @@
         </div>
       </div>
     `;
+    mountTrafficChart(trend);
     wireWorldMapTooltips(worldCountries);
-    wireChartTooltips();
   }
 
   const DRIVER_TASK_LABELS = {
@@ -659,9 +825,14 @@
     const counts = {
       total: state.bookings.length,
       pending: state.bookings.filter((b) => b.status === 'pending').length,
+      contacted: state.bookings.filter((b) => b.status === 'contacted').length,
       confirmed: state.bookings.filter((b) => b.status === 'confirmed').length,
+      completed: state.bookings.filter((b) => b.status === 'completed').length,
       assigned: state.bookings.filter((b) => Boolean(b.driverId)).length
     };
+    // Keep search / filters / scroll when the list re-renders after an action.
+    const ui = state.bookingsUi || (state.bookingsUi = { q: '', st: 'all', drv: 'all', pill: 'all' });
+    const keepScroll = state.activeTab === 'bookings' && contentEl.querySelector('#bookingsTbody') ? window.scrollY : null;
 
     contentEl.innerHTML = `
       <div class="kpi-grid">
@@ -676,10 +847,14 @@
           <div>
             <h2>إدارة الحجوزات والتحكم الكامل (${state.bookings.length})</h2>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;" id="bkQuickPills">
-              <button type="button" class="adm-btn adm-btn-sm adm-btn-primary" data-bk-qst="all">الكل (${counts.total})</button>
-              <button type="button" class="adm-btn adm-btn-sm adm-btn-ghost" data-bk-qst="pending">قيد المراجعة (${counts.pending})</button>
-              <button type="button" class="adm-btn adm-btn-sm adm-btn-ghost" data-bk-qst="confirmed">مؤكد (${counts.confirmed})</button>
-              <button type="button" class="adm-btn adm-btn-sm adm-btn-ghost" data-bk-qst="unassigned">بدون سائق (${state.bookings.filter((b) => !b.driverId).length})</button>
+              ${[
+                ['all', 'الكل', counts.total],
+                ['pending', 'قيد المراجعة', counts.pending],
+                ['contacted', 'تم التواصل', counts.contacted],
+                ['confirmed', 'مؤكد', counts.confirmed],
+                ['completed', 'مكتمل', counts.completed],
+                ['unassigned', 'بدون سائق', state.bookings.filter((b) => !b.driverId && b.status !== 'cancelled').length]
+              ].map(([k, l, n]) => `<button type="button" class="adm-btn adm-btn-sm ${ui.pill === k ? 'adm-btn-primary' : 'adm-btn-ghost'}" data-bk-qst="${k}">${l} (${n})</button>`).join('')}
             </div>
           </div>
           <div class="adm-toolbar">
@@ -715,9 +890,14 @@
     const searchEl = document.getElementById('bookSearch');
     const filterEl = document.getElementById('bookStatusFilter');
     const driverFilterEl = document.getElementById('bookDriverFilter');
+    let visibleRows = [];
+    searchEl.value = ui.q;
+    filterEl.value = ui.st;
+    driverFilterEl.value = [...driverFilterEl.options].some((o) => o.value === ui.drv) ? ui.drv : 'all';
 
     function openBookingModal(item = null) {
       const isEdit = Boolean(item);
+      if (isEdit) state.markNotificationsRead?.(item.id);
       const carVal = item?.carName || item?.details?.car || '';
       openModal(isEdit ? `إدارة الحجز #${esc(String(item.id).slice(0, 8))} — ${esc(item.details?.name || 'عميل')}` : 'إنشاء حجز يدوي جديد', `
         ${isEdit ? `
@@ -748,8 +928,9 @@
               <label>السائق المسؤول</label>
               <select id="bkDriver" class="adm-select">
                 <option value="">بدون تعيين</option>
-                ${state.drivers.map((d) => `<option value="${esc(d.id)}" ${item?.driverId === d.id ? 'selected' : ''}>${esc(d.name)} — ${esc(d.driverRankLabel)}</option>`).join('')}
+                ${state.drivers.map((d) => `<option value="${esc(d.id)}" ${item?.driverId === d.id ? 'selected' : ''}>${esc(d.name)}${d.driverRankLabel ? ` — ${esc(d.driverRankLabel)}` : ''}</option>`).join('')}
               </select>
+              <div id="bkDriverCars" class="fu-drvcars"></div>
             </div>
             <div class="adm-field">
               <label>نوع الخدمة</label>
@@ -1055,6 +1236,7 @@
           const delBtn = e.target.closest('[data-bk-msg-del]');
           if (delBtn) {
             const msgId = delBtn.dataset.bkMsgDel;
+            if (!(await window.AdmUI.confirm({ title: 'حذف الرسالة', message: 'ستختفي الرسالة من محادثة العميل أيضاً.', confirmText: 'حذف', cancelText: 'إلغاء', danger: true }))) return;
             try {
               await api(`/api/booking-requests/${encodeURIComponent(item.id)}/messages/${encodeURIComponent(msgId)}`, { method: 'DELETE' });
               cachedAdmMsgs = cachedAdmMsgs.filter((m) => m.id !== msgId);
@@ -1118,6 +1300,16 @@
           if (e.key === 'Enter') { e.preventDefault(); sendBkChat(); }
         });
       }
+
+      // The chosen driver's cars, shown as plates so the dispatcher sees which car is coming.
+      const drawBkDriverCars = () => {
+        const d = state.drivers.find((x) => x.id === document.getElementById('bkDriver')?.value);
+        const box = document.getElementById('bkDriverCars');
+        if (!box) return;
+        box.innerHTML = d && (d.cars || []).length ? d.cars.map((c) => `<span class="fu-drvcar"><small>${esc(c.name || '')}</small>${EEPlate.show(c.plate, { size: 'sm', empty: false })}</span>`).join('') : '';
+      };
+      document.getElementById('bkDriver')?.addEventListener('change', drawBkDriverCars);
+      drawBkDriverCars();
 
       document.getElementById('bookingEditForm').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -1313,6 +1505,7 @@
         b.className = `adm-btn adm-btn-sm ${b === qb ? 'adm-btn-primary' : 'adm-btn-ghost'}`;
       });
       const v = qb.dataset.bkQst;
+      ui.pill = v;
       if (v === 'unassigned') {
         filterEl.value = 'all';
         driverFilterEl.value = 'unassigned';
@@ -1327,13 +1520,21 @@
       const q = searchEl.value.trim().toLowerCase();
       const stFilter = filterEl.value;
       const drvFilter = driverFilterEl.value;
+      ui.q = searchEl.value;
+      ui.st = stFilter;
+      ui.drv = drvFilter;
       const rows = state.bookings.filter((b) => {
         if (stFilter !== 'all' && b.status !== stFilter) return false;
-        if (drvFilter === 'unassigned' && b.driverId) return false;
+        if (drvFilter === 'unassigned' && (b.driverId || b.status === 'cancelled')) return false;
         if (drvFilter !== 'all' && drvFilter !== 'unassigned' && b.driverId !== drvFilter) return false;
         if (!q) return true;
-        const text = `${b.details?.name || ''} ${b.details?.phone || ''} ${b.carName || ''} ${b.driverName || ''} ${b.details?.details || ''}`.toLowerCase();
+        const text = `${b.id || ''} ${b.details?.name || ''} ${b.details?.phone || ''} ${b.details?.email || ''} ${b.carName || ''} ${b.driverName || ''} ${b.details?.details || ''}`.toLowerCase();
         return text.includes(q);
+      });
+      visibleRows = rows;
+      ui.pill = drvFilter === 'unassigned' && stFilter === 'all' ? 'unassigned' : (drvFilter === 'all' ? stFilter : '');
+      document.querySelectorAll('[data-bk-qst]').forEach((b) => {
+        b.className = `adm-btn adm-btn-sm ${b.dataset.bkQst === ui.pill ? 'adm-btn-primary' : 'adm-btn-ghost'}`;
       });
 
       tbody.innerHTML = rows.length ? rows.map((b) => {
@@ -1408,6 +1609,7 @@
               { value: 'pending', label: 'قيد المراجعة', sub: 'بانتظار مراجعة الفريق', badge: 'معلق' },
               { value: 'contacted', label: 'تم التواصل', sub: 'تم التحدث مع العميل', badge: 'متابعة' },
               { value: 'confirmed', label: 'مؤكد للتنفيذ', sub: 'الحجز جاهز ومثبت', badge: 'مؤكد' },
+              { value: 'completed', label: 'مكتمل', sub: 'تم تنفيذ الخدمة بالكامل', badge: 'مكتمل' },
               { value: 'cancelled', label: 'ملغى', sub: 'إلغاء طلب الحجز', badge: 'ملغى' }
             ]
           });
@@ -1455,27 +1657,25 @@
     filterEl.addEventListener('change', draw);
     driverFilterEl.addEventListener('change', draw);
     document.getElementById('exportBookingsCsv').addEventListener('click', () => {
-      const headers = ['ID', 'Name', 'Phone', 'Car', 'Driver', 'Date', 'Time', 'PriceUSD', 'Status', 'CreatedAt', 'Notes'];
-      const lines = [headers.join(',')].concat(state.bookings.map((b) => [
-        b.id,
-        `"${String(b.details?.name || '').replace(/"/g, '""')}"`,
-        `"${String(b.details?.phone || '').replace(/"/g, '""')}"`,
-        `"${String(b.carName || '').replace(/"/g, '""')}"`,
-        `"${String(b.driverName || '').replace(/"/g, '""')}"`,
-        `"${String(b.pickupDate || '').replace(/"/g, '""')}"`,
-        `"${String(b.pickupTime || '').replace(/"/g, '""')}"`,
-        b.priceUsd || 0,
-        b.status,
-        b.createdAt,
-        `"${String(b.staffNotes || '').replace(/"/g, '""')}"`
-      ].join(',')));
-      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      // Export exactly what the admin is looking at (current search + filters).
+      const source = visibleRows.length || searchEl.value.trim() || filterEl.value !== 'all' || driverFilterEl.value !== 'all' ? visibleRows : state.bookings;
+      if (!source.length) { showToast('\u0644\u0627 \u062A\u0648\u062C\u062F \u062D\u062C\u0648\u0632\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629 \u0644\u0644\u062A\u0635\u062F\u064A\u0631.', 'warning'); return; }
+      const headers = ['ID', 'Name', 'Phone', 'Email', 'Car', 'Driver', 'Date', 'Time', 'PriceUSD', 'Status', 'CreatedAt', 'Notes'];
+      const lines = [headers.join(',')].concat(source.map((b) => [
+        b.id, b.details?.name, b.details?.phone, b.details?.email, b.carName, b.driverName,
+        b.pickupDate, b.pickupTime, Number(b.priceUsd) || 0, STATUS_LABELS[b.status] || b.status, b.createdAt, b.staffNotes
+      ].map(csvCell).join(',')));
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `eightyeight-bookings-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      showToast(`\u062A\u0645 \u062A\u0635\u062F\u064A\u0631 ${source.length} \u062D\u062C\u0632`);
     });
     draw();
+    if (keepScroll !== null) requestAnimationFrame(() => window.scrollTo({ top: keepScroll }));
+    document.dispatchEvent(new CustomEvent('ee:bookings'));
   }
 
   async function renderFleet() {
@@ -1488,6 +1688,9 @@
     const visibleCars = state.fleet.filter((c) => !c.hidden).length;
     const featuredCars = state.fleet.filter((c) => c.featured).length;
     const hiddenCars = totalCars - visibleCars;
+    const totalUnits = state.fleet.reduce((n, c) => n + (c.units || []).length, 0);
+    const freeUnits = state.fleet.reduce((n, c) => n + (c.units || []).filter((u) => u.status === 'available').length, 0);
+    const UNIT_ST = { available: 'متاحة', in_service: 'في الخدمة', maintenance: 'في الصيانة', out: 'خارج الخدمة' };
 
     const CAT_NAMES = {
       all: 'الكل',
@@ -1500,7 +1703,7 @@
 
     contentEl.innerHTML = `
       <div class="kpi-grid">
-        <div class="kpi-card"><div class="kpi-label">إجمالي السيارات</div><div class="kpi-val">${esc(totalCars)}</div><div class="kpi-sub">سيارات الأسطول المسجلة</div></div>
+        <div class="kpi-card"><div class="kpi-label">إجمالي السيارات</div><div class="kpi-val">${esc(totalCars)}</div><div class="kpi-sub">${esc(totalUnits)} وحدة فعلية · ${esc(freeUnits)} متاحة</div></div>
         <div class="kpi-card"><div class="kpi-label">ظاهرة للعملاء</div><div class="kpi-val">${esc(visibleCars)}</div><div class="kpi-sub">متاحة للحجز المباشر</div></div>
         <div class="kpi-card"><div class="kpi-label">سيارات مميزة</div><div class="kpi-val">${esc(featuredCars)}</div><div class="kpi-sub">تظهر في الرئيسية أولاً</div></div>
         <div class="kpi-card"><div class="kpi-label">مخفية مؤقتاً</div><div class="kpi-val">${esc(hiddenCars)}</div><div class="kpi-sub">غير ظاهرة بالواجهة العامة</div></div>
@@ -1529,6 +1732,82 @@
     const gridEl = document.getElementById('fleetGrid');
     const searchEl = document.getElementById('fleetSearch');
     const pillsEl = document.getElementById('fleetCatPills');
+
+    // Every physical copy of a model: plate, colour, year, status, VIN, mileage, documents, notes, and who drives it.
+    function openUnitsModal(car) {
+      if (!car) return;
+      const list = (car.units || []).map((u) => ({ ...u }));
+      const drvOf = (u) => u.drivers || [];
+      openModal(`وحدات: ${car.name}`, `
+        <div class="fu-wrap">
+          <div class="fu-top">
+            <span class="fu-count" id="fuCount"></span>
+            ${canEdit ? `<span class="fu-add"><input type="number" id="fuN" min="1" max="50" value="1" class="adm-input" aria-label="عدد الوحدات المضافة"><button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="fuAdd">+ إضافة وحدات</button></span>` : ''}
+          </div>
+          <div id="fuList" class="fu-list"></div>
+          ${canEdit ? '<button type="button" class="adm-btn adm-btn-primary" id="fuSave" style="width:100%;margin-top:12px;">حفظ الوحدات</button>' : ''}
+        </div>
+      `);
+      const box = document.getElementById('fuList');
+      const dis = canEdit ? '' : 'disabled';
+      const countText = () => `${list.length} وحدة · ${list.filter((u) => u.status === 'available').length} متاحة`;
+      function draw() {
+        document.getElementById('fuCount').textContent = countText();
+        box.innerHTML = list.length ? list.map((u, i) => `
+          <div class="fu-unit st-${esc(u.status)}" data-ui="${i}">
+            <div class="fu-unit-head">
+              <span class="fu-id"><small>#${i + 1}</small>${EEPlate.show(u.plate, { size: 'sm' })}</span>
+              <select class="adm-select" data-uf="status" ${dis}>${Object.entries(UNIT_ST).map(([k, v]) => `<option value="${k}" ${u.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+              ${drvOf(u).length ? `<span class="fu-drv">السائقون: ${drvOf(u).map((d) => esc(d.name)).join('، ')}</span>` : '<span class="fu-drv is-none">ما أحد مسنده له</span>'}
+              ${canEdit ? '<button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-ud aria-label="حذف الوحدة">✕</button>' : ''}
+            </div>
+            <div class="adm-form-grid">
+              <div class="adm-field fu-plate-field"><label>رقم اللوحة (يعرّف الوحدة)</label>${EEPlate.field(u.plate, 'data-uf="plate"', { disabled: !canEdit })}</div>
+              <div class="adm-field"><label>اللون</label><input class="adm-input" data-uf="color" maxlength="30" value="${esc(u.color)}" ${dis}></div>
+              <div class="adm-field"><label>سنة الصنع</label><input class="adm-input" data-uf="year" dir="ltr" inputmode="numeric" maxlength="4" value="${esc(u.year)}" ${dis}></div>
+              <div class="adm-field"><label>رقم الشاسيه (VIN)</label><input class="adm-input" data-uf="vin" dir="ltr" maxlength="32" value="${esc(u.vin)}" ${dis}></div>
+              <div class="adm-field"><label>العداد (كم)</label><input class="adm-input" data-uf="mileageKm" type="number" min="0" value="${esc(u.mileageKm || 0)}" ${dis}></div>
+              <div class="adm-field"><label>انتهاء التأمين / الرخصة</label><input class="adm-input" data-uf="insuranceUntil" type="date" value="${esc(u.insuranceUntil)}" ${dis}></div>
+              <div class="adm-field"><label>موعد الصيانة القادم</label><input class="adm-input" data-uf="serviceDue" type="date" value="${esc(u.serviceDue)}" ${dis}></div>
+              <div class="adm-field"><label>ملاحظات</label><input class="adm-input" data-uf="notes" maxlength="300" value="${esc(u.notes)}" ${dis}></div>
+            </div>
+          </div>`).join('') : '<div class="mem-note">ما في وحدات. اضغط «إضافة وحدات» وحدد العدد.</div>';
+      }
+      draw();
+      box.addEventListener('input', (e) => {
+        const row = e.target.closest('[data-ui]');
+        if (!row || !e.target.dataset.uf) return;
+        const u = list[Number(row.dataset.ui)];
+        u[e.target.dataset.uf] = e.target.type === 'number' ? Number(e.target.value) || 0 : e.target.value;
+        if (e.target.dataset.uf === 'status') { row.className = `fu-unit st-${u.status}`; document.getElementById('fuCount').textContent = countText(); }
+      });
+      box.addEventListener('click', async (e) => {
+        const d = e.target.closest('[data-ud]');
+        if (!d) return;
+        const i = Number(d.closest('[data-ui]').dataset.ui);
+        const u = list[i];
+        if (drvOf(u).length || u.plate) {
+          const ok = await window.AdmUI.confirm({ title: 'حذف وحدة', message: `${u.plate ? `اللوحة ${u.plate}. ` : ''}${drvOf(u).length ? 'الوحدة مسندة لسائقين. ' : ''}تأكيد الحذف؟`, confirmText: 'حذف', cancelText: 'إلغاء', danger: true });
+          if (!ok) return;
+        }
+        list.splice(i, 1);
+        draw();
+      });
+      document.getElementById('fuAdd')?.addEventListener('click', () => {
+        const n = Math.max(1, Math.min(50, Number(document.getElementById('fuN').value) || 1));
+        for (let k = 0; k < n; k++) list.push({ id: '', plate: '', color: '', year: String(car.year || '').replace(/\D/g, '').slice(0, 4), status: 'available', vin: '', mileageKm: 0, insuranceUntil: '', serviceDue: '', notes: '', drivers: [] });
+        draw();
+        box.lastElementChild?.querySelector('[data-eep-l]')?.focus();
+      });
+      document.getElementById('fuSave')?.addEventListener('click', async () => {
+        try {
+          await api(`/api/admin/fleet/${encodeURIComponent(car.id)}`, { method: 'PUT', body: JSON.stringify({ units: list.map(({ drivers, ...u }) => u) }) });
+          closeModal();
+          showToast('تم حفظ وحدات السيارة');
+          renderFleet();
+        } catch (err) { showToast(err.message, 'danger'); }
+      });
+    }
 
     function openCarModal(car = null) {
       const isEdit = Boolean(car);
@@ -1560,6 +1839,7 @@
             <div class="adm-field"><label>عدد الركاب</label><input id="cSeats" type="number" min="1" max="20" class="adm-input" value="${esc(car?.seats ?? 4)}"></div>
             <div class="adm-field"><label>عدد الحقائب</label><input id="cLug" type="number" min="0" max="20" class="adm-input" value="${esc(car?.luggage ?? 3)}"></div>
           </div>
+          ${isEdit ? '' : '<div class="adm-field"><label>لوحات النسخ — كل لوحة = وحدة من هذه السيارة (تقدر تضيف الباقي لاحقاً)</label><div id="cPlates" class="fu-newplates"></div><button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="cPlateAdd">+ لوحة أخرى</button></div>'}
           <div class="adm-field"><label>مسار الصورة الرئيسية</label><input id="cImg" class="adm-input" dir="ltr" value="${esc(car?.image || '/assets/fleet/toyota-fortuner-2025.jpg')}"></div>
           <div class="adm-field"><label>المميزات المختصرة (مفصولة بفاصلة ,)</label><input id="cHigh" class="adm-input" value="${esc((car?.highlights || []).join(', '))}"></div>
           <div class="adm-field"><label>تجهيزات نافذة التفاصيل (سطر لكل بند)</label><textarea id="cPerks" class="adm-textarea" rows="3" placeholder="سائق محترف بزي رسمي 24/7&#10;إنترنت Wi-Fi ومياه باردة">${esc((car?.perks || []).join('\n'))}</textarea></div>
@@ -1615,7 +1895,7 @@
                 ${slotDefs.map((sl) => `
                   <div class="adm-fleet-slot">
                     <div style="font-size:12px;font-weight:700;color:#fff;">${esc(sl.label)}</div>
-                    <img id="prev_${sl.key}" src="${esc(sl.url || '/assets/logo.png')}" alt="${esc(sl.label)}">
+                    <img id="prev_${sl.key}" src="${esc(sl.url || '/assets/logo.png?v=20261211')}" alt="${esc(sl.label)}">
                     <input type="file" accept="image/jpeg,image/png,image/webp" class="adm-input" data-car-upload="${sl.key}" style="padding:6px;font-size:11.5px;">
                   </div>
                 `).join('')}
@@ -1633,9 +1913,20 @@
               <span class="adm-switch"><input type="checkbox" id="cHidden" ${car?.hidden ? 'checked' : ''}><span class="adm-switch-track" aria-hidden="true"></span></span>
             </label>
           </div>
+          ${isEdit ? `<button type="button" class="adm-btn adm-btn-ghost" id="cOpenUnits" style="width:100%;margin-bottom:8px;">الوحدات واللوحات (${(car.units || []).length}) ←</button>` : ''}
           <button type="submit" class="adm-btn adm-btn-primary" style="width:100%;">${isEdit ? 'حفظ تخصيصات السيارة' : 'إضافة السيارة للأسطول'}</button>
         </form>
       `);
+      document.getElementById('cOpenUnits')?.addEventListener('click', () => openUnitsModal(car));
+      const addPlateRow = () => {
+        const row = document.createElement('div');
+        row.className = 'fu-newplate';
+        row.innerHTML = EEPlate.field('', 'data-np') + '<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" aria-label="إزالة">✕</button>';
+        row.querySelector('button').addEventListener('click', () => { if (document.querySelectorAll('.fu-newplate').length > 1) row.remove(); else row.querySelectorAll('input').forEach((i) => { i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); }); });
+        document.getElementById('cPlates').appendChild(row);
+        return row;
+      };
+      if (!isEdit) { addPlateRow(); document.getElementById('cPlateAdd').addEventListener('click', () => addPlateRow().querySelector('[data-eep-l]').focus()); }
 
       if (isEdit) {
         document.querySelectorAll('[data-car-upload]').forEach((inp) => {
@@ -1697,6 +1988,10 @@
           featured: document.getElementById('cFeat').checked,
           hidden: document.getElementById('cHidden').checked
         };
+        if (!isEdit) {
+          if (document.querySelector('#cPlates .eep-field.is-bad')) { showToast('إحدى اللوحات غير مكتملة أو غير صحيحة', 'danger'); return; }
+          payload.units = [...document.querySelectorAll('#cPlates [data-np]')].map((i) => i.value).filter(Boolean).map((plate) => ({ plate, year: payload.year, status: 'available' }));
+        }
         if (isEdit) {
           await api(`/api/admin/fleet/${encodeURIComponent(car.id)}`, { method: 'PUT', body: JSON.stringify(payload) });
           showToast('تم حفظ تخصيصات السيارة بنجاح');
@@ -1823,14 +2118,14 @@
       const rows = state.fleet.filter((c) => {
         if (activeCat === 'sourced') { if (c.ownershipType !== 'sourced') return false; }
         else if (activeCat !== 'all' && String(c.category || '').toLowerCase() !== activeCat) return false;
-        if (q && !`${c.name} ${c.categoryLabel || c.category} ${c.year || ''} ${c.supplierName || ''}`.toLowerCase().includes(q)) return false;
+        if (q && !`${c.name} ${c.categoryLabel || c.category} ${c.year || ''} ${c.supplierName || ''} ${(c.units || []).map((u) => `${u.plate} ${u.color} ${u.vin}`).join(' ')}`.toLowerCase().includes(q)) return false;
         return true;
       });
 
       gridEl.innerHTML = rows.length ? rows.map((c) => `
         <article class="adm-fleet-card ${c.hidden ? 'is-hidden' : ''}">
           <div class="adm-fleet-media">
-            <img src="${esc(c.image || '/assets/logo.png')}" alt="${esc(c.name)}" loading="lazy" onerror="this.src='/assets/logo.png'">
+            <img src="${esc(c.image || '/assets/logo.png?v=20261211')}" alt="${esc(c.name)}" loading="lazy" onerror="this.src='/assets/logo.png?v=20261211'">
             <div class="adm-fleet-badges">
               ${canEdit ? `<label style="display:inline-flex;align-items:center;gap:4px;background:rgba(7,7,7,.85);padding:2px 6px;border-radius:3px;border:1px solid rgba(238,188,69,.35);cursor:pointer;font-size:11px;color:#fff;"><input type="checkbox" data-bulk-car="${esc(c.id)}" style="accent-color:#eebc45;"> تحديد</label>` : ''}
               <span class="badge ${c.hidden ? 'badge-cancelled' : 'badge-confirmed'}">${c.hidden ? 'مخفية' : 'ظاهرة'}</span>
@@ -1852,9 +2147,23 @@
               <span>بالسائق</span>
             </div>
             ${c.description ? `<p style="margin:0;font-size:12.5px;color:var(--muted);line-height:1.6;">${esc(c.description)}</p>` : ''}
+            ${(() => {
+              const us = c.units || [];
+              if (!us.length) return `<button type="button" class="fu-sum is-empty" data-units-car="${esc(c.id)}">لم تُسجَّل وحدات بعد — أضف النسخ واللوحات</button>`;
+              const by = (st) => us.filter((u) => u.status === st).length;
+              return `<button type="button" class="fu-sum" data-units-car="${esc(c.id)}" title="إدارة الوحدات">
+                <strong>${us.length} ${us.length === 1 ? 'وحدة' : 'وحدات'}</strong>
+                <span class="fu-dot st-available">${by('available')} متاحة</span>
+                ${by('in_service') ? `<span class="fu-dot st-in_service">${by('in_service')} بالخدمة</span>` : ''}
+                ${by('maintenance') ? `<span class="fu-dot st-maintenance">${by('maintenance')} صيانة</span>` : ''}
+                ${by('out') ? `<span class="fu-dot st-out">${by('out')} خارج</span>` : ''}
+                <span class="fu-plates">${us.slice(0, 4).map((u) => EEPlate.show(u.plate, { size: 'sm' })).join('')}${us.length > 4 ? '<small>+' + (us.length - 4) + '</small>' : ''}</span>
+              </button>`;
+            })()}
             ${canEdit ? `
               <div class="adm-fleet-actions">
                 <button type="button" class="adm-btn adm-btn-primary adm-btn-sm" data-edit-car="${esc(c.id)}">تعديل</button>
+                <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-units-car="${esc(c.id)}">الوحدات</button>
                 <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-toggle-car="${esc(c.id)}">${c.hidden ? 'إظهار' : 'إخفاء'}</button>
                 <button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-del-car="${esc(c.id)}">حذف</button>
               </div>
@@ -1863,6 +2172,9 @@
         </article>
       `).join('') : '<div class="adm-panel" style="grid-column:1/-1;text-align:center;color:var(--muted);">لا توجد سيارات مطابقة للبحث أو التصنيف المحدد.</div>';
 
+      gridEl.querySelectorAll('[data-units-car]').forEach((b) => {
+        b.addEventListener('click', () => openUnitsModal(state.fleet.find((x) => x.id === b.dataset.unitsCar)));
+      });
       if (canEdit) {
         gridEl.querySelectorAll('[data-edit-car]').forEach((b) => {
           b.addEventListener('click', () => openCarModal(state.fleet.find((x) => x.id === b.dataset.editCar)));
@@ -2029,8 +2341,8 @@
     contentEl.innerHTML = `
       <div class="adm-panel">
         <div class="adm-panel-head">
-          <h2>حالة الطيران والكاش (${esc(data.cacheEntries)} مسار مخزن)</h2>
-          ${canManage ? '<button type="button" class="adm-btn adm-btn-danger adm-btn-sm" id="clearFlightCacheBtn">تفريغ كاش الطيران</button>' : ''}
+          <h2>رحلات الوصول إلى القاهرة <small style="color:var(--muted);font-weight:600;font-size:12px;">(${esc(data.cacheEntries)} مسار محفوظ)</small></h2>
+          ${canManage ? '<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="clearFlightCacheBtn" title="يجبر النظام على جلب بيانات الرحلات من جديد">تحديث بيانات الرحلات</button>' : ''}
         </div>
         <div class="adm-table-wrap">
           <table class="adm-table">
@@ -2059,6 +2371,12 @@
       });
     }
   }
+
+  // Which slice of the settings page is shown (set by the sub-tab handlers).
+  let settingsView = 'general';
+  let usersView = 'admins';
+  let couponsView = 'coupons';
+  let inboxView = 'mail';
 
   async function renderSettings() {
     const [data, fData, prData] = await Promise.all([
@@ -2123,32 +2441,25 @@
       ['nBookBtn', 'زر «احجز الآن»', 'إظهار زر الحجز السريع في الشريط العلوي', s.navShowBookBtn !== 'false']
     ];
 
-    contentEl.innerHTML = `
-      <form id="settingsForm">
-        <div class="adm-settings-tabs" role="tablist" aria-label="أقسام الإعدادات والضبط">
-          <button type="button" class="adm-settings-tab active" data-st-tab="site">الموقع والوحدات</button>
-          <button type="button" class="adm-settings-tab" data-st-tab="login">بوابة دخول الإدارة /login</button>
-          <button type="button" class="adm-settings-tab" data-st-tab="navbar">شريط التنقل (Navbar)</button>
-          <button type="button" class="adm-settings-tab" data-st-tab="comfort">أسعار السيارات والمطار</button>
-        </div>
-
-        <section class="adm-settings-pane active" data-st-pane="site">
+    const dis = canEdit ? '' : 'disabled';
+    const PANELS = {
+      maintenance: `
           <div class="adm-panel">
-            <div class="adm-panel-head"><h2>وضع الصيانة العام والبنر التنويهي</h2></div>
+            <div class="adm-panel-head"><h2>وضع الصيانة وشريط الإعلان</h2></div>
             <div style="display:grid;gap:12px;">
               ${toggleCard('sSiteMaint', 'تفعيل وضع الصيانة الشامل للموقع بالكامل', 'يغلق كل صفحات الزوار برسالة الصيانة مع إبقاء لوحة /admin و /login متاحة للمشرفين', s.siteMaintenanceMode === 'true', 'adm-danger-card')}
               <div class="adm-field">
                 <label for="fMaintMsg">رسالة الصيانة عند تعطيل أي صفحة أو تفعيل الوضع الشامل</label>
-                <input id="fMaintMsg" class="adm-input" value="${esc(s.maintenanceMessage || '')}" placeholder="هذه الخدمة متوقفة مؤقتاً للصيانة والتحديث من الإدارة." ${canEdit ? '' : 'disabled'}>
+                <input id="fMaintMsg" class="adm-input" value="${esc(s.maintenanceMessage || '')}" placeholder="هذه الخدمة متوقفة مؤقتاً للصيانة والتحديث من الإدارة." ${dis}>
               </div>
               ${toggleCard('sBannerOn', 'إظهار شريط الإعلان العلوي في جميع صفحات الموقع', 'شريط رفيع يظهر أسفل شريط التنقل مع إمكانية إغلاقه من الزائر', s.announcementBannerEnabled === 'true')}
               <div class="adm-field" style="margin-bottom:0;">
                 <label for="sNote">نص الإعلان أو التنويه العام</label>
-                <input id="sNote" class="adm-input" value="${esc(s.announcement || '')}" placeholder="مثال: خدمة استقبال مطار القاهرة متوفرة على مدار الساعة 24/7" ${canEdit ? '' : 'disabled'}>
+                <input id="sNote" class="adm-input" value="${esc(s.announcement || '')}" placeholder="مثال: خدمة استقبال مطار القاهرة متوفرة على مدار الساعة 24/7" ${dis}>
               </div>
             </div>
-          </div>
-
+          </div>`,
+      booking: `
           <div class="adm-panel">
             <div class="adm-panel-head"><h2>التحكم في نظام الحجز</h2></div>
             <div class="adm-form-grid" style="margin-bottom:14px;">
@@ -2156,67 +2467,33 @@
             </div>
             <div class="adm-field" style="margin-bottom:0;">
               <label for="sBookMsg">رسالة الإيقاف المؤقت (تظهر عند تعطيل نظام الحجز)</label>
-              <input id="sBookMsg" class="adm-input" value="${esc(s.bookingDisabledMessage || '')}" placeholder="مثال: نظام الحجز متوقف مؤقتاً للتحديث، يرجى المحاولة لاحقاً." ${canEdit ? '' : 'disabled'}>
+              <input id="sBookMsg" class="adm-input" value="${esc(s.bookingDisabledMessage || '')}" placeholder="مثال: نظام الحجز متوقف مؤقتاً للتحديث، يرجى المحاولة لاحقاً." ${dis}>
             </div>
-          </div>
-
+          </div>`,
+      advisor: `
           <div class="adm-panel">
-            <div class="adm-panel-head"><h2>حدود استخدام المستشار الذكي (AI Advisor)</h2></div>
+            <div class="adm-panel-head"><h2>حدود استخدام المستشار الذكي</h2></div>
             <div class="adm-form-grid">
               <div class="adm-field">
                 <label for="sAdvGuestLimit">الحد الأقصى للزوار (بدون حساب)</label>
-                <input id="sAdvGuestLimit" type="number" min="0" max="500" class="adm-input" value="${esc(s.advisorGuestLimit ?? 5)}" ${canEdit ? '' : 'disabled'}>
+                <input id="sAdvGuestLimit" type="number" min="0" max="500" class="adm-input" value="${esc(s.advisorGuestLimit ?? 5)}" ${dis}>
               </div>
               <div class="adm-field">
                 <label for="sAdvAccountBonus">الرسائل الإضافية عند تسجيل الدخول بالحساب</label>
-                <input id="sAdvAccountBonus" type="number" min="0" max="500" class="adm-input" value="${esc(s.advisorAccountBonus ?? 10)}" ${canEdit ? '' : 'disabled'}>
+                <input id="sAdvAccountBonus" type="number" min="0" max="500" class="adm-input" value="${esc(s.advisorAccountBonus ?? 10)}" ${dis}>
               </div>
             </div>
-          </div>
-
+          </div>`,
+      features: `
           <div class="adm-panel">
-            <div class="adm-panel-head"><h2>التحكم في صفحات وأنظمة الموقع</h2></div>
+            <div class="adm-panel-head"><h2>تشغيل وإيقاف صفحات وأنظمة الموقع</h2></div>
             <div class="adm-form-grid">
               ${featureToggles.map(([id, t, sub, chk]) => toggleCard(id, t, sub, chk)).join('')}
             </div>
-          </div>
-        </section>
-
-        <section class="adm-settings-pane" data-st-pane="login">
+          </div>`,
+      navbar: `
           <div class="adm-panel">
-            <div class="adm-panel-head">
-              <h2>إدارة وتحكم بوابة دخول المشرفين (/login)</h2>
-              <a href="/login?preview=1" target="_blank" rel="noopener" class="adm-btn adm-btn-ghost adm-btn-sm">معاينة /login ↗</a>
-            </div>
-            <div style="display:grid;gap:12px;margin-bottom:16px;">
-              ${loginToggles.map(([id, t, sub, chk]) => toggleCard(id, t, sub, chk)).join('')}
-            </div>
-            <div class="adm-form-grid">
-              <div class="adm-field">
-                <label for="lTitle">العنوان الرئيسي لصفحة الدخول</label>
-                <input id="lTitle" class="adm-input" value="${esc(s.adminLoginTitle || '')}" placeholder="بوابة الإدارة والتحكم" ${canEdit ? '' : 'disabled'}>
-              </div>
-              <div class="adm-field">
-                <label for="lSubtitle">الوصف الفرعي أسفل الشعار</label>
-                <input id="lSubtitle" class="adm-input" value="${esc(s.adminLoginSubtitle || '')}" placeholder="دخول المشرفين وفريق التشغيل عبر Google أو البريد الإلكتروني" ${canEdit ? '' : 'disabled'}>
-              </div>
-            </div>
-            <div class="adm-form-grid">
-              <div class="adm-field" style="margin-bottom:0;">
-                <label for="lNotice">تنويه إداري داخل بطاقة الدخول (اختياري)</label>
-                <input id="lNotice" class="adm-input" value="${esc(s.adminLoginNotice || '')}" placeholder="اتركه فارغاً لعدم إظهار أي تنويه" ${canEdit ? '' : 'disabled'}>
-              </div>
-              <div class="adm-field" style="margin-bottom:0;">
-                <label for="lEmergKey">مفتاح الطوارئ لتجاوز إغلاق البوابة (?key=...)</label>
-                <input id="lEmergKey" class="adm-input" dir="ltr" value="${esc(s.adminLoginEmergencyKey || '')}" placeholder="مثال: ee-rescue-2026 (اتركه فارغاً لتعطيل التجاوز)" ${canEdit ? '' : 'disabled'}>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section class="adm-settings-pane" data-st-pane="navbar">
-          <div class="adm-panel">
-            <div class="adm-panel-head"><h2>التحكم الكامل في شريط التنقل للعملاء (Navbar)</h2></div>
+            <div class="adm-panel-head"><h2>شريط التنقل للعملاء (Navbar)</h2></div>
             ${canEdit ? `
               <div class="adm-quick-bar">
                 <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="navAllOnBtn">إظهار جميع العناصر</button>
@@ -2226,201 +2503,207 @@
             <div class="adm-form-grid">
               ${navToggles.map(([id, t, sub, chk]) => toggleCard(id, t, sub, chk)).join('')}
             </div>
-          </div>
-        </section>
-
-        <section class="adm-settings-pane" data-st-pane="comfort">
-          <div class="adm-panel">
-            <div class="adm-panel-head"><h2>تسعير خدمة المطار (الاستقبال القياسي + مميزة VIP)</h2></div>
-            <h3 style="font-size:13.5px;color:var(--gold);margin:0 0 10px;">1) الفئة الأولى: الاستقبال القياسي (الإنهاء الفوري)</h3>
-            <div class="adm-form-grid">
-              <div class="adm-field"><label for="sSingle">سعر الاستقبال القياسي (فرد واحد USD)</label><input id="sSingle" type="number" class="adm-input" value="${esc(p.singleUsd ?? 20)}" ${canEdit ? '' : 'disabled'}></div>
-              <div class="adm-field"><label for="sCouple">سعر الاستقبال القياسي (فردين USD)</label><input id="sCouple" type="number" class="adm-input" value="${esc(p.coupleUsd ?? 35)}" ${canEdit ? '' : 'disabled'}></div>
-              <div class="adm-field"><label for="sGroup">سعر الاستقبال القياسي (3+ أفراد للفرد USD)</label><input id="sGroup" type="number" class="adm-input" value="${esc(p.groupPerPersonUsd ?? 15)}" ${canEdit ? '' : 'disabled'}></div>
-              <div class="adm-field"><label for="sVisa">رسوم الفيزا الاختيارية (USD)</label><input id="sVisa" type="number" class="adm-input" value="${esc(c.visaFeeUsd ?? 30)}" ${canEdit ? '' : 'disabled'}></div>
-            </div>
-            <h3 style="font-size:13.5px;color:var(--gold);margin:14px 0 10px;">2) الفئة الثانية: مميزة VIP (صالة كبار الشخصيات)</h3>
-            <div class="adm-form-grid">
-              <div class="adm-field"><label for="sVipSingle">سعر مميزة VIP (فرد واحد USD)</label><input id="sVipSingle" type="number" class="adm-input" value="${esc(c.tiers?.vip?.singleUsd ?? 45)}" ${canEdit ? '' : 'disabled'}></div>
-              <div class="adm-field"><label for="sVipCouple">سعر مميزة VIP (فردين USD)</label><input id="sVipCouple" type="number" class="adm-input" value="${esc(c.tiers?.vip?.coupleUsd ?? 80)}" ${canEdit ? '' : 'disabled'}></div>
-              <div class="adm-field"><label for="sVipGroup">سعر مميزة VIP (3+ أفراد للفرد USD)</label><input id="sVipGroup" type="number" class="adm-input" value="${esc(c.tiers?.vip?.groupPerPersonUsd ?? 35)}" ${canEdit ? '' : 'disabled'}></div>
-            </div>
-            <div class="adm-field" style="margin-bottom:0;"><label for="sRule">شرط حجز خدمة المطار</label><input id="sRule" class="adm-input" value="${esc(c.bookingRule || '')}" ${canEdit ? '' : 'disabled'}></div>
-          </div>
-
+          </div>`,
+      login: `
           <div class="adm-panel">
             <div class="adm-panel-head">
-              <h2>قواعد التسعير الديناميكية والخصومات التلقائية</h2>
-              ${canEdit ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="savePricingRulesBtn">حفظ قواعد التسعير</button>' : ''}
+              <h2>بوابة دخول المشرفين (/login)</h2>
+              <a href="/login?preview=1" target="_blank" rel="noopener" class="adm-btn adm-btn-ghost adm-btn-sm">معاينة /login ↗</a>
+            </div>
+            <div style="display:grid;gap:12px;margin-bottom:16px;">
+              ${loginToggles.map(([id, t, sub, chk]) => toggleCard(id, t, sub, chk)).join('')}
             </div>
             <div class="adm-form-grid">
-              <div class="adm-field"><label for="prExtraStop">رسوم المحطة الإضافية (USD)</label><input id="prExtraStop" type="number" min="0" step="1" class="adm-input" value="${esc(pr.extraStopUsd ?? 15)}" ${canEdit ? '' : 'disabled'}></div>
-              <div class="adm-field"><label for="prWeeklyDisc">خصم الإيجار الأسبوعي 7+ أيام (%)</label><input id="prWeeklyDisc" type="number" min="0" max="80" step="1" class="adm-input" value="${esc(pr.weeklyDiscountPct ?? 10)}" ${canEdit ? '' : 'disabled'}></div>
-              <div class="adm-field"><label for="prWeekendMult">نسبة نهاية الأسبوع (%)</label><input id="prWeekendMult" type="number" min="0" max="100" step="1" class="adm-input" value="${esc(pr.weekendMultiplierPct ?? 0)}" ${canEdit ? '' : 'disabled'}></div>
-              <div class="adm-field"><label for="prDeposit">التأمين الافتراضي للاستئجار (USD)</label><input id="prDeposit" type="number" min="0" step="25" class="adm-input" value="${esc(pr.defaultDepositUsd ?? 300)}" ${canEdit ? '' : 'disabled'}></div>
-              <div class="adm-field"><label for="prSelfDriveDisc">خصم الاستئجار بدون سائق (%)</label><input id="prSelfDriveDisc" type="number" min="0" max="70" step="1" class="adm-input" value="${esc(pr.selfDriveDiscountPct ?? 15)}" ${canEdit ? '' : 'disabled'}></div>
-              <div class="adm-field"><label for="prDriverAddon">إضافة السائق اليومية (USD)</label><input id="prDriverAddon" type="number" min="0" step="5" class="adm-input" value="${esc(pr.driverDailyAddonUsd ?? 25)}" ${canEdit ? '' : 'disabled'}></div>
-              <div class="adm-field"><label for="prHourlyFactor">نسبة الساعة من السعر اليومي (%)</label><input id="prHourlyFactor" type="number" min="5" max="100" step="1" class="adm-input" value="${esc(pr.hourlyRateFactorPct ?? 20)}" ${canEdit ? '' : 'disabled'}></div>
+              <div class="adm-field">
+                <label for="lTitle">العنوان الرئيسي لصفحة الدخول</label>
+                <input id="lTitle" class="adm-input" value="${esc(s.adminLoginTitle || '')}" placeholder="بوابة الإدارة والتحكم" ${dis}>
+              </div>
+              <div class="adm-field">
+                <label for="lSubtitle">الوصف الفرعي أسفل الشعار</label>
+                <input id="lSubtitle" class="adm-input" value="${esc(s.adminLoginSubtitle || '')}" placeholder="دخول المشرفين وفريق التشغيل عبر Google أو البريد الإلكتروني" ${dis}>
+              </div>
             </div>
-          </div>
-
+            <div class="adm-form-grid">
+              <div class="adm-field" style="margin-bottom:0;">
+                <label for="lNotice">تنويه إداري داخل بطاقة الدخول (اختياري)</label>
+                <input id="lNotice" class="adm-input" value="${esc(s.adminLoginNotice || '')}" placeholder="اتركه فارغاً لعدم إظهار أي تنويه" ${dis}>
+              </div>
+              <div class="adm-field" style="margin-bottom:0;">
+                <label for="lEmergKey">مفتاح الطوارئ لتجاوز إغلاق البوابة (?key=...)</label>
+                <input id="lEmergKey" class="adm-input" dir="ltr" value="${esc(s.adminLoginEmergencyKey || '')}" placeholder="مثال: ee-rescue-2026 (اتركه فارغاً لتعطيل التجاوز)" ${dis}>
+              </div>
+            </div>
+          </div>`,
+      airport: `
           <div class="adm-panel">
-            <div class="adm-panel-head">
-              <h2>تحديد سعر كل سيارة ونظام التأجير (USD / اليوم)</h2>
-              ${canEdit ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="saveFleetPricesBtn">حفظ أسعار السيارات</button>' : ''}
+            <div class="adm-panel-head"><h2>تسعير خدمة المطار</h2></div>
+            <h3 style="font-size:13.5px;color:var(--gold);margin:0 0 10px;">الاستقبال القياسي (الإنهاء الفوري)</h3>
+            <div class="adm-form-grid">
+              <div class="adm-field"><label for="sSingle">فرد واحد (USD)</label><input id="sSingle" type="number" class="adm-input" value="${esc(p.singleUsd ?? 20)}" ${dis}></div>
+              <div class="adm-field"><label for="sCouple">فردين (USD)</label><input id="sCouple" type="number" class="adm-input" value="${esc(p.coupleUsd ?? 35)}" ${dis}></div>
+              <div class="adm-field"><label for="sGroup">3+ أفراد — للفرد (USD)</label><input id="sGroup" type="number" class="adm-input" value="${esc(p.groupPerPersonUsd ?? 15)}" ${dis}></div>
+              <div class="adm-field"><label for="sVisa">رسوم الفيزا الاختيارية (USD)</label><input id="sVisa" type="number" class="adm-input" value="${esc(c.visaFeeUsd ?? 30)}" ${dis}></div>
             </div>
+            <h3 style="font-size:13.5px;color:var(--gold);margin:14px 0 10px;">مميزة VIP (صالة كبار الشخصيات)</h3>
+            <div class="adm-form-grid">
+              <div class="adm-field"><label for="sVipSingle">فرد واحد (USD)</label><input id="sVipSingle" type="number" class="adm-input" value="${esc(c.tiers?.vip?.singleUsd ?? 45)}" ${dis}></div>
+              <div class="adm-field"><label for="sVipCouple">فردين (USD)</label><input id="sVipCouple" type="number" class="adm-input" value="${esc(c.tiers?.vip?.coupleUsd ?? 80)}" ${dis}></div>
+              <div class="adm-field"><label for="sVipGroup">3+ أفراد — للفرد (USD)</label><input id="sVipGroup" type="number" class="adm-input" value="${esc(c.tiers?.vip?.groupPerPersonUsd ?? 35)}" ${dis}></div>
+            </div>
+            <div class="adm-field" style="margin-bottom:0;"><label for="sRule">شرط حجز خدمة المطار</label><input id="sRule" class="adm-input" value="${esc(c.bookingRule || '')}" ${dis}></div>
+          </div>`,
+      rules: `
+          <div class="adm-panel">
+            <div class="adm-panel-head"><h2>الرسوم والخصومات التلقائية</h2></div>
+            <div class="adm-form-grid">
+              <div class="adm-field"><label for="prExtraStop">رسوم المحطة الإضافية (USD)</label><input id="prExtraStop" type="number" min="0" step="1" class="adm-input" value="${esc(pr.extraStopUsd ?? 15)}" ${dis}></div>
+              <div class="adm-field"><label for="prWeeklyDisc">خصم الإيجار الأسبوعي 7+ أيام (%)</label><input id="prWeeklyDisc" type="number" min="0" max="80" step="1" class="adm-input" value="${esc(pr.weeklyDiscountPct ?? 10)}" ${dis}></div>
+              <div class="adm-field"><label for="prWeekendMult">نسبة نهاية الأسبوع (%)</label><input id="prWeekendMult" type="number" min="0" max="100" step="1" class="adm-input" value="${esc(pr.weekendMultiplierPct ?? 0)}" ${dis}></div>
+              <div class="adm-field"><label for="prDeposit">التأمين الافتراضي للاستئجار (USD)</label><input id="prDeposit" type="number" min="0" step="25" class="adm-input" value="${esc(pr.defaultDepositUsd ?? 300)}" ${dis}></div>
+              <div class="adm-field"><label for="prSelfDriveDisc">خصم الاستئجار بدون سائق (%)</label><input id="prSelfDriveDisc" type="number" min="0" max="70" step="1" class="adm-input" value="${esc(pr.selfDriveDiscountPct ?? 15)}" ${dis}></div>
+              <div class="adm-field"><label for="prDriverAddon">إضافة السائق اليومية (USD)</label><input id="prDriverAddon" type="number" min="0" step="5" class="adm-input" value="${esc(pr.driverDailyAddonUsd ?? 25)}" ${dis}></div>
+              <div class="adm-field"><label for="prHourlyFactor">نسبة الساعة من السعر اليومي (%)</label><input id="prHourlyFactor" type="number" min="5" max="100" step="1" class="adm-input" value="${esc(pr.hourlyRateFactorPct ?? 20)}" ${dis}></div>
+            </div>
+          </div>`,
+      carPrices: `
+          <div class="adm-panel">
+            <div class="adm-panel-head"><h2>سعر كل سيارة ونظام التأجير (USD / اليوم)</h2></div>
             <div class="adm-table-wrap">
               <table class="adm-table">
                 <thead><tr><th>السيارة</th><th>الفئة</th><th>السعر اليومي (USD)</th><th>نظام الاستئجار</th><th>سعر بدون سائق</th><th>التأمين (USD)</th><th>وسم السعر</th></tr></thead>
                 <tbody>
-                  ${fleetCars.map((car) => `
+                  ${fleetCars.length ? fleetCars.map((car) => `
                     <tr>
                       <td><strong>${esc(car.name)}</strong> <small style="color:var(--muted);">(${esc(car.year)})</small></td>
                       <td>${esc(car.categoryLabel || car.category)}</td>
-                      <td><input type="number" min="0" step="5" class="adm-input" data-car-rate="${esc(car.id)}" value="${esc(car.dailyRateUsd ?? 0)}" style="width:95px;" ${canEdit ? '' : 'disabled'}></td>
+                      <td><input type="number" min="0" step="5" class="adm-input" data-car-rate="${esc(car.id)}" value="${esc(car.dailyRateUsd ?? 0)}" style="width:95px;" ${dis}></td>
                       <td>
-                        <select class="adm-select" data-car-rmode="${esc(car.id)}" style="width:155px;" ${canEdit ? '' : 'disabled'}>
+                        <select class="adm-select" data-car-rmode="${esc(car.id)}" style="width:155px;" ${dis}>
                           <option value="chauffeur_only" ${(car.rentalMode || 'chauffeur_only') === 'chauffeur_only' ? 'selected' : ''}>بسائق فقط</option>
                           <option value="self_drive_allowed" ${car.rentalMode === 'self_drive_allowed' ? 'selected' : ''}>بدون سائق / بسائق</option>
                           <option value="rental_special" ${car.rentalMode === 'rental_special' ? 'selected' : ''}>تأجير بآلية خاصة</option>
                         </select>
                       </td>
-                      <td><input type="number" min="0" step="5" class="adm-input" data-car-srate="${esc(car.id)}" value="${esc(car.selfDriveRateUsd ?? 0)}" style="width:95px;" ${canEdit ? '' : 'disabled'}></td>
-                      <td><input type="number" min="0" step="25" class="adm-input" data-car-dep="${esc(car.id)}" value="${esc(car.depositUsd ?? 0)}" style="width:95px;" ${canEdit ? '' : 'disabled'}></td>
-                      <td><input type="text" class="adm-input" data-car-label="${esc(car.id)}" value="${esc(car.priceLabel || '')}" placeholder="تسعير VIP" ${canEdit ? '' : 'disabled'}></td>
+                      <td><input type="number" min="0" step="5" class="adm-input" data-car-srate="${esc(car.id)}" value="${esc(car.selfDriveRateUsd ?? 0)}" style="width:95px;" ${dis}></td>
+                      <td><input type="number" min="0" step="25" class="adm-input" data-car-dep="${esc(car.id)}" value="${esc(car.depositUsd ?? 0)}" style="width:95px;" ${dis}></td>
+                      <td><input type="text" class="adm-input" data-car-label="${esc(car.id)}" value="${esc(car.priceLabel || '')}" placeholder="تسعير VIP" ${dis}></td>
                     </tr>
-                  `).join('')}
+                  `).join('') : '<tr><td colspan="7" style="color:var(--muted);">لا توجد سيارات في الأسطول بعد.</td></tr>'}
                 </tbody>
               </table>
             </div>
-          </div>
-        </section>
+          </div>`
+    };
+    const VIEWS = {
+      general: { panels: ['maintenance', 'booking', 'advisor'], note: 'تُطبّق فوراً على الموقع بعد الحفظ.' },
+      pages: { panels: ['features', 'navbar'], note: 'تُطبّق فوراً على الموقع بعد الحفظ.' },
+      security: { panels: ['login'], note: 'انتبه: إغلاق كل طرق الدخول قد يمنعك من الدخول — احتفظ بمفتاح الطوارئ.' },
+      pricing: { panels: ['airport', 'rules'], note: 'الأسعار الجديدة تظهر للعملاء مباشرة بعد الحفظ.' },
+      fleet_prices: { panels: ['carPrices'], note: 'الأسعار الجديدة تظهر في صفحة الأسطول والحجز مباشرة بعد الحفظ.' }
+    };
+    const view = VIEWS[settingsView] ? settingsView : 'general';
+    const cfg = VIEWS[view];
 
+    contentEl.innerHTML = `
+      <form id="settingsForm" data-settings-view="${esc(view)}">
+        ${cfg.panels.map((k) => PANELS[k]).join('')}
         ${canEdit ? `
           <div class="adm-save-bar">
-            <span style="font-size:13px;color:var(--muted);font-weight:700;">تشمل عملية الحفظ جميع التبويبات دفعة واحدة وتطبق فوراً على الموقع.</span>
-            <button type="submit" class="adm-btn adm-btn-primary">حفظ جميع الإعدادات</button>
+            <span style="font-size:13px;color:var(--muted);font-weight:700;">${esc(cfg.note)}</span>
+            <button type="submit" class="adm-btn adm-btn-primary">حفظ التغييرات</button>
           </div>
         ` : ''}
       </form>
     `;
 
-    contentEl.querySelectorAll('[data-st-tab]').forEach((tabBtn) => {
-      tabBtn.addEventListener('click', () => {
-        const target = tabBtn.dataset.stTab;
-        contentEl.querySelectorAll('[data-st-tab]').forEach((b) => b.classList.toggle('active', b === tabBtn));
-        contentEl.querySelectorAll('[data-st-pane]').forEach((pane) => pane.classList.toggle('active', pane.dataset.stPane === target));
-      });
+    if (!canEdit) return;
+
+    const navIds = ['nHome', 'nFleet', 'nComfort', 'nTravel', 'nMap', 'nAdvisor', 'nAccount', 'nLang', 'nCurrency', 'nBookBtn'];
+    document.getElementById('navAllOnBtn')?.addEventListener('click', () => {
+      navIds.forEach((id) => { const el = document.getElementById(id); if (el) el.checked = true; });
+      showToast('تم تحديد جميع عناصر الشريط — اضغط حفظ للتطبيق');
+    });
+    document.getElementById('navMinimalBtn')?.addEventListener('click', () => {
+      const keep = new Set(['nHome', 'nFleet', 'nAccount', 'nBookBtn']);
+      navIds.forEach((id) => { const el = document.getElementById(id); if (el) el.checked = keep.has(id); });
+      showToast('تم ضبط الوضع المختصر — اضغط حفظ للتطبيق');
     });
 
-    if (canEdit) {
-      document.getElementById('savePricingRulesBtn')?.addEventListener('click', async () => {
-        await api('/api/admin/pricing-rules', {
-          method: 'PUT',
-          body: JSON.stringify({
-            extraStopUsd: Number(document.getElementById('prExtraStop').value) || 0,
-            weeklyDiscountPct: Number(document.getElementById('prWeeklyDisc').value) || 0,
-            weekendMultiplierPct: Number(document.getElementById('prWeekendMult').value) || 0,
-            defaultDepositUsd: Number(document.getElementById('prDeposit').value) || 0,
-            selfDriveDiscountPct: Number(document.getElementById('prSelfDriveDisc').value) || 0,
-            driverDailyAddonUsd: Number(document.getElementById('prDriverAddon').value) || 0,
-            hourlyRateFactorPct: Number(document.getElementById('prHourlyFactor').value) || 20
-          })
-        });
-        showToast('تم حفظ قواعد التسعير الديناميكية بنجاح');
-      });
+    // Field id → site_settings key. Only fields rendered in the current view are sent.
+    const SITE_CHECKS = {
+      sSiteMaint: 'siteMaintenanceMode', sBannerOn: 'announcementBannerEnabled',
+      sBookSystem: 'bookingSystemEnabled', sBookOnline: 'onlineBookingEnabled', sBookWa: 'whatsappBookingEnabled', fBookingPage: 'bookingPageEnabled',
+      fCustAuth: 'customerAuthEnabled', fCustReg: 'customerRegistrationEnabled', fSupport: 'supportEnabled', fAdvisor: 'advisorEnabled',
+      fCairoMap: 'cairoMapEnabled', fTravel: 'travelPageEnabled', fFleet: 'fleetPageEnabled', fComfort: 'comfortPageEnabled', fRefund: 'refundPolicyEnabled',
+      lPageOn: 'adminLoginPageEnabled', lStandalone: 'adminLoginStandalone', lPassOn: 'adminLoginAllowPassword', lOtpOn: 'adminLoginAllowOtp', lGoogleOn: 'adminLoginAllowGoogle',
+      nHome: 'navShowHome', nFleet: 'navShowFleet', nComfort: 'navShowComfort', nTravel: 'navShowTravel', nMap: 'navShowMap',
+      nAdvisor: 'navShowAdvisor', nAccount: 'navShowAccount', nLang: 'navShowLang', nCurrency: 'navShowCurrency', nBookBtn: 'navShowBookBtn'
+    };
+    const SITE_TEXTS = {
+      fMaintMsg: ['maintenanceMessage', false], sNote: ['announcement', false], sBookMsg: ['bookingDisabledMessage', false],
+      lTitle: ['adminLoginTitle', true], lSubtitle: ['adminLoginSubtitle', true], lNotice: ['adminLoginNotice', true], lEmergKey: ['adminLoginEmergencyKey', true]
+    };
+    const el = (id) => document.getElementById(id);
+    const num = (id) => Number(el(id).value);
 
-      document.getElementById('saveFleetPricesBtn')?.addEventListener('click', async () => {
-        const prices = Array.from(document.querySelectorAll('[data-car-rate]')).map((inp) => {
-          const id = inp.dataset.carRate;
-          const lblEl = document.querySelector(`[data-car-label="${id}"]`);
-          const rmodeEl = document.querySelector(`[data-car-rmode="${id}"]`);
-          const srateEl = document.querySelector(`[data-car-srate="${id}"]`);
-          const depEl = document.querySelector(`[data-car-dep="${id}"]`);
-          return {
-            id,
-            dailyRateUsd: Number(inp.value) || 0,
-            priceLabel: lblEl ? lblEl.value : '',
-            rentalMode: rmodeEl ? rmodeEl.value : 'chauffeur_only',
-            selfDriveRateUsd: srateEl ? Number(srateEl.value) || 0 : 0,
-            depositUsd: depEl ? Number(depEl.value) || 0 : 0
+    document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitBtn = e.currentTarget.querySelector('[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const siteSettings = {};
+        Object.entries(SITE_CHECKS).forEach(([id, key]) => { if (el(id)) siteSettings[key] = el(id).checked ? 'true' : 'false'; });
+        Object.entries(SITE_TEXTS).forEach(([id, [key, trim]]) => { if (el(id)) siteSettings[key] = trim ? el(id).value.trim() : el(id).value; });
+        if (el('sAdvGuestLimit')) siteSettings.advisorGuestLimit = String(Math.max(0, num('sAdvGuestLimit') || 0));
+        if (el('sAdvAccountBonus')) siteSettings.advisorAccountBonus = String(Math.max(0, num('sAdvAccountBonus') || 0));
+
+        const body = {};
+        if (Object.keys(siteSettings).length) body.siteSettings = siteSettings;
+        if (el('sSingle')) {
+          body.comfort = {
+            singleUsd: num('sSingle'), coupleUsd: num('sCouple'), groupPerPersonUsd: num('sGroup'),
+            vipSingleUsd: num('sVipSingle'), vipCoupleUsd: num('sVipCouple'), vipGroupPerPersonUsd: num('sVipGroup'),
+            visaFeeUsd: num('sVisa'), bookingRule: el('sRule').value
           };
-        });
-        await api('/api/admin/fleet/prices', { method: 'PUT', body: JSON.stringify({ prices }) });
-        showToast('تم حفظ أسعار وآليات التأجير لجميع السيارات بنجاح');
-      });
-      const navIds = ['nHome', 'nFleet', 'nComfort', 'nTravel', 'nMap', 'nAdvisor', 'nAccount', 'nLang', 'nCurrency', 'nBookBtn'];
-      document.getElementById('navAllOnBtn')?.addEventListener('click', () => {
-        navIds.forEach((id) => { const el = document.getElementById(id); if (el) el.checked = true; });
-        showToast('تم تحديد جميع عناصر الشريط — اضغط حفظ للتطبيق');
-      });
-      document.getElementById('navMinimalBtn')?.addEventListener('click', () => {
-        const keep = new Set(['nHome', 'nFleet', 'nAccount', 'nBookBtn']);
-        navIds.forEach((id) => { const el = document.getElementById(id); if (el) el.checked = keep.has(id); });
-        showToast('تم ضبط الوضع المختصر — اضغط حفظ للتطبيق');
-      });
-
-      document.getElementById('settingsForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        await api('/api/admin/settings', {
-          method: 'PUT',
-          body: JSON.stringify({
-            comfort: {
-              singleUsd: Number(document.getElementById('sSingle').value),
-              coupleUsd: Number(document.getElementById('sCouple').value),
-              groupPerPersonUsd: Number(document.getElementById('sGroup').value),
-              vipSingleUsd: Number(document.getElementById('sVipSingle').value),
-              vipCoupleUsd: Number(document.getElementById('sVipCouple').value),
-              vipGroupPerPersonUsd: Number(document.getElementById('sVipGroup').value),
-              visaFeeUsd: Number(document.getElementById('sVisa').value),
-              bookingRule: document.getElementById('sRule').value
-            },
-            siteSettings: {
-              siteMaintenanceMode: document.getElementById('sSiteMaint').checked ? 'true' : 'false',
-              maintenanceMessage: document.getElementById('fMaintMsg').value,
-              announcementBannerEnabled: document.getElementById('sBannerOn').checked ? 'true' : 'false',
-              announcement: document.getElementById('sNote').value,
-              bookingSystemEnabled: document.getElementById('sBookSystem').checked ? 'true' : 'false',
-              onlineBookingEnabled: document.getElementById('sBookOnline').checked ? 'true' : 'false',
-              whatsappBookingEnabled: document.getElementById('sBookWa').checked ? 'true' : 'false',
-              bookingPageEnabled: document.getElementById('fBookingPage').checked ? 'true' : 'false',
-              bookingDisabledMessage: document.getElementById('sBookMsg').value,
-              advisorGuestLimit: String(Math.max(0, Number(document.getElementById('sAdvGuestLimit')?.value ?? 5) || 0)),
-              advisorAccountBonus: String(Math.max(0, Number(document.getElementById('sAdvAccountBonus')?.value ?? 10) || 0)),
-              customerAuthEnabled: document.getElementById('fCustAuth').checked ? 'true' : 'false',
-              customerRegistrationEnabled: document.getElementById('fCustReg').checked ? 'true' : 'false',
-              supportEnabled: document.getElementById('fSupport').checked ? 'true' : 'false',
-              advisorEnabled: document.getElementById('fAdvisor').checked ? 'true' : 'false',
-              cairoMapEnabled: document.getElementById('fCairoMap').checked ? 'true' : 'false',
-              travelPageEnabled: document.getElementById('fTravel').checked ? 'true' : 'false',
-              fleetPageEnabled: document.getElementById('fFleet').checked ? 'true' : 'false',
-              comfortPageEnabled: document.getElementById('fComfort').checked ? 'true' : 'false',
-              refundPolicyEnabled: document.getElementById('fRefund').checked ? 'true' : 'false',
-              adminLoginPageEnabled: document.getElementById('lPageOn').checked ? 'true' : 'false',
-              adminLoginStandalone: document.getElementById('lStandalone').checked ? 'true' : 'false',
-              adminLoginAllowPassword: document.getElementById('lPassOn').checked ? 'true' : 'false',
-              adminLoginAllowOtp: document.getElementById('lOtpOn').checked ? 'true' : 'false',
-              adminLoginAllowGoogle: document.getElementById('lGoogleOn').checked ? 'true' : 'false',
-              adminLoginTitle: document.getElementById('lTitle').value.trim(),
-              adminLoginSubtitle: document.getElementById('lSubtitle').value.trim(),
-              adminLoginNotice: document.getElementById('lNotice').value.trim(),
-              adminLoginEmergencyKey: document.getElementById('lEmergKey').value.trim(),
-              navShowHome: document.getElementById('nHome').checked ? 'true' : 'false',
-              navShowFleet: document.getElementById('nFleet').checked ? 'true' : 'false',
-              navShowComfort: document.getElementById('nComfort').checked ? 'true' : 'false',
-              navShowTravel: document.getElementById('nTravel').checked ? 'true' : 'false',
-              navShowMap: document.getElementById('nMap').checked ? 'true' : 'false',
-              navShowAdvisor: document.getElementById('nAdvisor').checked ? 'true' : 'false',
-              navShowAccount: document.getElementById('nAccount').checked ? 'true' : 'false',
-              navShowLang: document.getElementById('nLang').checked ? 'true' : 'false',
-              navShowCurrency: document.getElementById('nCurrency').checked ? 'true' : 'false',
-              navShowBookBtn: document.getElementById('nBookBtn').checked ? 'true' : 'false'
-            }
-          })
-        });
-        showToast('تم حفظ جميع الإعدادات بنجاح');
-      });
-    }
+        }
+        const jobs = [];
+        if (body.siteSettings || body.comfort) jobs.push(api('/api/admin/settings', { method: 'PUT', body: JSON.stringify(body) }));
+        if (el('prExtraStop')) {
+          jobs.push(api('/api/admin/pricing-rules', {
+            method: 'PUT',
+            body: JSON.stringify({
+              extraStopUsd: num('prExtraStop') || 0,
+              weeklyDiscountPct: num('prWeeklyDisc') || 0,
+              weekendMultiplierPct: num('prWeekendMult') || 0,
+              defaultDepositUsd: num('prDeposit') || 0,
+              selfDriveDiscountPct: num('prSelfDriveDisc') || 0,
+              driverDailyAddonUsd: num('prDriverAddon') || 0,
+              hourlyRateFactorPct: num('prHourlyFactor') || 20
+            })
+          }));
+        }
+        const rateInputs = [...contentEl.querySelectorAll('[data-car-rate]')];
+        if (rateInputs.length) {
+          const prices = rateInputs.map((inp) => {
+            const id = inp.dataset.carRate;
+            const q = (attr) => contentEl.querySelector(`[${attr}="${CSS.escape(id)}"]`);
+            return {
+              id,
+              dailyRateUsd: Number(inp.value) || 0,
+              priceLabel: q('data-car-label')?.value || '',
+              rentalMode: q('data-car-rmode')?.value || 'chauffeur_only',
+              selfDriveRateUsd: Number(q('data-car-srate')?.value) || 0,
+              depositUsd: Number(q('data-car-dep')?.value) || 0
+            };
+          });
+          jobs.push(api('/api/admin/fleet/prices', { method: 'PUT', body: JSON.stringify({ prices }) }));
+        }
+        await Promise.all(jobs);
+        showToast('تم حفظ التغييرات بنجاح');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
   }
 
   async function renderUsers() {
@@ -2429,294 +2712,363 @@
       api('/api/admin/fleet').catch(() => ({ cars: [] }))
     ]);
     const canManage = hasPerm('users.manage');
-    let roles = data.roles || [];
-    let ranks = data.driverRanks || state.driverRanks || [];
+    const roles = data.roles || [];
+    const ranks = data.driverRanks || state.driverRanks || [];
     const allPermissions = data.allPermissions || [];
+    const notifEvents = data.notifEvents || [];
     const cars = fData.cars || [];
+    const users = data.users || [];
+    const roleById = Object.fromEntries(roles.map((r) => [r.id, r]));
 
     const permGroups = {};
-    allPermissions.forEach((p) => {
-      if (!permGroups[p.group]) permGroups[p.group] = [];
-      permGroups[p.group].push(p);
-    });
+    allPermissions.forEach((p) => { (permGroups[p.group] = permGroups[p.group] || []).push(p); });
 
-    const adminsList = (data.users || []).filter((u) => u.role !== 'driver');
-    const driversList = (data.users || []).filter((u) => u.role === 'driver');
+    const adminsList = users.filter((u) => u.role !== 'driver');
+    const driversList = users.filter((u) => u.role === 'driver');
     const adminRolesOnly = roles.filter((r) => r.id !== 'driver');
+    const carName = (id) => cars.find((c) => c.id === id)?.name || '';
+    // Several drivers may share a car and a driver may have several cars; this lists who else has a given car.
+    const carHolders = (carId, exceptId) => driversList.filter((d) => d.id !== exceptId && (d.cars || []).some((c) => c.carId === carId));
+    const carsLabel = (u) => (u.cars || []).map((c) => `${carName(c.carId)} ${c.plate || ''}`).join(' ');
+    const initials = (name) => {
+      const n = String(name || '').trim();
+      if (!n) return '؟';
+      return /[؀-ۿ]/.test(n.charAt(0)) ? n.replace(/^م\.\s*/, '').charAt(0) : n.split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('');
+    };
+    const hasAll = (perms) => (perms || []).includes('*');
+    const eventsFor = (perms) => notifEvents.filter((ev) => hasAll(perms) || ev.perms.some((p) => perms.includes(p)) || (ev.driverOwn && perms.includes('driver.tasks')));
+    function notifSummary(u) {
+      const np = u.notifyPrefs;
+      if (!np) return '—';
+      if (!np.enabled) return '<span class="mem-notif is-off">متوقفة</span>';
+      const evs = eventsFor(u.permissions || []);
+      const on = evs.filter((ev) => np.events?.[ev.key] !== false).length;
+      const custom = Object.keys(np.overrides || {}).length;
+      return `<span class="mem-notif">${on}/${evs.length}${np.email ? ' · بريد' : ''}${custom ? ' · مخصصة' : ''}</span>`;
+    }
+    const avatar = (u, color) => `<span class="mem-av" style="--c:${esc(color || '#eebc45')}">${esc(initials(u.name))}</span>`;
 
-    contentEl.innerHTML = `
-      <div class="adm-settings-tabs" id="usersSubTabs">
-        <button type="button" class="adm-settings-tab active" data-utab="admins">الإداريين والمشرفين (${adminsList.length})</button>
-        <button type="button" class="adm-settings-tab" data-utab="drivers">إدارة السائقين (${driversList.length})</button>
-        <button type="button" class="adm-settings-tab" data-utab="roles">إدارة الرتب الإدارية (${adminRolesOnly.length})</button>
-        <button type="button" class="adm-settings-tab" data-utab="ranks">تخصيص رتب السائقين (${ranks.length})</button>
-      </div>
-
-      <section class="adm-settings-pane active" data-upane="admins">
+    const views = {
+      admins: () => `
         <div class="adm-panel">
           <div class="adm-panel-head">
-            <h2>الإداريين والمشرفين (${adminsList.length})</h2>
+            <div><h2>أعضاء الإدارة (${adminsList.length})</h2><small style="color:var(--muted);">اضغط على أي عضو لتعديل بياناته وصلاحياته وإشعاراته من مكان واحد.</small></div>
             <div class="adm-toolbar">
-              <input type="search" id="usrSearch" class="adm-input" placeholder="ابحث بالاسم أو البريد أو الرتبة..." style="width:220px;">
-              ${canManage ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="addAdminBtn">+ إضافة إداري جديد</button>' : ''}
+              <input type="search" id="usrSearch" class="adm-input" placeholder="ابحث بالاسم أو البريد أو الرتبة..." style="width:230px;">
+              ${canManage ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="addAdminBtn">+ عضو جديد</button>' : ''}
             </div>
           </div>
-          <div class="adm-table-wrap">
-            <table class="adm-table" id="usrTable">
-              <thead><tr><th>الاسم</th><th>البريد الإلكتروني</th><th>الرتبة الإدارية (تغيير سريع)</th><th>الحالة</th><th>آخر دخول</th><th>إجراءات</th></tr></thead>
-              <tbody>
-                ${adminsList.length ? adminsList.map((u) => `
-                  <tr data-usr-row="${esc(`${u.name} ${u.email} ${u.roleLabel}`.toLowerCase())}">
-                    <td><strong>${esc(u.name)}</strong>${u.phone ? `<div dir="ltr" style="font-size:11.5px;color:var(--muted);">${esc(u.phone)}</div>` : ''}</td>
-                    <td dir="ltr">${esc(u.email)}</td>
-                    <td>
-                      ${canManage && u.role !== 'developer' ? `
-                        <select class="adm-select" data-quick-role="${esc(u.id)}" style="width:170px;height:34px;font-size:12px;">
-                          ${adminRolesOnly.filter((r) => r.id !== 'developer' || state.user.role === 'developer').map((r) => `<option value="${esc(r.id)}" ${u.role === r.id ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}
-                        </select>
-                      ` : `<span class="adm-role-pill" style="border-color:${esc(u.roleColor || '#eebc45')}55;color:${esc(u.roleColor || '#eebc45')};">${esc(u.roleLabel)}</span>`}
-                    </td>
-                    <td>${u.active ? '<span class="badge badge-confirmed">نشط</span>' : '<span class="badge badge-cancelled">معطل</span>'}</td>
-                    <td>${esc(fmtDate(u.last_login_at))}</td>
-                    <td>
-                      ${canManage ? `
-                        <div style="display:flex;gap:6px;">
-                          <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-edit-user="${esc(u.id)}">تعديل</button>
-                          ${u.id !== state.user.id && u.role !== 'developer' ? `<button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-del-user="${esc(u.id)}">حذف</button>` : ''}
-                        </div>
-                      ` : '—'}
-                    </td>
-                  </tr>
-                `).join('') : '<tr><td colspan="6" style="color:var(--muted);">لا يوجد إداريون مضافون.</td></tr>'}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section class="adm-settings-pane" data-upane="drivers">
-        <div class="adm-panel">
-          <div class="adm-panel-head">
-            <h2>إدارة السائقين المعتمدين (${driversList.length})</h2>
-            <div class="adm-toolbar">
-              <input type="search" id="drvSearch" class="adm-input" placeholder="ابحث عن سائق..." style="width:210px;">
-              ${canManage ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="addDriverBtn">+ إضافة سائق جديد</button>' : ''}
-            </div>
+          <div class="mem-stats">
+            <div><b>${adminsList.length}</b><span>عضو</span></div>
+            <div><b>${adminsList.filter((u) => u.active).length}</b><span>نشط</span></div>
+            <div><b>${adminsList.filter((u) => (u.permOverrides?.grant?.length || 0) + (u.permOverrides?.revoke?.length || 0)).length}</b><span>بصلاحيات مخصصة</span></div>
+            <div><b>${adminsList.filter((u) => u.notifyPrefs && !u.notifyPrefs.enabled).length}</b><span>إشعاراتهم متوقفة</span></div>
+            <div><b>${adminsList.reduce((n, u) => n + (u.activeSessions || 0), 0)}</b><span>جلسة مفتوحة</span></div>
           </div>
           <div class="adm-table-wrap">
-            <table class="adm-table" id="drvTable">
-              <thead><tr><th>السائق</th><th>البريد الإلكتروني</th><th>رتبة السائق (تغيير سريع)</th><th>الجوال والسيارة</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+            <table class="adm-table mem-table" id="usrTable">
+              <thead><tr><th>العضو</th><th>الرتبة</th><th>الصلاحيات</th><th>الإشعارات</th><th>الحالة</th><th>آخر دخول</th><th></th></tr></thead>
               <tbody>
-                ${driversList.length ? driversList.map((u) => {
-                  const carName = cars.find((c) => c.id === u.assignedCarId)?.name || 'غير محددة';
+                ${adminsList.length ? adminsList.map((u) => {
+                  const custom = (u.permOverrides?.grant?.length || 0) + (u.permOverrides?.revoke?.length || 0);
                   return `
-                  <tr data-drv-row="${esc(`${u.name} ${u.email} ${u.driverRankLabel} ${u.phone}`.toLowerCase())}">
-                    <td><strong>${esc(u.name)}</strong></td>
-                    <td dir="ltr">${esc(u.email)}</td>
+                  <tr data-usr-row="${esc(`${u.name} ${u.email} ${u.roleLabel}`.toLowerCase())}" ${canManage ? `data-edit-user="${esc(u.id)}" class="is-clickable"` : ''}>
+                    <td><div class="mem-cell">${avatar(u, u.roleColor)}<div><strong>${esc(u.name)}</strong><div class="mem-sub" dir="ltr">${esc(u.email)}</div></div></div></td>
                     <td>
-                      ${canManage ? `
-                        <select class="adm-select" data-quick-rank="${esc(u.id)}" style="width:170px;height:34px;font-size:12px;">
-                          ${ranks.map((rk) => `<option value="${esc(rk.id)}" ${u.driverRank === rk.id ? 'selected' : ''}>${esc(rk.label)}</option>`).join('')}
-                        </select>
-                      ` : `<span class="adm-driver-rank">${esc(u.driverRankLabel || 'سائق معتمد')}</span>`}
+                      ${canManage && u.role !== 'developer' && u.id !== state.user.id ? `
+                        <select class="adm-select mem-quick" data-quick-role="${esc(u.id)}" aria-label="رتبة ${esc(u.name)}">
+                          ${adminRolesOnly.filter((r) => r.id !== 'developer' || state.user.role === 'developer').map((r) => `<option value="${esc(r.id)}" ${u.role === r.id ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}
+                        </select>` : `<span class="adm-role-pill" style="border-color:${esc(u.roleColor || '#eebc45')}55;color:${esc(u.roleColor || '#eebc45')};">${esc(u.roleLabel)}</span>`}
                     </td>
-                    <td>
-                      <div dir="ltr" style="font-size:12px;">${esc(u.phone || '—')}</div>
-                      <div style="font-size:11.5px;color:var(--gold);">${esc(carName)}</div>
-                    </td>
+                    <td>${hasAll(u.permissions) ? '<span class="mem-sub">كاملة</span>' : `<span class="mem-sub">${(u.permissions || []).length} صلاحية</span>`}${custom ? '<span class="mem-tag">مخصصة</span>' : ''}</td>
+                    <td>${notifSummary(u)}</td>
                     <td>${u.active ? '<span class="badge badge-confirmed">نشط</span>' : '<span class="badge badge-cancelled">معطل</span>'}</td>
-                    <td>
-                      ${canManage ? `
-                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                          <button type="button" class="adm-btn adm-btn-primary adm-btn-sm" data-dm-driver="${esc(u.id)}">رسالة DM</button>
-                          <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-edit-user="${esc(u.id)}">تعديل</button>
-                          <button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-del-user="${esc(u.id)}">حذف</button>
-                        </div>
-                      ` : '—'}
-                    </td>
-                  </tr>
-                `;
-                }).join('') : '<tr><td colspan="6" style="color:var(--muted);">لا يوجد سائقون مسجلون بعد.</td></tr>'}
+                    <td class="mem-sub">${esc(fmtDate(u.last_login_at))}</td>
+                    <td>${canManage ? `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-edit-user="${esc(u.id)}">تعديل</button>` : ''}</td>
+                  </tr>`;
+                }).join('') : '<tr><td colspan="7" style="color:var(--muted);">لا يوجد أعضاء بعد.</td></tr>'}
               </tbody>
             </table>
           </div>
-        </div>
-      </section>
+        </div>`,
 
-      <section class="adm-settings-pane" data-upane="roles">
+      drivers: () => {
+        const assignedCount = driversList.filter((d) => (d.cars || []).length).length;
+        return `
         <div class="adm-panel">
           <div class="adm-panel-head">
-            <h2>إدارة الرتب والصلاحيات الكاملة (RBAC)</h2>
-            ${canManage ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="addRoleBtn">+ إنشاء رتبة جديدة</button>' : ''}
+            <div><h2>السائقون وسياراتهم (${driversList.length})</h2><small style="color:var(--muted);">${assignedCount} من ${driversList.length} لهم سيارة أو أكثر. السائق يقدر يكون له عدة سيارات، والسيارة الواحدة تنسند لأكثر من سائق. السيارة الأولى هي الأساسية.</small></div>
+            <div class="adm-toolbar">
+              <input type="search" id="drvSearch" class="adm-input" placeholder="ابحث عن سائق أو سيارة أو لوحة..." style="width:230px;">
+              ${canManage ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="addDriverBtn">+ سائق جديد</button>' : ''}
+            </div>
           </div>
-          <div style="display:grid;gap:12px;" id="rolesCardsWrap">
-            ${adminRolesOnly.map((r) => `
-              <div style="padding:14px 16px;background:#090909;border:1px solid rgba(255,255,255,.08);border-inline-start:3px solid ${esc(r.color || '#eebc45')};border-radius:4px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-                <div>
-                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <strong style="font-size:15px;color:#fff;">${esc(r.label)}</strong>
-                    <code dir="ltr" style="font-size:11.5px;color:var(--muted);">${esc(r.id)}</code>
-                    ${r.builtin ? '<span class="badge badge-contacted">أساسية</span>' : '<span class="badge badge-confirmed">مخصصة</span>'}
+          <div class="drv-cards" id="drvCards">
+            ${driversList.length ? driversList.map((u) => {
+              const mine = u.cars || [];
+              const free = cars.filter((c) => !mine.some((m) => m.carId === c.id));
+              return `
+              <article class="drv-card" data-drv-row="${esc(`${u.name} ${u.email} ${u.driverRankLabel} ${u.phone} ${carsLabel(u)}`.toLowerCase())}">
+                <div class="drv-card-top">
+                  ${avatar(u, u.driverRankColor)}
+                  <div class="drv-card-id">
+                    <strong>${esc(u.name)}</strong>
+                    <div class="mem-sub" dir="ltr">${esc(u.phone || u.email)}</div>
                   </div>
-                  <div style="font-size:12px;color:var(--muted);margin-top:5px;">
-                    ${(r.permissions || []).includes('*') ? 'جميع الصلاحيات بالكامل (*)' : `${(r.permissions || []).length} صلاحية مفعّلة`}
+                  ${u.openTrips ? `<span class="mem-tag is-custom">${u.openTrips} رحلة</span>` : ''}
+                  ${u.active ? '' : '<span class="badge badge-cancelled">معطل</span>'}
+                </div>
+                <div class="drv-card-car${mine.length ? '' : ' is-empty'}">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7L5 12v5z"></path><circle cx="7.5" cy="17.5" r="1.5"></circle><circle cx="16.5" cy="17.5" r="1.5"></circle></svg>
+                  <div>
+                    ${mine.length ? `<ul class="drv-car-list">${mine.map((c, k) => {
+                      const shared = carHolders(c.carId, u.id);
+                      return `
+                      <li>
+                        <div class="drv-car-line">
+                          <strong>${esc(carName(c.carId) || c.carId)}</strong>
+                          ${k === 0 && mine.length > 1 ? '<span class="mem-tag is-custom">أساسية</span>' : ''}
+                          ${c.plate ? EEPlate.show(c.plate, { size: 'sm', empty: false }) : ''}
+                          ${c.color ? `<span class="mem-sub">${esc(c.color)}</span>` : ''}
+                          ${canManage ? `<span class="drv-car-tools">${k > 0 ? `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-car-main="${esc(u.id)}" data-car="${esc(c.carId)}" title="اجعلها الأساسية">★</button>` : ''}<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-car-del="${esc(u.id)}" data-car="${esc(c.carId)}" aria-label="إزالة السيارة">✕</button></span>` : ''}
+                        </div>
+                        ${shared.length ? `<div class="drv-car-warn is-info">مشتركة مع ${shared.map((o) => esc(o.name)).join('، ')}</div>` : ''}
+                      </li>`;
+                    }).join('')}</ul>` : '<strong class="mem-sub">بدون سيارة خاصة</strong>'}
+                    ${canManage ? `
+                      <select class="adm-select drv-car-select" data-quick-car-add="${esc(u.id)}" aria-label="إضافة سيارة لـ ${esc(u.name)}" ${free.length ? '' : 'disabled'}>
+                        <option value="">+ إضافة سيارة…</option>
+                        ${free.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}
+                      </select>` : ''}
                   </div>
                 </div>
-                ${canManage ? `
-                  <div style="display:flex;gap:8px;">
-                    <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-edit-role="${esc(r.id)}">تخصيص الصلاحيات</button>
-                    ${r.id !== 'developer' && r.id !== 'super_admin' ? `<button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-del-role="${esc(r.id)}">حذف</button>` : ''}
-                  </div>
-                ` : ''}
-              </div>
-            `).join('')}
+                <div class="drv-card-foot">
+                  ${canManage ? `
+                    <select class="adm-select mem-quick" data-quick-rank="${esc(u.id)}" aria-label="رتبة ${esc(u.name)}">
+                      <option value="" ${u.driverRank ? '' : 'selected'}>بدون رتبة</option>
+                      ${ranks.map((rk) => `<option value="${esc(rk.id)}" ${u.driverRank === rk.id ? 'selected' : ''}>${esc(rk.label)}</option>`).join('')}
+                    </select>
+                    <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-dm-driver="${esc(u.id)}">رسالة</button>
+                    <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-edit-user="${esc(u.id)}">تعديل</button>
+                  ` : (u.driverRankLabel ? `<span class="adm-driver-rank">${esc(u.driverRankLabel)}</span>` : '')}
+                </div>
+              </article>`;
+            }).join('') : '<div style="color:var(--muted);padding:16px;">لا يوجد سائقون مسجلون بعد.</div>'}
           </div>
         </div>
-      </section>
 
-      <section class="adm-settings-pane" data-upane="ranks">
         <div class="adm-panel">
           <div class="adm-panel-head">
-            <h2>تخصيص رتب السائقين</h2>
-            ${canManage ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="addRankBtn">+ إضافة رتبة سائق</button>' : ''}
+            <h2>رتب السائقين</h2>
+            ${canManage ? '<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="addRankBtn">+ رتبة سائق</button>' : ''}
           </div>
           <div class="adm-table-wrap">
             <table class="adm-table">
-              <thead><tr><th>الأولوية</th><th>اسم الرتبة</th><th>المعرّف</th><th>ملاحظات / مزايا</th><th>تحكم</th></tr></thead>
+              <thead><tr><th>الأولوية</th><th>الرتبة</th><th>السائقون</th><th>ملاحظات / مزايا</th><th></th></tr></thead>
               <tbody>
                 ${ranks.map((rk) => `
                   <tr>
                     <td><strong>#${esc(rk.priority || 1)}</strong></td>
                     <td><span class="adm-driver-rank" style="border-color:${esc(rk.color || '#eebc45')}66;color:${esc(rk.color || '#eebc45')};">${esc(rk.label)}</span></td>
-                    <td dir="ltr"><code>${esc(rk.id)}</code></td>
+                    <td>${driversList.filter((d) => d.driverRank === rk.id).length}</td>
                     <td>${esc(rk.notes || '—')}</td>
-                    <td>
-                      ${canManage ? `
-                        <div style="display:flex;gap:6px;">
-                          <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-edit-rank="${esc(rk.id)}">تعديل</button>
-                          <button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-del-rank="${esc(rk.id)}">حذف</button>
-                        </div>
-                      ` : '—'}
-                    </td>
-                  </tr>
-                `).join('')}
+                    <td>${canManage ? `<div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-rank-move="up" data-rank-id="${esc(rk.id)}" aria-label="تقديم">↑</button><button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-rank-move="down" data-rank-id="${esc(rk.id)}" aria-label="تأخير">↓</button><button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-edit-rank="${esc(rk.id)}">تعديل</button><button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-del-rank="${esc(rk.id)}">حذف</button></div>` : ''}</td>
+                  </tr>`).join('')}
               </tbody>
             </table>
           </div>
-        </div>
-      </section>
-    `;
+        </div>`;
+      },
 
-    contentEl.querySelectorAll('[data-utab]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const tgt = b.dataset.utab;
-        contentEl.querySelectorAll('[data-utab]').forEach((x) => x.classList.toggle('active', x === b));
-        contentEl.querySelectorAll('[data-upane]').forEach((p) => p.classList.toggle('active', p.dataset.upane === tgt));
+      roles: () => `
+        <div class="adm-panel">
+          <div class="adm-panel-head">
+            <div><h2>الرتب والصلاحيات</h2><small style="color:var(--muted);">كل رتبة تحدد ما يقدر يشوفه ويعدله أعضاؤها، والإشعارات اللي توصلهم افتراضياً.</small></div>
+            ${canManage ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="addRoleBtn">+ رتبة جديدة</button>' : ''}
+          </div>
+          <div class="role-cards">
+            ${roles.map((r) => {
+              const members = users.filter((u) => u.role === r.id);
+              const evs = eventsFor(r.permissions || []);
+              const evOn = evs.filter((ev) => r.notifyDefaults?.[ev.key] !== false).length;
+              return `
+              <article class="role-card" style="--c:${esc(r.color || '#eebc45')}">
+                <div class="role-card-head">
+                  <strong>${esc(r.label)}</strong>
+                  ${r.builtin ? '<span class="mem-tag">أساسية</span>' : '<span class="mem-tag is-custom">مخصصة</span>'}
+                </div>
+                <div class="role-card-stats">
+                  <div><b>${hasAll(r.permissions) ? 'الكل' : (r.permissions || []).length}</b><span>صلاحية</span></div>
+                  <div><b>${members.length}</b><span>عضو</span></div>
+                  <div><b>${evOn}/${evs.length}</b><span>إشعار</span></div>
+                </div>
+                <div class="role-card-members">${members.slice(0, 6).map((u) => avatar(u, r.color)).join('')}${members.length > 6 ? `<span class="mem-sub">+${members.length - 6}</span>` : ''}</div>
+                ${canManage ? `
+                  <div class="role-card-actions">
+                    <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-edit-role="${esc(r.id)}">تعديل الرتبة</button>
+                    ${!r.builtin || (r.id !== 'developer' && r.id !== 'super_admin' && r.id !== 'driver') ? `<button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-del-role="${esc(r.id)}">حذف</button>` : ''}
+                  </div>` : ''}
+              </article>`;
+            }).join('')}
+          </div>
+        </div>`
+    };
+
+    contentEl.innerHTML = (views[usersView] || views.admins)();
+
+    function bindSearch(inputId, selector, key) {
+      document.getElementById(inputId)?.addEventListener('input', (e) => {
+        const q = e.target.value.trim().toLowerCase();
+        contentEl.querySelectorAll(selector).forEach((el) => { el.style.display = !q || (el.dataset[key] || '').includes(q) ? '' : 'none'; });
       });
-    });
+    }
+    bindSearch('usrSearch', '#usrTable tbody tr', 'usrRow');
+    bindSearch('drvSearch', '#drvCards .drv-card', 'drvRow');
 
-    document.getElementById('usrSearch')?.addEventListener('input', (e) => {
-      const q = e.target.value.trim().toLowerCase();
-      document.querySelectorAll('#usrTable tbody tr').forEach((tr) => {
-        tr.style.display = !q || (tr.dataset.usrRow || '').includes(q) ? '' : 'none';
-      });
-    });
-
-    document.getElementById('drvSearch')?.addEventListener('input', (e) => {
-      const q = e.target.value.trim().toLowerCase();
-      document.querySelectorAll('#drvTable tbody tr').forEach((tr) => {
-        tr.style.display = !q || (tr.dataset.drvRow || '').includes(q) ? '' : 'none';
-      });
-    });
-
-    document.querySelectorAll('[data-quick-role]').forEach((sel) => {
+    contentEl.querySelectorAll('[data-quick-role]').forEach((sel) => {
+      sel.addEventListener('click', (e) => e.stopPropagation());
       sel.addEventListener('change', async () => {
-        await api(`/api/admin/users/${encodeURIComponent(sel.dataset.quickRole)}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ role: sel.value })
-        });
-        showToast('تم تحديث رتبة العضو بنجاح');
+        await api(`/api/admin/users/${encodeURIComponent(sel.dataset.quickRole)}`, { method: 'PATCH', body: JSON.stringify({ role: sel.value }) });
+        showToast('تم تحديث رتبة العضو');
         renderUsers();
       });
     });
-
-    document.querySelectorAll('[data-quick-rank]').forEach((sel) => {
+    contentEl.querySelectorAll('[data-quick-rank]').forEach((sel) => {
       sel.addEventListener('change', async () => {
-        await api(`/api/admin/users/${encodeURIComponent(sel.dataset.quickRank)}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ role: 'driver', driverRank: sel.value })
-        });
-        showToast('تم تحديث رتبة السائق بنجاح');
+        await api(`/api/admin/users/${encodeURIComponent(sel.dataset.quickRank)}`, { method: 'PATCH', body: JSON.stringify({ role: 'driver', driverRank: sel.value }) });
+        showToast('تم تحديث رتبة السائق');
         renderUsers();
       });
     });
+    // Cars are saved as the driver's whole list, so add / remove / reorder are all one PATCH.
+    const saveCars = async (drv, list, msg) => {
+      await api(`/api/admin/users/${encodeURIComponent(drv.id)}`, { method: 'PATCH', body: JSON.stringify({ cars: list }) });
+      showToast(msg);
+      renderUsers();
+    };
+    contentEl.querySelectorAll('[data-quick-car-add]').forEach((sel) => {
+      sel.addEventListener('change', async () => {
+        const drv = driversList.find((d) => d.id === sel.dataset.quickCarAdd);
+        if (!drv || !sel.value) return;
+        // Sharing a car between drivers is normal, so no confirmation — the card just shows who else has it.
+        await saveCars(drv, [...(drv.cars || []), { carId: sel.value }], `تمت إضافة ${carName(sel.value)} لـ ${drv.name}`);
+      });
+    });
+    document.getElementById('drvCards')?.addEventListener('click', async (e) => {
+      const del = e.target.closest('[data-car-del]');
+      const main = e.target.closest('[data-car-main]');
+      const btn = del || main;
+      if (!btn) return;
+      const drv = driversList.find((d) => d.id === (del ? btn.dataset.carDel : btn.dataset.carMain));
+      if (!drv) return;
+      const carId = btn.dataset.car;
+      if (del) await saveCars(drv, (drv.cars || []).filter((c) => c.carId !== carId), `تمت إزالة ${carName(carId)} من ${drv.name}`);
+      else await saveCars(drv, [(drv.cars || []).find((c) => c.carId === carId), ...(drv.cars || []).filter((c) => c.carId !== carId)], `${carName(carId)} صارت السيارة الأساسية`);
+    });
 
+    // ----- Role editor -----
     function openRoleModal(role = null) {
       const isEdit = Boolean(role);
-      const isSuper = role?.id === 'super_admin';
+      const isAll = hasAll(role?.permissions);
       const activePerms = new Set(role?.permissions || []);
-      openModal(isEdit ? `تخصيص الرتبة: ${role.label}` : 'إنشاء رتبة إدارية جديدة', `
-        <form id="roleEditorForm">
+      const defaults = role?.notifyDefaults || {};
+      modalBody.closest('.adm-modal')?.classList.add('frm-modal-wide');
+      openModal(isEdit ? `تعديل الرتبة: ${role.label}` : 'رتبة جديدة', `
+        <form id="roleEditorForm" class="mem-editor">
           <div class="adm-form-grid">
-            <div class="adm-field"><label>معرّف الرتبة (بالإنجليزية)</label><input id="reId" class="adm-input" dir="ltr" value="${esc(role?.id || '')}" ${isEdit ? 'disabled' : 'required'} placeholder="vip_coordinator"></div>
-            <div class="adm-field"><label>اسم الرتبة بالعربي</label><input id="reLabel" class="adm-input" value="${esc(role?.label || '')}" required placeholder="منسق كبار الشخصيات"></div>
-            <div class="adm-field"><label>لون الشارة (Hex)</label><input id="reColor" class="adm-input" dir="ltr" value="${esc(role?.color || '#eebc45')}"></div>
+            <div class="adm-field"><label>اسم الرتبة</label><input id="reLabel" class="adm-input" value="${esc(role?.label || '')}" required placeholder="منسق كبار الشخصيات"></div>
+            <div class="adm-field"><label>المعرّف (بالإنجليزية)</label><input id="reId" class="adm-input" dir="ltr" value="${esc(role?.id || '')}" ${isEdit ? 'disabled' : 'required'} placeholder="vip_coordinator"></div>
+            <div class="adm-field"><label>لون الشارة</label><div class="mem-color"><input id="reColorPick" type="color" value="${esc(role?.color || '#eebc45')}"><input id="reColor" class="adm-input" dir="ltr" value="${esc(role?.color || '#eebc45')}" maxlength="7"></div></div>
           </div>
-          ${isSuper ? '<div class="adm-panel" style="color:var(--gold);font-size:13px;">رتبة المدير العام تمتلك جميع الصلاحيات تلقائياً (*).</div>' : `
-            <div style="display:grid;gap:12px;max-height:320px;overflow-y:auto;margin-bottom:14px;">
-              ${Object.entries(permGroups).map(([grp, items]) => `
-                <div style="padding:10px 12px;background:#090909;border:1px solid var(--border-soft);border-radius:4px;">
-                  <strong style="display:block;font-size:12.5px;color:var(--gold);margin-bottom:8px;">${esc(grp)}</strong>
-                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;">
-                    ${items.map((pm) => `
-                      <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;cursor:pointer;">
-                        <input type="checkbox" class="re-perm-cb" value="${esc(pm.id)}" ${activePerms.has(pm.id) ? 'checked' : ''}>
-                        <span>${esc(pm.label)}</span>
-                      </label>
-                    `).join('')}
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          `}
-          <button type="submit" class="adm-btn adm-btn-primary" style="width:100%;">حفظ الرتبة والصلاحيات</button>
+          <section class="mem-section">
+            <div class="mem-section-head"><h3>الصلاحيات</h3><span class="mem-sub" id="rePermCount"></span></div>
+            ${isAll ? '<div class="mem-note">هذه الرتبة تملك كل الصلاحيات تلقائياً ولا يمكن تقليصها.</div>' : `
+              <input type="search" id="rePermSearch" class="adm-input" placeholder="ابحث عن صلاحية..." style="margin-bottom:10px;">
+              <div class="perm-groups">
+                ${Object.entries(permGroups).map(([grp, items]) => `
+                  <div class="perm-group" data-perm-group>
+                    <label class="perm-group-head"><input type="checkbox" data-group-all> <strong>${esc(grp)}</strong></label>
+                    ${items.map((pm) => `<label class="perm-row" data-perm-label="${esc(pm.label.toLowerCase())}"><input type="checkbox" class="re-perm-cb" value="${esc(pm.id)}" ${activePerms.has(pm.id) ? 'checked' : ''}><span>${esc(pm.label)}</span></label>`).join('')}
+                  </div>`).join('')}
+              </div>`}
+          </section>
+          <section class="mem-section">
+            <div class="mem-section-head"><h3>إشعارات الرتبة الافتراضية</h3><span class="mem-sub">يقدر أي عضو يغيّرها لنفسه من ملفه</span></div>
+            <div class="notif-list" id="reNotifList"></div>
+          </section>
+          <button type="submit" class="adm-btn adm-btn-primary" style="width:100%;">حفظ الرتبة</button>
         </form>
       `);
-      document.getElementById('roleEditorForm').addEventListener('submit', async (e) => {
+      const form = document.getElementById('roleEditorForm');
+      const currentPerms = () => (isAll ? ['*'] : [...form.querySelectorAll('.re-perm-cb:checked')].map((x) => x.value));
+      const notifState = {};
+      notifEvents.forEach((ev) => { notifState[ev.key] = defaults[ev.key] !== false; });
+      function drawRoleNotifs() {
+        const evs = eventsFor(currentPerms());
+        document.getElementById('reNotifList').innerHTML = evs.length ? evs.map((ev) => `
+          <label class="notif-row"><span>${esc(ev.label)}</span><span class="adm-switch"><input type="checkbox" data-re-ev="${esc(ev.key)}" ${notifState[ev.key] ? 'checked' : ''}><span class="adm-switch-track" aria-hidden="true"></span></span></label>`).join('')
+          : '<div class="mem-note">لا توجد إشعارات متاحة بهذه الصلاحيات.</div>';
+      }
+      function syncGroups() {
+        form.querySelectorAll('[data-perm-group]').forEach((g) => {
+          const cbs = [...g.querySelectorAll('.re-perm-cb')];
+          const on = cbs.filter((c) => c.checked).length;
+          const all = g.querySelector('[data-group-all]');
+          all.checked = on === cbs.length;
+          all.indeterminate = on > 0 && on < cbs.length;
+        });
+        const cnt = document.getElementById('rePermCount');
+        if (cnt) cnt.textContent = isAll ? 'كل الصلاحيات' : `${currentPerms().length} من ${allPermissions.length}`;
+      }
+      form.addEventListener('change', (e) => {
+        if (e.target.matches('[data-group-all]')) {
+          e.target.closest('[data-perm-group]').querySelectorAll('.re-perm-cb').forEach((c) => { c.checked = e.target.checked; });
+        }
+        if (e.target.matches('[data-re-ev]')) notifState[e.target.dataset.reEv] = e.target.checked;
+        if (e.target.matches('.re-perm-cb, [data-group-all]')) { syncGroups(); drawRoleNotifs(); }
+      });
+      document.getElementById('rePermSearch')?.addEventListener('input', (e) => {
+        const q = e.target.value.trim().toLowerCase();
+        form.querySelectorAll('.perm-row').forEach((r) => { r.style.display = !q || r.dataset.permLabel.includes(q) ? '' : 'none'; });
+      });
+      const pick = document.getElementById('reColorPick');
+      const txt = document.getElementById('reColor');
+      pick.addEventListener('input', () => { txt.value = pick.value; });
+      txt.addEventListener('input', () => { if (/^#[0-9a-f]{6}$/i.test(txt.value)) pick.value = txt.value; });
+      syncGroups();
+      drawRoleNotifs();
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const rid = document.getElementById('reId').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
-        const permissions = isSuper ? ['*'] : [...document.querySelectorAll('.re-perm-cb:checked')].map((x) => x.value);
+        const rid = isEdit ? role.id : document.getElementById('reId').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+        const events = {};
+        notifEvents.forEach((ev) => { events[ev.key] = notifState[ev.key]; });
         await api(`/api/admin/rbac/roles/${encodeURIComponent(rid)}`, {
           method: 'PUT',
-          body: JSON.stringify({
-            label: document.getElementById('reLabel').value,
-            color: document.getElementById('reColor').value,
-            permissions
-          })
+          body: JSON.stringify({ label: document.getElementById('reLabel').value, color: txt.value, permissions: currentPerms(), notify: { events } })
         });
         closeModal();
-        showToast('تم حفظ الرتبة والصلاحيات');
+        showToast('تم حفظ الرتبة');
         renderUsers();
       });
     }
 
     function openRankModal(rank = null) {
       const isEdit = Boolean(rank);
-      openModal(isEdit ? `تعديل رتبة السائق: ${rank.label}` : 'إضافة رتبة سائق جديدة', `
+      openModal(isEdit ? `تعديل رتبة السائق: ${rank.label}` : 'رتبة سائق جديدة', `
         <form id="rankEditorForm">
           <div class="adm-form-grid">
+            <div class="adm-field"><label>اسم الرتبة</label><input id="rkLabel" class="adm-input" value="${esc(rank?.label || '')}" required placeholder="كابتن VIP"></div>
             <div class="adm-field"><label>المعرّف (بالإنجليزية)</label><input id="rkId" class="adm-input" dir="ltr" value="${esc(rank?.id || '')}" ${isEdit ? 'disabled' : 'required'} placeholder="royal_captain"></div>
-            <div class="adm-field"><label>اسم الرتبة</label><input id="rkLabel" class="adm-input" value="${esc(rank?.label || '')}" required placeholder="كابتن ملكي VIP"></div>
-            <div class="adm-field"><label>لون الشارة (Hex)</label><input id="rkColor" class="adm-input" dir="ltr" value="${esc(rank?.color || '#eebc45')}"></div>
-            <div class="adm-field"><label>ترتيب الأولوية (1 = الأعلى)</label><input id="rkPrio" type="number" min="1" max="99" class="adm-input" value="${esc(rank?.priority || 3)}"></div>
+            <div class="adm-field"><label>لون الشارة</label><input id="rkColor" type="color" class="adm-input" value="${esc(rank?.color || '#eebc45')}"></div>
+            <div class="adm-field"><label>الأولوية (1 = الأعلى)</label><input id="rkPrio" type="number" min="1" max="99" class="adm-input" value="${esc(rank?.priority || 3)}"></div>
           </div>
-          <div class="adm-field"><label>ملاحظات ومزايا الرتبة</label><input id="rkNotes" class="adm-input" value="${esc(rank?.notes || '')}" placeholder="مثال: أولوية رحلات المطار ومرسيدس S500"></div>
+          <div class="adm-field"><label>ملاحظات ومزايا الرتبة</label><input id="rkNotes" class="adm-input" value="${esc(rank?.notes || '')}" placeholder="مثال: أولوية رحلات المطار"></div>
           <button type="submit" class="adm-btn adm-btn-primary" style="width:100%;">حفظ رتبة السائق</button>
         </form>
       `);
       document.getElementById('rankEditorForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const rkid = document.getElementById('rkId').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+        const rkid = isEdit ? rank.id : document.getElementById('rkId').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
         await api(`/api/admin/rbac/driver-ranks/${encodeURIComponent(rkid)}`, {
           method: 'PUT',
           body: JSON.stringify({
@@ -2732,104 +3084,349 @@
       });
     }
 
-    document.getElementById('addRoleBtn')?.addEventListener('click', () => openRoleModal(null));
-    document.querySelectorAll('[data-edit-role]').forEach((b) => b.addEventListener('click', () => openRoleModal(roles.find((r) => r.id === b.dataset.editRole))));
-    document.querySelectorAll('[data-del-role]').forEach((b) => b.addEventListener('click', async () => {
-      const ok = await window.AdmUI.confirm({ title: 'حذف الرتبة', message: 'هل تريد حذف هذه الرتبة المخصصة؟', danger: true });
-      if (!ok) return;
-      await api(`/api/admin/rbac/roles/${encodeURIComponent(b.dataset.delRole)}`, { method: 'DELETE' });
-      showToast('تم حذف الرتبة', 'warning');
-      renderUsers();
-    }));
-
-    document.getElementById('addRankBtn')?.addEventListener('click', () => openRankModal(null));
-    document.querySelectorAll('[data-edit-rank]').forEach((b) => b.addEventListener('click', () => openRankModal(ranks.find((r) => r.id === b.dataset.editRank))));
-    document.querySelectorAll('[data-del-rank]').forEach((b) => b.addEventListener('click', async () => {
-      const ok = await window.AdmUI.confirm({ title: 'حذف رتبة السائق', message: 'هل تريد حذف رتبة السائق هذه؟', danger: true });
-      if (!ok) return;
-      await api(`/api/admin/rbac/driver-ranks/${encodeURIComponent(b.dataset.delRank)}`, { method: 'DELETE' });
-      showToast('تم حذف رتبة السائق', 'warning');
-      renderUsers();
-    }));
-
+    // ----- Member editor: account, permissions, notifications, driver & vehicle, security -----
     function openUserModal(user = null, presetRole = '') {
       const isEdit = Boolean(user);
-      const effectiveRole = user?.role || presetRole || 'booking_agent';
-      openModal(isEdit ? `تعديل العضو: ${user.name}` : (presetRole === 'driver' ? 'إضافة سائق جديد' : 'إضافة إداري جديد'), `
-        <form id="userForm">
-          <div class="adm-form-grid">
-            <div class="adm-field"><label>الاسم الكامل</label><input id="uName" class="adm-input" value="${esc(user?.name || '')}" required></div>
-            ${!isEdit ? `<div class="adm-field"><label>البريد الإلكتروني</label><input id="uEmail" type="email" dir="ltr" class="adm-input" required></div>` : `<div class="adm-field"><label>البريد الإلكتروني</label><input class="adm-input" dir="ltr" value="${esc(user.email)}" disabled></div>`}
-            <div class="adm-field">
-              <label>الدور / الصلاحية</label>
-              <select id="uRole" class="adm-select">
-                ${roles.filter((r) => presetRole === 'driver' ? r.id === 'driver' : (presetRole === 'admin' ? r.id !== 'driver' : true)).map((r) => `<option value="${esc(r.id)}" ${effectiveRole === r.id ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}
-              </select>
-            </div>
-            <div class="adm-field">
-              <label>رتبة السائق (للسائقين والتشغيل)</label>
-              <select id="uDriverRank" class="adm-select">
-                <option value="">بدون رتبة سائق</option>
-                ${ranks.map((rk) => `<option value="${esc(rk.id)}" ${user?.driverRank === rk.id ? 'selected' : ''}>${esc(rk.label)}</option>`).join('')}
-              </select>
-            </div>
-            <div class="adm-field">
-              <label>رقم الجوال</label>
-              <input id="uPhone" dir="ltr" class="adm-input" placeholder="+2010..." value="${esc(user?.phone || '')}">
-            </div>
-            <div class="adm-field">
-              <label>السيارة المخصّصة (اختياري)</label>
-              <select id="uAssignedCar" class="adm-select">
-                <option value="">غير محددة</option>
-                ${cars.map((c) => `<option value="${esc(c.id)}" ${user?.assignedCarId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-          <div class="adm-field">
-            <label>${isEdit ? 'كلمة مرور جديدة (اختياري - 8 أحرف على الأقل)' : 'كلمة المرور (8 أحرف على الأقل)'}</label>
-            <input id="uPass" type="password" dir="ltr" class="adm-input" ${isEdit ? '' : 'required'}>
-          </div>
+      const isSelf = isEdit && user.id === state.user.id;
+      let role = user?.role || (presetRole === 'driver' ? 'driver' : 'booking_agent');
+      const roleOptions = roles.filter((r) => (r.id !== 'developer' || state.user.role === 'developer'));
+      // Permission overrides are kept per permission id: true = granted, false = revoked.
+      const overrides = {};
+      (user?.permOverrides?.grant || []).forEach((p) => { overrides[p] = true; });
+      (user?.permOverrides?.revoke || []).forEach((p) => { overrides[p] = false; });
+      const np = user?.notifyPrefs || { enabled: true, inApp: true, email: false, overrides: {} };
+      const notifChoice = {};
+      notifEvents.forEach((ev) => {
+        const o = np.overrides?.[ev.key];
+        notifChoice[ev.key] = o === true ? 'on' : o === false ? 'off' : 'inherit';
+      });
+      const myCars = (user?.cars || []).map((c) => ({ ...c }));
+      let tab = presetRole === 'driver' || user?.role === 'driver' ? 'driver' : 'account';
+
+      const rolePerms = () => roleById[role]?.permissions || [];
+      const effective = () => {
+        if (hasAll(rolePerms())) return ['*'];
+        const set = new Set(rolePerms());
+        Object.entries(overrides).forEach(([p, on]) => { if (on) set.add(p); else set.delete(p); });
+        return [...set];
+      };
+
+      modalBody.closest('.adm-modal')?.classList.add('frm-modal-wide');
+      openModal(isEdit ? user.name : (presetRole === 'driver' ? 'سائق جديد' : 'عضو جديد'), `
+        <form id="userForm" class="mem-editor">
           ${isEdit ? `
-            <label class="adm-toggle-card" style="margin-bottom:16px;">
-              <span><strong>تفعيل الحساب</strong><br><small style="color:var(--muted);">السماح للعضو بالدخول واستلام المهام</small></span>
-              <span class="adm-switch">
-                <input type="checkbox" id="uActive" ${user.active ? 'checked' : ''}>
-                <span class="adm-switch-track" aria-hidden="true"></span>
-              </span>
-            </label>
-          ` : ''}
-          <button type="submit" class="adm-btn adm-btn-primary" style="width:100%;">${isEdit ? 'حفظ التعديلات' : 'إنشاء الحساب'}</button>
+            <div class="mem-hero">
+              ${avatar(user, roleById[role]?.color)}
+              <div><strong>${esc(user.name)}</strong><div class="mem-sub" dir="ltr">${esc(user.email)}</div></div>
+              <span class="adm-role-pill" id="ueRolePill"></span>
+            </div>` : ''}
+          <div class="mem-tabs" role="tablist">
+            ${[['account', 'الحساب والرتبة'], ['perms', 'الصلاحيات'], ['notifs', 'الإشعارات'], ['driver', 'السائق والسيارة'], ['security', 'الأمان']].map(([k, l]) => `<button type="button" class="mem-tab" role="tab" data-mem-tab="${k}">${l}</button>`).join('')}
+          </div>
+
+          <section class="mem-pane" data-mem-pane="account">
+            <div class="adm-form-grid">
+              <div class="adm-field"><label>الاسم الكامل</label><input id="uName" class="adm-input" value="${esc(user?.name || '')}" required></div>
+              <div class="adm-field"><label>البريد الإلكتروني</label><input id="uEmail" type="email" dir="ltr" class="adm-input" value="${esc(user?.email || '')}" required></div>
+              <div class="adm-field"><label>رقم الجوال</label><input id="uPhone" dir="ltr" class="adm-input" placeholder="+2010..." value="${esc(user?.phone || '')}"></div>
+              <div class="adm-field">
+                <label>الرتبة</label>
+                <select id="uRole" class="adm-select" ${isSelf || user?.role === 'developer' && state.user.role !== 'developer' ? 'disabled' : ''}>
+                  ${roleOptions.map((r) => `<option value="${esc(r.id)}" ${role === r.id ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            ${!isEdit ? `<div class="adm-field"><label>كلمة المرور (8 أحرف على الأقل)</label><input id="uPassNew" type="password" dir="ltr" class="adm-input" minlength="8" required autocomplete="new-password"></div>` : ''}
+            <div class="adm-field"><label>ملاحظات داخلية عن العضو (ما تظهر له)</label><textarea id="uNotes" class="adm-textarea" rows="3" maxlength="1000" placeholder="مثال: يشتغل نوبة المطار، رقم طوارئ، رخصة تنتهي 2027">${esc(user?.staffNotes || '')}</textarea></div>
+            ${isSelf ? '<div class="mem-note">هذا حسابك. لا يمكنك تغيير رتبتك أو صلاحياتك بنفسك.</div>' : ''}
+          </section>
+
+          <section class="mem-pane" data-mem-pane="perms">
+            <div class="mem-section-head"><h3>صلاحيات هذا العضو</h3><span class="mem-sub" id="uePermCount"></span></div>
+            <div class="mem-note" id="uePermNote"></div>
+            <div class="perm-groups" id="uePerms"></div>
+            <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="uePermReset" style="margin-top:10px;">إرجاع لصلاحيات الرتبة</button>
+          </section>
+
+          <section class="mem-pane" data-mem-pane="notifs">
+            <div class="notif-master">
+              <label class="notif-row is-strong"><span>استلام الإشعارات</span><span class="adm-switch"><input type="checkbox" id="unEnabled" ${np.enabled !== false ? 'checked' : ''}><span class="adm-switch-track" aria-hidden="true"></span></span></label>
+              <div class="notif-channels">
+                <label class="cal-check"><input type="checkbox" id="unInApp" ${np.inApp !== false ? 'checked' : ''}> جرس لوحة التحكم</label>
+                <label class="cal-check"><input type="checkbox" id="unEmail" ${np.email ? 'checked' : ''}> نسخة على البريد</label>
+              </div>
+            </div>
+            <div class="mem-section-head"><h3>الأحداث</h3><span class="mem-sub">"حسب الرتبة" يتبع إعداد رتبة <b id="ueRoleName"></b></span></div>
+            <div class="notif-list" id="ueNotifs"></div>
+          </section>
+
+          <section class="mem-pane" data-mem-pane="driver">
+            <div class="adm-form-grid">
+              <div class="adm-field">
+                <label>رتبة السائق</label>
+                <select id="uDriverRank" class="adm-select">
+                  <option value="">بدون رتبة سائق</option>
+                  ${ranks.map((rk) => `<option value="${esc(rk.id)}" ${user?.driverRank === rk.id ? 'selected' : ''}>${esc(rk.label)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="adm-field">
+                <label>الحالة</label>
+                <select id="uAvail" class="adm-select">
+                  ${[['available', 'متاح للمهام'], ['busy', 'في مهمة حالياً'], ['off_duty', 'خارج الخدمة / إجازة']].map(([k, l]) => `<option value="${k}" ${(user?.availability || 'available') === k ? 'selected' : ''}>${l}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="mem-section-head"><h3>سيارات السائق</h3><span class="mem-sub">السيارة الأولى هي الأساسية · نفس السيارة تنفع لأكثر من سائق</span></div>
+            <div class="drv-edit-cars" id="ueCars"></div>
+            <div class="drv-edit-add">
+              <select id="ueCarAdd" class="adm-select" aria-label="إضافة سيارة"></select>
+            </div>
+          </section>
+
+          <section class="mem-pane" data-mem-pane="security">
+            ${isEdit ? `
+              <div class="adm-field"><label>كلمة مرور جديدة (اختياري — 8 أحرف على الأقل)</label><input id="uPass" type="password" dir="ltr" class="adm-input" minlength="8" autocomplete="new-password"></div>
+              <label class="adm-toggle-card" style="margin-bottom:12px;">
+                <span><strong>الحساب مفعّل</strong><br><small style="color:var(--muted);">إيقافه يسجّل خروج العضو فوراً ويمنعه من الدخول</small></span>
+                <span class="adm-switch"><input type="checkbox" id="uActive" ${user.active ? 'checked' : ''} ${isSelf ? 'disabled' : ''}><span class="adm-switch-track" aria-hidden="true"></span></span>
+              </label>
+              <label class="adm-toggle-card" style="margin-bottom:12px;">
+                <span><strong>إنهاء كل الجلسات الآن</strong><br><small style="color:var(--muted);">${user.activeSessions ? `${user.activeSessions} جلسة مفتوحة حالياً` : 'لا توجد جلسات مفتوحة'} · يحتاج يسجّل دخول من جديد</small></span>
+                <span class="adm-switch"><input type="checkbox" id="uRevoke" ${isSelf || !user.activeSessions ? 'disabled' : ''}><span class="adm-switch-track" aria-hidden="true"></span></span>
+              </label>
+              <div class="mem-meta-grid">
+                <div><span>تاريخ الإضافة</span><b>${esc(fmtDate(user.created_at))}</b></div>
+                <div><span>آخر دخول</span><b>${esc(fmtDate(user.last_login_at))}</b></div>
+              </div>
+              ${!isSelf && user.role !== 'developer' ? `
+                <div class="mem-danger">
+                  <div><strong>حذف العضو</strong><br><small>يحذف الحساب نهائياً ويُنهي جلساته. لا يمكن التراجع.</small></div>
+                  <button type="button" class="adm-btn adm-btn-danger adm-btn-sm" id="uDelete">حذف الحساب</button>
+                </div>` : ''}
+            ` : '<div class="mem-note">كلمة المرور تُحدد من تبويب "الحساب والرتبة".</div>'}
+          </section>
+
+          <div class="mem-savebar">
+            <span class="mem-sub" id="ueSummary"></span>
+            <button type="submit" class="adm-btn adm-btn-primary">${isEdit ? 'حفظ التعديلات' : 'إنشاء الحساب'}</button>
+          </div>
         </form>
       `);
-      document.getElementById('userForm').addEventListener('submit', async (e) => {
+
+      const form = document.getElementById('userForm');
+      const roleSel = document.getElementById('uRole');
+
+      function showTab(k) {
+        tab = k;
+        form.querySelectorAll('[data-mem-tab]').forEach((b) => { const on = b.dataset.memTab === k; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
+        form.querySelectorAll('[data-mem-pane]').forEach((p) => { p.hidden = p.dataset.memPane !== k; });
+      }
+      function drawPerms() {
+        const base = rolePerms();
+        const box = document.getElementById('uePerms');
+        const note = document.getElementById('uePermNote');
+        const locked = isSelf || hasAll(base);
+        note.textContent = hasAll(base)
+          ? `رتبة ${roleById[role]?.label || ''} تملك كل الصلاحيات تلقائياً.`
+          : isSelf ? 'لا يمكنك تعديل صلاحياتك بنفسك.' : 'الصلاحيات المعلّمة "من الرتبة" تأتي مع الرتبة. أي تغيير هنا يطبّق على هذا العضو فقط.';
+        document.getElementById('uePermReset').hidden = locked || !Object.keys(overrides).length;
+        const eff = effective();
+        box.innerHTML = Object.entries(permGroups).map(([grp, items]) => `
+          <div class="perm-group">
+            <div class="perm-group-head"><strong>${esc(grp)}</strong></div>
+            ${items.map((pm) => {
+              const fromRole = hasAll(base) || base.includes(pm.id);
+              const on = hasAll(eff) || eff.includes(pm.id);
+              const custom = pm.id in overrides && overrides[pm.id] !== fromRole;
+              return `<label class="perm-row${custom ? ' is-custom' : ''}"><input type="checkbox" data-ue-perm="${esc(pm.id)}" ${on ? 'checked' : ''} ${locked ? 'disabled' : ''}><span>${esc(pm.label)}</span>${custom ? `<em>${on ? 'مضافة له' : 'مسحوبة منه'}</em>` : (fromRole ? '<em class="is-role">من الرتبة</em>' : '')}</label>`;
+            }).join('')}
+          </div>`).join('');
+        const customCount = Object.keys(overrides).filter((p) => overrides[p] !== (hasAll(base) || base.includes(p))).length;
+        document.getElementById('uePermCount').textContent = hasAll(eff) ? 'كل الصلاحيات' : `${eff.length} من ${allPermissions.length}${customCount ? ` · ${customCount} مخصصة` : ''}`;
+      }
+      function drawNotifs() {
+        const defs = roleById[role]?.notifyDefaults || {};
+        document.getElementById('ueRoleName').textContent = roleById[role]?.label || role;
+        const evs = eventsFor(effective());
+        const box = document.getElementById('ueNotifs');
+        const off = !document.getElementById('unEnabled').checked;
+        box.classList.toggle('is-disabled', off);
+        box.innerHTML = evs.length ? evs.map((ev) => {
+          const roleOn = defs[ev.key] !== false;
+          const c = notifChoice[ev.key];
+          return `
+            <div class="notif-row">
+              <span>${esc(ev.label)}</span>
+              <div class="seg" role="radiogroup" aria-label="${esc(ev.label)}">
+                <button type="button" class="${c === 'inherit' ? 'on' : ''}" data-ne="${esc(ev.key)}" data-nv="inherit">حسب الرتبة <small>(${roleOn ? 'تشغيل' : 'إيقاف'})</small></button>
+                <button type="button" class="${c === 'on' ? 'on' : ''}" data-ne="${esc(ev.key)}" data-nv="on">تشغيل</button>
+                <button type="button" class="${c === 'off' ? 'on' : ''}" data-ne="${esc(ev.key)}" data-nv="off">إيقاف</button>
+              </div>
+            </div>`;
+        }).join('') : '<div class="mem-note">صلاحيات هذا العضو لا تسمح له باستلام أي إشعار.</div>';
+      }
+      // The driver's cars, edited as a list (first = main). Each carries its own plate / colour / year / notes.
+      function drawCars() {
+        const box = document.getElementById('ueCars');
+        box.innerHTML = myCars.length ? myCars.map((c, k) => {
+          const shared = carHolders(c.carId, user?.id);
+          return `
+          <div class="drv-edit-car" data-ck="${k}">
+            <div class="drv-edit-car-head">
+              <strong>${esc(carName(c.carId) || c.carId)}</strong>
+              ${k === 0 ? '<span class="mem-tag is-custom">أساسية</span>' : ''}
+              ${shared.length ? `<span class="mem-sub">مشتركة مع ${shared.map((h) => esc(h.name)).join('، ')}</span>` : ''}
+              <span class="drv-car-tools">
+                ${k > 0 ? `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-ce="main" title="اجعلها الأساسية">★ أساسية</button>` : ''}
+                <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-ce="up" ${k === 0 ? 'disabled' : ''} aria-label="تقديم">↑</button>
+                <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-ce="down" ${k === myCars.length - 1 ? 'disabled' : ''} aria-label="تأخير">↓</button>
+                <button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-ce="del" aria-label="إزالة">✕</button>
+              </span>
+            </div>
+            ${(() => {
+              const us = cars.find((x) => x.id === c.carId)?.units || [];
+              if (!us.length) return '';
+              const taken = (u) => (u.drivers || []).filter((d) => d.id !== user?.id);
+              return `<div class="adm-field"><label>وحدة محددة من الأسطول (اختياري — تعبّي اللوحة واللون تلقائياً)</label><select class="adm-select" data-cf="unitId"><option value="">— بدون ربط بوحدة —</option>${us.map((u, i) => `<option value="${esc(u.id)}" ${c.unitId === u.id ? 'selected' : ''}>#${i + 1} ${esc(u.plate || 'بدون لوحة')}${u.color ? ` · ${esc(u.color)}` : ''}${taken(u).length ? ` — مع ${esc(taken(u).map((d) => d.name).join('، '))}` : ''}${u.status !== 'available' ? ` (${esc({ in_service: 'في الخدمة', maintenance: 'صيانة', out: 'خارج الخدمة' }[u.status] || '')})` : ''}</option>`).join('')}</select></div>`;
+            })()}
+            <div class="adm-form-grid">
+              <div class="adm-field fu-plate-field"><label>رقم اللوحة</label>${EEPlate.field(c.plate || '', 'data-cf="plate"')}</div>
+              <div class="adm-field"><label>اللون</label><input class="adm-input" data-cf="color" maxlength="30" value="${esc(c.color || '')}" placeholder="أسود"></div>
+              <div class="adm-field"><label>سنة الصنع</label><input class="adm-input" data-cf="year" dir="ltr" inputmode="numeric" maxlength="4" value="${esc(c.year || '')}" placeholder="2024"></div>
+              <div class="adm-field"><label>ملاحظات</label><input class="adm-input" data-cf="notes" maxlength="200" value="${esc(c.notes || '')}" placeholder="تأمين شامل حتى 2027"></div>
+            </div>
+          </div>`;
+        }).join('') : '<div class="mem-note">ما في سيارة مسندة. اختر سيارة من القائمة بالأسفل.</div>';
+        const free = cars.filter((c) => !myCars.some((m) => m.carId === c.id));
+        const add = document.getElementById('ueCarAdd');
+        add.innerHTML = `<option value="">+ إضافة سيارة…</option>${free.map((c) => { const h = carHolders(c.id, user?.id); return `<option value="${esc(c.id)}">${esc(c.name)}${h.length ? ` — مع ${esc(h.map((x) => x.name).join('، '))}` : ''}</option>`; }).join('')}`;
+        add.disabled = !free.length;
+      }
+      function syncRoleUi() {
+        const r = roleById[role];
+        const pill = document.getElementById('ueRolePill');
+        if (pill) { pill.textContent = r?.label || role; pill.style.color = r?.color || '#eebc45'; pill.style.borderColor = `${r?.color || '#eebc45'}55`; }
+        const isDrv = role === 'driver';
+        form.querySelector('[data-mem-tab="driver"]').hidden = !isDrv && !(user?.driverRank);
+        if (tab === 'driver' && form.querySelector('[data-mem-tab="driver"]').hidden) showTab('account');
+        drawPerms();
+        drawNotifs();
+      }
+
+      form.querySelector('.mem-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-mem-tab]'); if (b) showTab(b.dataset.memTab); });
+      roleSel?.addEventListener('change', () => {
+        role = roleSel.value;
+        Object.keys(overrides).forEach((k) => delete overrides[k]); // a new role starts from its own permissions
+        syncRoleUi();
+      });
+      document.getElementById('uePerms').addEventListener('change', (e) => {
+        const cb = e.target.closest('[data-ue-perm]');
+        if (!cb) return;
+        const p = cb.dataset.uePerm;
+        const fromRole = rolePerms().includes(p);
+        if (cb.checked === fromRole) delete overrides[p]; else overrides[p] = cb.checked;
+        drawPerms();
+        drawNotifs();
+      });
+      document.getElementById('uePermReset').addEventListener('click', () => { Object.keys(overrides).forEach((k) => delete overrides[k]); drawPerms(); drawNotifs(); });
+      document.getElementById('ueNotifs').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ne]');
+        if (!b) return;
+        notifChoice[b.dataset.ne] = b.dataset.nv;
+        drawNotifs();
+      });
+      document.getElementById('unEnabled').addEventListener('change', drawNotifs);
+      document.getElementById('ueCarAdd').addEventListener('change', (e) => {
+        if (!e.target.value) return;
+        myCars.push({ carId: e.target.value });
+        drawCars();
+        document.querySelector(`[data-ck="${myCars.length - 1}"] [data-eep-l]`)?.focus();
+      });
+      const carsBox = document.getElementById('ueCars');
+      carsBox.addEventListener('input', (e) => {
+        const row = e.target.closest('[data-ck]');
+        if (row && e.target.dataset.cf) myCars[Number(row.dataset.ck)][e.target.dataset.cf] = e.target.value;
+      });
+      carsBox.addEventListener('change', (e) => {
+        const sel = e.target.closest('select[data-cf="unitId"]');
+        const row = sel?.closest('[data-ck]');
+        if (!row) return;
+        const mc = myCars[Number(row.dataset.ck)];
+        const unit = (cars.find((x) => x.id === mc.carId)?.units || []).find((u) => u.id === sel.value);
+        mc.unitId = sel.value;
+        if (unit) Object.assign(mc, { plate: unit.plate || '', color: unit.color || '', year: unit.year || '' });
+        drawCars();
+      });
+      carsBox.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ce]');
+        if (!b) return;
+        const k = Number(b.closest('[data-ck]').dataset.ck);
+        if (b.dataset.ce === 'del') myCars.splice(k, 1);
+        else if (b.dataset.ce === 'main') myCars.unshift(...myCars.splice(k, 1));
+        else { const j = k + (b.dataset.ce === 'up' ? -1 : 1); if (j >= 0 && j < myCars.length) [myCars[k], myCars[j]] = [myCars[j], myCars[k]]; }
+        drawCars();
+      });
+
+      showTab(tab);
+      syncRoleUi();
+      drawCars();
+
+      document.getElementById('uDelete')?.addEventListener('click', async () => {
+        const ok = await window.AdmUI.confirm({ title: 'حذف الحساب', message: `حذف حساب ${user.name} نهائياً؟ لا يمكن التراجع.`, confirmText: 'حذف الحساب', danger: true });
+        if (!ok) return;
+        await api(`/api/admin/users/${encodeURIComponent(user.id)}`, { method: 'DELETE' });
+        closeModal();
+        showToast('تم حذف الحساب', 'warning');
+        renderUsers();
+      });
+
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const common = {
+        const base = rolePerms();
+        const grant = [];
+        const revoke = [];
+        Object.entries(overrides).forEach(([p, on]) => {
+          if (on && !base.includes(p)) grant.push(p);
+          if (!on && base.includes(p)) revoke.push(p);
+        });
+        const events = {};
+        notifEvents.forEach((ev) => { events[ev.key] = notifChoice[ev.key]; });
+        const showsDriver = !form.querySelector('[data-mem-tab="driver"]').hidden;
+        const payload = {
           name: document.getElementById('uName').value,
-          role: document.getElementById('uRole').value,
-          driverRank: document.getElementById('uDriverRank').value,
+          role,
           phone: document.getElementById('uPhone').value,
-          assignedCarId: document.getElementById('uAssignedCar').value
+          notifyPrefs: {
+            enabled: document.getElementById('unEnabled').checked,
+            inApp: document.getElementById('unInApp').checked,
+            email: document.getElementById('unEmail').checked,
+            events
+          }
         };
+        if (showsDriver) {
+          payload.driverRank = document.getElementById('uDriverRank').value;
+          payload.cars = myCars;
+          payload.availability = document.getElementById('uAvail').value;
+        } else if (isEdit && role !== 'driver') {
+          payload.cars = [];
+        }
+        payload.staffNotes = document.getElementById('uNotes').value;
+        if (!isSelf && !hasAll(base)) payload.permOverrides = { grant, revoke };
         if (isEdit) {
-          await api(`/api/admin/users/${encodeURIComponent(user.id)}`, {
-            method: 'PATCH',
-            body: JSON.stringify({
-              ...common,
-              active: document.getElementById('uActive').checked,
-              password: document.getElementById('uPass').value || undefined
-            })
-          });
-          showToast('تم تحديث بيانات العضو بنجاح');
+          const pass = document.getElementById('uPass').value;
+          if (pass && pass.length < 8) { showTab('security'); showToast('كلمة المرور لازم تكون 8 أحرف على الأقل', 'error'); return; }
+          payload.email = document.getElementById('uEmail').value;
+          payload.active = isSelf ? true : document.getElementById('uActive').checked;
+          if (pass) payload.password = pass;
+          if (document.getElementById('uRevoke')?.checked) payload.revokeSessions = true;
+          if (isSelf) delete payload.role;
+          await api(`/api/admin/users/${encodeURIComponent(user.id)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+          showToast('تم حفظ التعديلات');
         } else {
-          await api('/api/admin/users', {
-            method: 'POST',
-            body: JSON.stringify({
-              ...common,
-              email: document.getElementById('uEmail').value,
-              password: document.getElementById('uPass').value
-            })
-          });
-          showToast('تم إنشاء الحساب بنجاح');
+          payload.email = document.getElementById('uEmail').value;
+          payload.password = document.getElementById('uPassNew').value;
+          await api('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) });
+          showToast('تم إنشاء الحساب');
         }
         closeModal();
         renderUsers();
@@ -2839,50 +3436,68 @@
     if (canManage) {
       document.getElementById('addAdminBtn')?.addEventListener('click', () => openUserModal(null, 'admin'));
       document.getElementById('addDriverBtn')?.addEventListener('click', () => openUserModal(null, 'driver'));
-      contentEl.querySelectorAll('[data-dm-driver]').forEach((b) => {
-        b.addEventListener('click', () => {
-          const drv = data.users.find((x) => x.id === b.dataset.dmDriver);
+      document.getElementById('addRoleBtn')?.addEventListener('click', () => openRoleModal(null));
+      document.getElementById('addRankBtn')?.addEventListener('click', () => openRankModal(null));
+      // contentEl outlives each render, so drop the previous render's handler (its data would be stale).
+      if (contentEl._usersClick) contentEl.removeEventListener('click', contentEl._usersClick);
+      contentEl._usersClick = async (e) => {
+        if (e.target.closest('select, a, input')) return;
+        const edit = e.target.closest('[data-edit-user]');
+        if (edit) { openUserModal(users.find((x) => x.id === edit.dataset.editUser)); return; }
+        const er = e.target.closest('[data-edit-role]');
+        if (er) { openRoleModal(roles.find((r) => r.id === er.dataset.editRole)); return; }
+        const dr = e.target.closest('[data-del-role]');
+        if (dr) {
+          const members = users.filter((u) => u.role === dr.dataset.delRole).length;
+          const ok = await window.AdmUI.confirm({ title: 'حذف الرتبة', message: members ? `في ${members} عضو على هذه الرتبة، وبينتقلون لرتبة أخرى. متأكد؟` : 'حذف هذه الرتبة؟', danger: true });
+          if (!ok) return;
+          await api(`/api/admin/rbac/roles/${encodeURIComponent(dr.dataset.delRole)}`, { method: 'DELETE' });
+          showToast('تم حذف الرتبة', 'warning');
+          renderUsers();
+          return;
+        }
+        const ek = e.target.closest('[data-edit-rank]');
+        if (ek) { openRankModal(ranks.find((r) => r.id === ek.dataset.editRank)); return; }
+        const mv = e.target.closest('[data-rank-move]');
+        if (mv) {
+          const ids = ranks.map((r) => r.id);
+          const i = ids.indexOf(mv.dataset.rankId);
+          const j = i + (mv.dataset.rankMove === 'up' ? -1 : 1);
+          if (i < 0 || j < 0 || j >= ids.length) return;
+          [ids[i], ids[j]] = [ids[j], ids[i]];
+          await api('/api/admin/rbac/driver-ranks-order', { method: 'POST', body: JSON.stringify({ order: ids }) });
+          renderUsers();
+          return;
+        }
+        const dk = e.target.closest('[data-del-rank]');
+        if (dk) {
+          const holders = users.filter((x) => x.driverRank === dk.dataset.delRank).length;
+          const ok = await window.AdmUI.confirm({ title: 'حذف رتبة السائق', message: holders ? `بتنحذف الرتبة وبيصير ${holders} سائق بدون رتبة (ما بيتغير فيهم شي ثاني).` : 'حذف رتبة السائق هذه؟', danger: true });
+          if (!ok) return;
+          const dr = await api(`/api/admin/rbac/driver-ranks/${encodeURIComponent(dk.dataset.delRank)}`, { method: 'DELETE' });
+          showToast(dr.cleared ? `تم حذف الرتبة، و${dr.cleared} سائق صاروا بدون رتبة` : 'تم حذف رتبة السائق', 'warning');
+          renderUsers();
+          return;
+        }
+        const dm = e.target.closest('[data-dm-driver]');
+        if (dm) {
+          const drv = users.find((x) => x.id === dm.dataset.dmDriver);
           if (!drv) return;
-          openModal(`رسالة مباشرة (DM) إلى السائق: ${drv.name}`, `
+          openModal(`رسالة إلى ${drv.name}`, `
             <form id="dmDriverForm">
               <div class="adm-field"><label>الموضوع</label><input id="dmDrvSub" class="adm-input" value="توجيه مباشر من الإدارة" required></div>
-              <div class="adm-field"><label>نص الرسالة</label><textarea id="dmDrvMsg" class="adm-textarea" rows="3" placeholder="اكتب رسالتك المباشرة للسائق..." required></textarea></div>
-              <button type="submit" class="adm-btn adm-btn-primary" style="width:100%;">إرسال الرسالة المباشرة</button>
-            </form>
-          `);
-          document.getElementById('dmDriverForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            await api('/api/admin/support/dm', {
-              method: 'POST',
-              body: JSON.stringify({
-                driverId: drv.id,
-                subject: document.getElementById('dmDrvSub').value,
-                message: document.getElementById('dmDrvMsg').value
-              })
-            });
+              <div class="adm-field"><label>نص الرسالة</label><textarea id="dmDrvMsg" class="adm-textarea" rows="3" required></textarea></div>
+              <button type="submit" class="adm-btn adm-btn-primary" style="width:100%;">إرسال</button>
+            </form>`);
+          document.getElementById('dmDriverForm').addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            await api('/api/admin/support/dm', { method: 'POST', body: JSON.stringify({ driverId: drv.id, subject: document.getElementById('dmDrvSub').value, message: document.getElementById('dmDrvMsg').value }) });
             closeModal();
-            showToast(`تم إرسال رسالة DM إلى ${drv.name}`);
+            showToast(`تم إرسال الرسالة إلى ${drv.name}`);
           });
-        });
-      });
-      contentEl.querySelectorAll('[data-edit-user]').forEach((b) => {
-        b.addEventListener('click', () => openUserModal(data.users.find((x) => x.id === b.dataset.editUser)));
-      });
-      contentEl.querySelectorAll('[data-del-user]').forEach((b) => {
-        b.addEventListener('click', async () => {
-          const ok = await window.AdmUI.confirm({
-            title: 'حذف حساب إداري',
-            message: 'هل تريد حذف هذا الحساب وصلاحياته نهائياً؟',
-            confirmText: 'حذف الحساب',
-            cancelText: 'إلغاء',
-            danger: true
-          });
-          if (!ok) return;
-          await api(`/api/admin/users/${encodeURIComponent(b.dataset.delUser)}`, { method: 'DELETE' });
-          showToast('تم حذف الحساب', 'warning');
-          renderUsers();
-        });
-      });
+        }
+      };
+      contentEl.addEventListener('click', contentEl._usersClick);
     }
   }
 
@@ -2971,7 +3586,7 @@
           <td>
             <strong>${esc(c.name)}</strong>
             ${c.staffRole === 'driver'
-              ? `<div><span class="badge badge-contacted" style="margin-top:3px;">سائق: ${esc(c.driverRankLabel || 'سائق معتمد')}</span></div>`
+              ? `<div><span class="badge badge-contacted" style="margin-top:3px;">سائق${c.driverRankLabel ? `: ${esc(c.driverRankLabel)}` : ''}</span></div>`
               : c.staffRole
                 ? `<div><span class="badge badge-confirmed" style="margin-top:3px;">إداري: ${esc(c.staffRoleLabel)}</span></div>`
                 : ''}
@@ -3037,6 +3652,7 @@
                 <div class="adm-field" style="margin:0;">
                   <label>اختر رتبة السائق</label>
                   <select id="grRank" class="adm-select">
+                    <option value="">بدون رتبة</option>
                     ${availRanks.map((rk) => `<option value="${esc(rk.id)}" ${cust.driverRank === rk.id ? 'selected' : ''}>${esc(rk.label)}</option>`).join('')}
                   </select>
                 </div>
@@ -3074,6 +3690,7 @@
           tabDrv.addEventListener('click', () => setType('driver'));
 
           document.getElementById('grRevokeBtn')?.addEventListener('click', async () => {
+            if (!(await window.AdmUI.confirm({ title: 'سحب الرتبة', message: `سيفقد ${cust.name || 'العميل'} صلاحيات لوحة التحكم فوراً.`, confirmText: 'سحب الرتبة', cancelText: 'إلغاء', danger: true }))) return;
             await api(`/api/admin/customers/${encodeURIComponent(cust.id)}/grant-role`, { method: 'DELETE' });
             closeModal();
             showToast(`تم سحب الرتبة من ${cust.name}`);
@@ -3104,7 +3721,34 @@
           const detail = await api(`/api/admin/customers/${encodeURIComponent(b.dataset.manageCust)}`);
           const cust = detail.customer;
           const sessions = detail.sessions || [];
+          const custBookings = detail.bookings || [];
+          const custStats = detail.stats || { bookingsCount: 0, completedCount: 0, cancelledCount: 0, spendUsd: 0 };
+          const custActivity = detail.activity || [];
+          const ST_LABEL = { pending: 'قيد المراجعة', contacted: 'تم التواصل', confirmed: 'مؤكد', completed: 'مكتمل', cancelled: 'ملغي' };
           openModal(`تحكم كامل بالعميل: ${cust.name}`, `
+            <div class="adm-cust-360">
+              <div class="adm-cust-stats">
+                <div><b>${custStats.bookingsCount}</b><small>حجوزات</small></div>
+                <div><b>${custStats.completedCount}</b><small>مكتملة</small></div>
+                <div><b>${custStats.cancelledCount}</b><small>ملغاة</small></div>
+                <div><b dir="ltr">$${Number(custStats.spendUsd || 0).toLocaleString('en-US')}</b><small>إجمالي الإنفاق</small></div>
+              </div>
+              <div class="adm-cust-cols">
+                <section>
+                  <h4>سجل الحجوزات</h4>
+                  ${custBookings.length ? `<div class="adm-cust-list">${custBookings.map((bk) => `
+                    <button type="button" class="adm-cust-row" data-cust-booking="${esc(bk.id)}">
+                      <span><strong>${esc(bk.carName || 'حجز')}</strong><small dir="ltr">#${esc(String(bk.id).slice(0, 8))} · ${esc(bk.date || fmtDate(bk.createdAt))}</small></span>
+                      ${statusBadge(bk.status)}
+                    </button>`).join('')}</div>` : '<div class="adm-cust-empty">لا توجد حجوزات مرتبطة بهذا العميل.</div>'}
+                </section>
+                <section>
+                  <h4>آخر النشاطات</h4>
+                  ${custActivity.length ? `<ol class="adm-cust-timeline">${custActivity.map((a) => `
+                    <li class="ev-${esc(a.eventType)}"><strong>${esc(a.title)}</strong>${a.body ? `<small>${esc(a.body)}</small>` : ''}<time>${esc(fmtDate(a.createdAt))}</time></li>`).join('')}</ol>` : '<div class="adm-cust-empty">لا توجد نشاطات مسجلة بعد.</div>'}
+                </section>
+              </div>
+            </div>
             <form id="custEditForm">
               <div class="adm-form-grid">
                 <div class="adm-field"><label>الاسم الكامل</label><input id="ceName" class="adm-input" value="${esc(cust.name)}" required></div>
@@ -3153,6 +3797,11 @@
             </div>
           `);
 
+          document.querySelectorAll('[data-cust-booking]').forEach((rowBtn) => rowBtn.addEventListener('click', async () => {
+            closeModal();
+            await openNotificationTarget({ linkTab: 'bookings', refId: rowBtn.dataset.custBooking });
+          }));
+
           document.getElementById('custEditForm')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!canManage) return;
@@ -3189,6 +3838,7 @@
           document.getElementById('ceWalletSub')?.addEventListener('click', () => doWalletAdj('debit'));
 
           document.getElementById('kickAllSessBtn')?.addEventListener('click', async () => {
+            if (!(await window.AdmUI.confirm({ title: 'طرد جميع الأجهزة', message: 'سيتم تسجيل خروج العميل من كل أجهزته، وسيحتاج لتسجيل الدخول من جديد.', confirmText: 'طرد الكل', cancelText: 'إلغاء', danger: true }))) return;
             await api(`/api/admin/customers/${encodeURIComponent(cust.id)}/sessions/all`, { method: 'DELETE' });
             showToast('تم طرد جميع أجهزة العميل');
             closeModal();
@@ -3997,6 +4647,7 @@
       `;
       wrap.querySelectorAll('[data-del-draft]').forEach((b) => {
         b.addEventListener('click', async () => {
+          if (!(await window.AdmUI.confirm({ title: 'حذف المسودة', message: 'سيتم حذف هذه المسودة نهائياً.', confirmText: 'حذف', cancelText: 'إلغاء', danger: true }))) return;
           const r = await api(`/api/admin/inbox/drafts/${encodeURIComponent(b.dataset.delDraft)}`, { method: 'DELETE' });
           drafts = r.drafts || [];
           showToast('تم حذف المسودة');
@@ -4225,7 +4876,7 @@
         const hdr = document.getElementById('ecHeader').value || 'EIGHTY EIGHT';
         const ftr = document.getElementById('ecFooter').value || '';
         const isL = th === 'light_executive';
-        const logoBlock = showLogo ? `<div style="margin-bottom:10px;"><img src="/assets/logo.png" alt="EIGHTY EIGHT" style="height:32px;width:auto;"></div>` : '';
+        const logoBlock = showLogo ? `<div style="margin-bottom:10px;"><img src="/assets/logo.png?v=20261211" alt="EIGHTY EIGHT" style="height:32px;width:auto;"></div>` : '';
         const ftrBlock = showFooter && ftr ? `<div style="margin-top:16px;padding-top:10px;border-top:1px solid ${isL ? '#e5e7eb' : '#222'};font-size:11px;color:${isL ? '#6b7280' : '#8e95a3'};">${esc(ftr)}</div>` : '';
         prev.innerHTML = `<div style="background:${outerBg};padding:18px;border-radius:6px;font-family:${font},Tajawal,Arial,sans-serif;"><div style="background:${cardBg};border:1px solid ${acc}55;border-top:3px solid ${acc};padding:20px;border-radius:${rad};text-align:${align};color:${isL ? '#111827' : '#f5f6f8'};">${logoBlock}<div style="font-weight:800;color:${acc};font-size:13px;margin-bottom:8px;">${esc(hdr)}</div>${badge ? `<span style="display:inline-block;padding:3px 9px;background:${acc}22;color:${acc};border:1px solid ${acc}55;border-radius:3px;font-size:11px;font-weight:800;margin-bottom:8px;">${esc(badge)}</span>` : ''}<h3 style="margin:0 0 8px;color:${isL ? '#111827' : '#fff'};">${esc(head)}</h3><div style="font-size:13px;line-height:1.7;color:${txtCol};">${body}</div>${activeTplKey.startsWith('otp') ? otpSample : ''}${ctaL ? `<div style="margin-top:14px;"><span style="display:inline-block;padding:9px 18px;background:${acc};color:#140f03;font-weight:800;border-radius:${rad};font-size:12.5px;">${esc(ctaL)}</span></div>` : ''}${ftrBlock}</div></div>`;
       }
@@ -4283,7 +4934,21 @@
         }
       });
     });
-    showMailList();
+    // The mail page is shared by three sub-tabs: mailbox, campaigns and templates/setup.
+    const MAIL_ONLY = ['broadcast', 'templates', 'inbound_setup'];
+    if (inboxView === 'campaigns' && canManage) {
+      gmShell.classList.add('gm-solo');
+      setFolderUi('broadcast');
+      showBroadcast();
+    } else if (inboxView === 'templates') {
+      contentEl.querySelectorAll('[data-gm-folder]').forEach((b) => { b.hidden = !['templates', 'inbound_setup'].includes(b.dataset.gmFolder); });
+      document.getElementById('composeMailBtn')?.setAttribute('hidden', '');
+      setFolderUi('templates');
+      showTemplates();
+    } else {
+      contentEl.querySelectorAll('[data-gm-folder]').forEach((b) => { if (MAIL_ONLY.includes(b.dataset.gmFolder)) b.hidden = true; });
+      showMailList();
+    }
 
     function openComposeStudio(prefill = {}) {
       setFolderUi('compose');
@@ -4326,7 +4991,7 @@
           brand: emailCfg.brandHeader || 'EIGHTY EIGHT · القاهرة',
           subtitle: 'VIP Concierge & Luxury Chauffeur',
           showLogo: true,
-          logoUrl: '/assets/logo.png',
+          logoUrl: '/assets/logo.png?v=20261211',
           logoWidth: 44,
           logoRadius: 6,
           logoBorder: true,
@@ -4441,7 +5106,7 @@
         if (type === 'header') {
           return {
             id, type, brand: 'EIGHTY EIGHT · القاهرة', subtitle: 'VIP Concierge',
-            showLogo: true, logoUrl: '/assets/logo.png', logoWidth: 44, logoRadius: 6,
+            showLogo: true, logoUrl: '/assets/logo.png?v=20261211', logoWidth: 44, logoRadius: 6,
             logoBorder: true, logoPosition: 'inline', align: 'right', bg: 'transparent',
             color: globalCfg.accentColor, subColor: globalCfg.mutedColor, borderBottom: true, padY: 12
           };
@@ -4476,7 +5141,7 @@
 
         let inner = '';
         if (b.type === 'header') {
-          const logoSrc = resolveAssetUrl(b.logoUrl || '/assets/logo.png', forPreview);
+          const logoSrc = resolveAssetUrl(b.logoUrl || '/assets/logo.png?v=20261211', forPreview);
           const lw = Number(b.logoWidth) || 44;
           const lr = Number(b.logoRadius ?? 6);
           const lBdr = b.logoBorder !== false ? `border:1px solid ${b.color}66;` : '';
@@ -4931,10 +5596,10 @@
           fieldsHtml = `
             <div class="adm-field" style="margin:0;"><label>اسم العلامة</label><input id="ebHBrand" class="adm-input" value="${esc(b.brand)}"></div>
             <div class="adm-field" style="margin:0;"><label>الوصف الفرعي</label><input id="ebHSub" class="adm-input" value="${esc(b.subtitle)}"></div>
-            <div class="adm-field" style="margin:0;"><label>رابط الشعار (Logo URL)</label><input id="ebHLogoUrl" dir="ltr" class="adm-input" value="${esc(b.logoUrl || '/assets/logo.png')}"></div>
+            <div class="adm-field" style="margin:0;"><label>رابط الشعار (Logo URL)</label><input id="ebHLogoUrl" dir="ltr" class="adm-input" value="${esc(b.logoUrl || '/assets/logo.png?v=20261211')}"></div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <label class="adm-btn adm-btn-ghost adm-btn-sm" style="cursor:pointer;">رفع شعار<input type="file" id="ebHLogoFile" accept="image/*" style="display:none;"></label>
-              <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-eb-logo-pre="/assets/logo.png">شعار 88</button>
+              <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-eb-logo-pre="/assets/logo.png?v=20261211">شعار 88</button>
               <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-eb-logo-pre="/assets/advisor-bot.png">شعار VIP</button>
             </div>
             <div class="adm-form-grid">
@@ -5189,7 +5854,13 @@
         syncModeButtons(); syncInspectorTabs(); drawInspector(); drawCanvas();
       });
 
-      document.getElementById('cmBackToInbox')?.addEventListener('click', () => { activeFolder = 'inbox'; showMailList(); });
+      document.getElementById('cmBackToInbox')?.addEventListener('click', () => {
+        if (inboxView === 'campaigns') { setFolderUi('broadcast'); showBroadcast(); return; }
+        if (inboxView === 'templates') { setFolderUi('templates'); showTemplates(); return; }
+        activeFolder = 'inbox';
+        setFolderUi('inbox');
+        showMailList();
+      });
       document.getElementById('cmSaveDraftBtn')?.addEventListener('click', async () => {
         const r = await api('/api/admin/inbox/drafts', {
           method: 'POST',
@@ -5286,9 +5957,9 @@
     const tasks = sData.tasks || [];
     const drivers = dData.drivers || [];
     const cars = fData.cars || [];
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const tomorrowStr = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-    let viewMode = 'table';
+    const todayStr = ymd(new Date());
+    const tomorrowStr = ymd(new Date(Date.now() + 86400000));
+    let viewMode = localStorage.getItem('ee-admin-sch-view') === 'cards' ? 'cards' : 'table';
 
     contentEl.innerHTML = `
       ${isDriver ? `
@@ -5325,7 +5996,7 @@
                 <option value="all">كل السيارات</option>
                 ${cars.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('')}
               </select>
-              <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="schViewToggleBtn">عرض كبطاقات</button>
+              <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="schViewToggleBtn">${viewMode === 'table' ? 'عرض كبطاقات' : 'عرض كجدول كامل'}</button>
               ${hasPerm('bookings.manage') ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="schNewTaskBtn">+ مهمة جديدة</button>' : ''}
             </div>
           </div>
@@ -5378,7 +6049,7 @@
               <label>السائق الأساسي</label>
               <select id="seDrv" class="adm-select">
                 <option value="">— بدون سائق —</option>
-                ${drivers.map((d) => `<option value="${esc(d.id)}" ${t.driverId === d.id ? 'selected' : ''}>${esc(d.name)} (${esc(d.driverRankLabel)})</option>`).join('')}
+                ${drivers.map((d) => `<option value="${esc(d.id)}" ${t.driverId === d.id ? 'selected' : ''}>${esc(d.name)}${d.driverRankLabel ? ` (${esc(d.driverRankLabel)})` : ''}</option>`).join('')}
               </select>
             </div>
             <div class="adm-field"><label>السعر (USD)</label><input id="sePrice" type="number" min="0" class="adm-input" value="${esc(t.priceUsd || 0)}"></div>
@@ -5415,6 +6086,17 @@
           <button type="submit" class="adm-btn adm-btn-primary" style="width:100%;">${isNew ? 'إضافة المهمة إلى الجدول' : 'حفظ جدول المهمة'}</button>
         </form>
       `);
+      // Picking a driver fills in their own car when the task has none yet (tasks store the car name).
+      document.getElementById('seDrv').addEventListener('change', (ev) => {
+        const drv = drivers.find((d) => d.id === ev.target.value);
+        const carSel = document.getElementById('seCar');
+        // A driver may have several cars: the main one is suggested, and any of them is accepted without a warning.
+        const own = (drv?.cars || []).map((c) => c.name).filter(Boolean);
+        const ownCar = own.length ? { name: own[0] } : (drv?.assignedCarId ? cars.find((c) => c.id === drv.assignedCarId) : null);
+        if (!ownCar || !carSel) return;
+        if (!carSel.value) { carSel.value = ownCar.name; carSel.dispatchEvent(new Event('change', { bubbles: true })); showToast(`تم اختيار سيارة ${drv.name}: ${ownCar.name}`); }
+        else if (own.length ? !own.includes(carSel.value) : carSel.value !== ownCar.name) showToast(`تنبيه: سيارات ${drv.name}: ${(own.length ? own : [ownCar.name]).join('، ')}`, 'warning');
+      });
       document.getElementById('schEditForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const extraDriverIds = [...document.querySelectorAll('.se-extra-drv:checked')].map((el) => el.value);
@@ -5596,15 +6278,17 @@
     document.getElementById('schNewTaskBtn')?.addEventListener('click', () => openMultiAssignModal(null));
     viewToggleBtn?.addEventListener('click', () => {
       viewMode = viewMode === 'table' ? 'cards' : 'table';
+      try { localStorage.setItem('ee-admin-sch-view', viewMode); } catch {}
       viewToggleBtn.textContent = viewMode === 'table' ? 'عرض كبطاقات' : 'عرض كجدول كامل';
       draw();
     });
     draw();
   }
 
-  async function renderSupportChats() {
+  async function renderSupportChats(viewMode) {
+    const mode = viewMode === 'ai' ? 'ai' : 'human';
     const [tData, dData] = await Promise.all([
-      api('/api/admin/support/threads'),
+      api(`/api/admin/support/threads${mode === 'ai' ? '?mode=ai' : ''}`),
       state.user?.role === 'driver' ? Promise.resolve({ drivers: [] }) : api('/api/admin/drivers').catch(() => ({ drivers: [] }))
     ]);
     const threads = tData.threads || [];
@@ -5616,12 +6300,15 @@
     const ST_LABELS = { open: 'مفتوحة', resolved: 'تم الحل', closed: 'مغلقة' };
 
     contentEl.innerHTML = `
+      <div id="supAiPanel"></div>
+      <div id="supAiModelsPanel"></div>
       <div class="adm-panel">
         <div class="adm-panel-head">
-          <h2>مركز محادثات الدعم والسائقين (${threads.length})</h2>
+          <h2>${mode === 'ai' ? 'محادثات المساعد الذكي' : 'مركز محادثات الدعم والسائقين'} (${threads.length})</h2>
           <div class="adm-toolbar">
             <input type="search" id="supSearchInput" class="adm-input" placeholder="ابحث في المحادثات..." style="width:200px;">
             <a href="/support" target="_blank" class="adm-btn adm-btn-ghost adm-btn-sm">صفحة الدعم الكاملة</a>
+            ${state.user?.role === 'driver' ? '' : `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="supModeBtn">${mode === 'ai' ? 'صندوق الدعم' : 'محادثات المساعد الذكي'}</button>`}
             <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="supRefreshBtn">تحديث</button>
           </div>
         </div>
@@ -5658,6 +6345,7 @@
             ${th.unreadAdmin ? `<span class="badge badge-pending">${esc(th.unreadAdmin)} جديد</span>` : `<span class="badge badge-${th.status === 'open' ? 'contacted' : 'confirmed'}">${esc(ST_LABELS[th.status] || th.status)}</span>`}
           </div>
           <div style="font-size:12px;color:var(--muted);margin-top:4px;">${esc(th.customerName)} · ${esc(CAT_LABELS[th.category] || th.category)}</div>
+          ${th.handoffAt ? '<div style="font-size:11.5px;color:var(--gold);margin-top:3px;">محوّلة من المساعد الذكي</div>' : ''}
           ${th.assignedDriverName ? `<div style="font-size:11.5px;color:var(--gold);margin-top:3px;">السائق: ${esc(th.assignedDriverName)}</div>` : ''}
         </button>
       `).join('') : '<div style="padding:18px;color:var(--muted);text-align:center;">لا توجد محادثات دعم في هذا التصنيف.</div>';
@@ -5682,6 +6370,7 @@
           <div>
             <strong style="font-size:15px;color:#fff;">${esc(th.subject)}</strong>
             <div style="font-size:12px;color:var(--muted);">${esc(th.customer_name)} ${th.customer_phone ? `· <span dir="ltr">${esc(th.customer_phone)}</span>` : ''}</div>
+            ${th.handoff_at ? `<div style="font-size:11.5px;color:var(--gold);margin-top:3px;">محوّلة من المساعد الذكي${th.handoff_reason ? `: ${esc(th.handoff_reason)}` : ''}</div>` : ''}
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             ${drivers.length ? `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="supAssignDriverBtn">${th.assigned_driver_name ? `السائق: ${esc(th.assigned_driver_name)}` : 'توجيه لسائق'}</button>` : ''}
@@ -5693,7 +6382,7 @@
           ${msgs.map((m) => `
             <div class="adm-chat-msg from-${esc(m.senderRole)}">
               <div class="adm-chat-meta">
-                <strong>${esc(m.senderName)} (${m.senderRole === 'customer' ? 'العميل' : m.senderRole === 'ai' ? 'المستشار الذكي AI' : m.senderRole === 'driver' ? 'السائق' : 'الدعم'})</strong>
+                <strong>${esc(m.senderName)} (${m.senderRole === 'customer' ? 'العميل' : m.senderRole === 'ai' ? 'المساعد الذكي' : m.senderRole === 'system' ? 'تنبيه' : m.senderRole === 'driver' ? 'السائق' : 'الدعم'})</strong>
                 <span>${esc(fmtDate(m.createdAt))}</span>
               </div>
               <div style="white-space:pre-line;">${esc(m.body)}</div>
@@ -5726,7 +6415,7 @@
         if (!ok) return;
         await api(`/api/admin/support/threads/${encodeURIComponent(id)}`, { method: 'DELETE' });
         showToast('تم حذف المحادثة', 'warning');
-        renderSupportChats();
+        renderSupportChats(mode);
       });
 
       document.getElementById('supReplyForm').addEventListener('submit', async (e) => {
@@ -5757,7 +6446,7 @@
           body: JSON.stringify({ assignedDriverId: chosen })
         });
         showToast('تم تحديث السائق الموجّه للمحادثة');
-        renderSupportChats();
+        renderSupportChats(mode);
       });
 
       document.getElementById('supStatusBtn').addEventListener('click', async () => {
@@ -5777,7 +6466,7 @@
           body: JSON.stringify({ status: next })
         });
         showToast('تم تحديث حالة التذكرة');
-        renderSupportChats();
+        renderSupportChats(mode);
       });
     }
 
@@ -5790,9 +6479,228 @@
       drawList();
     });
     supSearchEl?.addEventListener('input', drawList);
-    document.getElementById('supRefreshBtn').addEventListener('click', renderSupportChats);
+    document.getElementById('supRefreshBtn').addEventListener('click', () => renderSupportChats(mode));
+    document.getElementById('supModeBtn')?.addEventListener('click', () => renderSupportChats(mode === 'ai' ? 'human' : 'ai'));
+    mountSupportAiPanel(document.getElementById('supAiPanel'));
+    mountAiModelsPanel(document.getElementById('supAiModelsPanel'));
     drawList();
     if (activeId) await loadThread(activeId);
+  }
+
+  // Support assistant settings, shown above the support inbox for staff who can see settings.
+  async function mountSupportAiPanel(host) {
+    if (!host || state.user?.role === 'driver' || !(hasPerm('settings.view') || hasPerm('settings.edit'))) return;
+    let data;
+    try { data = await api('/api/admin/support-ai/settings'); } catch { return; }
+    if (!host.isConnected) return;
+    const s = data.settings || {};
+    const defs = data.defaults || {};
+    const ro = !data.canEdit;
+    host.innerHTML = `
+      <details class="adm-panel" id="saiBox" style="margin-bottom:14px;">
+        <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <span><strong style="color:#fff;font-size:15px;">المساعد الذكي للدعم</strong>
+          <small style="display:block;color:var(--muted);margin-top:2px;">يرد على العملاء أولاً ويحوّلهم للفريق عند الحاجة</small></span>
+          <span class="badge badge-${s.enabled ? 'confirmed' : 'pending'}" id="saiBadge">${s.enabled ? 'يعمل' : 'متوقف'}</span>
+        </summary>
+        <div style="margin-top:14px;display:grid;gap:12px;">
+          <label class="adm-toggle-card">
+            <span><strong>تشغيل المساعد الذكي</strong><br><small style="color:var(--muted);">عند الإيقاف تذهب رسائل العملاء للفريق مباشرة.</small></span>
+            <span class="adm-switch"><input type="checkbox" id="saiEnabled" ${s.enabled ? 'checked' : ''} ${ro ? 'disabled' : ''}><span class="adm-switch-track" aria-hidden="true"></span></span>
+          </label>
+          <div class="adm-field" style="margin:0;"><label>رسالة الترحيب</label>
+            <textarea id="saiGreeting" class="adm-textarea" rows="2" maxlength="600" ${ro ? 'disabled' : ''}>${esc(s.greeting || '')}</textarea></div>
+          <div class="adm-field" style="margin:0;"><label>تعليمات المساعد (الأسلوب والتوجيهات)</label>
+            <textarea id="saiInstr" class="adm-textarea" rows="6" maxlength="4000" ${ro ? 'disabled' : ''}>${esc(s.instructions || '')}</textarea>
+            <small style="color:var(--muted);display:block;margin-top:6px;line-height:1.7;">قواعد ثابتة دائماً: يعتمد فقط على بيانات الأسطول وخدمة المطار وسياسة الاسترجاع وحجوزات العميل، ولا يخترع أسعاراً، ولا يلغي أو يعدّل حجزاً بنفسه، ويحوّل للفريق عند طلب موظف أو شكوى أو استرجاع أو إذا ما عرف الجواب.</small></div>
+          ${ro ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="saiSave">حفظ الإعدادات</button>
+            <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="saiReset">استرجاع النص الافتراضي</button>
+          </div>`}
+          <div style="border-top:1px solid var(--border-soft);padding-top:12px;">
+            <strong style="font-size:13px;color:#fff;">جرّب المساعد (بالتعليمات المكتوبة أعلاه قبل الحفظ)</strong>
+            <form id="saiTestForm" style="display:flex;gap:8px;margin-top:8px;">
+              <input id="saiTestInput" class="adm-input" placeholder="مثال: كم سعر الاستقبال في المطار لشخصين؟" maxlength="500">
+              <button type="submit" class="adm-btn adm-btn-ghost adm-btn-sm" id="saiTestBtn">تجربة</button>
+            </form>
+            <div id="saiTestOut" style="margin-top:10px;padding:10px 12px;border:1px solid var(--border-soft);border-radius:6px;white-space:pre-line;font-size:13px;line-height:1.8;color:#e8e9ec;" hidden></div>
+          </div>
+        </div>
+      </details>`;
+    window.AdmUI?.enhanceControls?.(host);
+
+    const instrEl = document.getElementById('saiInstr');
+    const greetEl = document.getElementById('saiGreeting');
+    document.getElementById('saiReset')?.addEventListener('click', () => {
+      instrEl.value = defs.instructions || '';
+      greetEl.value = defs.greeting || '';
+      showToast('تم وضع النص الافتراضي، اضغط حفظ لاعتماده', 'warning');
+    });
+    document.getElementById('saiSave')?.addEventListener('click', async () => {
+      try {
+        const r = await api('/api/admin/support-ai/settings', {
+          method: 'PUT',
+          body: JSON.stringify({ enabled: document.getElementById('saiEnabled').checked, greeting: greetEl.value, instructions: instrEl.value })
+        });
+        const on = r.settings?.enabled !== false;
+        const badge = document.getElementById('saiBadge');
+        if (badge) { badge.textContent = on ? 'يعمل' : 'متوقف'; badge.className = `badge badge-${on ? 'confirmed' : 'pending'}`; }
+        showToast('تم حفظ إعدادات المساعد الذكي');
+      } catch (err) {
+        showToast(err.message || 'تعذر الحفظ', 'error');
+      }
+    });
+    document.getElementById('saiTestForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const q = document.getElementById('saiTestInput').value.trim();
+      const out = document.getElementById('saiTestOut');
+      const btn = document.getElementById('saiTestBtn');
+      if (!q) return;
+      btn.disabled = true;
+      out.hidden = false;
+      out.textContent = 'جاري التجربة...';
+      try {
+        const r = await api('/api/admin/support-ai/test', { method: 'POST', body: JSON.stringify({ message: q, instructions: instrEl.value }) });
+        const H = { none: 'بدون تحويل', suggest: 'يقترح التحويل لموظف', now: 'يحوّل لموظف مباشرة' };
+        out.textContent = `${String(r.reply || '').replace(/\*\*/g, '')}\n\n—${H[r.handoff] || r.handoff}${r.reason ? ` (${r.reason})` : ''}${r.source === 'fallback' ? ' · تعذر الاتصال بالذكاء الاصطناعي' : ''}`;
+      } catch (err) {
+        out.textContent = err.message || 'تعذرت التجربة';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
+  // Gemini model control: per-feature ordered model list, custom models, sampling settings and a test button.
+  async function mountAiModelsPanel(host) {
+    if (!host || state.user?.role === 'driver' || !(hasPerm('settings.view') || hasPerm('settings.edit'))) return;
+    let data;
+    try { data = await api('/api/admin/ai-models'); } catch { return; }
+    if (!host.isConnected) return;
+    const ro = !data.canEdit;
+    const cfg = JSON.parse(JSON.stringify(data.config));
+    const catalogNote = {};
+    (data.catalog || []).forEach((g) => g.models.forEach((m) => { catalogNote[m.id] = m.note; }));
+    const noteOf = (id) => catalogNote[id] || 'نموذج مخصص · السرعة والتكلفة غير معروفة، استخدم زر التجربة';
+
+    function pickerOptions() {
+      const groups = (data.catalog || []).map((g) => `<optgroup label="${esc(g.group)}">${g.models.map((m) => `<option value="${esc(m.id)}">${esc(m.id)}</option>`).join('')}</optgroup>`);
+      if (cfg.customModels.length) groups.push(`<optgroup label="نماذجك المخصصة">${cfg.customModels.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</optgroup>`);
+      return groups.join('');
+    }
+
+    function featureCard(f) {
+      const c = cfg.features[f.key];
+      return `
+        <div data-fk="${esc(f.key)}" style="border:1px solid var(--border-soft);border-radius:8px;padding:12px;display:grid;gap:10px;">
+          <div><strong style="color:#fff;">${esc(f.label)}</strong><small style="display:block;color:var(--muted);margin-top:2px;">${esc(f.hint)}</small></div>
+          <div data-list style="display:grid;gap:6px;">${c.models.length ? c.models.map((m, i) => `
+            <div style="display:flex;align-items:center;gap:6px;background:#0d0d0d;border:1px solid var(--border-soft);border-radius:6px;padding:6px 8px;">
+              <span style="color:var(--gold);font-size:12px;min-width:18px;">${i + 1}</span>
+              <span style="flex:1;min-width:0;"><code dir="ltr" style="color:#fff;font-size:12.5px;">${esc(m)}</code><small style="display:block;color:var(--muted);font-size:11.5px;line-height:1.5;">${esc(noteOf(m))}</small></span>
+              ${ro ? '' : `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-act="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="أعلى">↑</button>
+              <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-act="down" data-i="${i}" ${i === c.models.length - 1 ? 'disabled' : ''} aria-label="أسفل">↓</button>
+              <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-act="test" data-i="${i}">تجربة</button>
+              <button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-act="del" data-i="${i}" aria-label="حذف">✕</button>`}
+            </div>`).join('') : '<div style="color:var(--muted);font-size:12.5px;line-height:1.7;">لا يوجد ترتيب مخصص: يستخدم النظام النماذج الافتراضية (الأسرع أولاً ثم الاحتياطية).</div>'}</div>
+          ${ro ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <select data-pick class="adm-input" style="flex:1;min-width:180px;" dir="ltr">${pickerOptions()}</select>
+            <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-act="add">+ أضف للقائمة</button>
+          </div>`}
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;">
+            <div class="adm-field" style="margin:0;"><label>الحرارة (0 - 2)</label><input data-f="temperature" class="adm-input" type="number" step="0.05" min="0" max="2" placeholder="افتراضي" value="${c.temperature ?? ''}" ${ro ? 'disabled' : ''}></div>
+            <div class="adm-field" style="margin:0;"><label>أقصى طول للرد (tokens)</label><input data-f="maxOutputTokens" class="adm-input" type="number" min="0" max="32768" placeholder="بدون حد" value="${c.maxOutputTokens || ''}" ${ro ? 'disabled' : ''}></div>
+            <div class="adm-field" style="margin:0;"><label>مهلة كل نموذج (ثانية)</label><input data-f="timeoutSec" class="adm-input" type="number" min="0" max="90" placeholder="افتراضي" value="${c.timeoutSec || ''}" ${ro ? 'disabled' : ''}></div>
+          </div>
+          <div data-out style="display:none;padding:9px 11px;border:1px solid var(--border-soft);border-radius:6px;white-space:pre-line;font-size:12.5px;line-height:1.8;color:#e8e9ec;"></div>
+        </div>`;
+    }
+
+    function draw() {
+      host.innerHTML = `
+        <details class="adm-panel" id="aimBox" style="margin-bottom:14px;">
+          <summary style="cursor:pointer;"><strong style="color:#fff;font-size:15px;">نماذج الذكاء الاصطناعي (Gemini)</strong>
+            <small style="display:block;color:var(--muted);margin-top:2px;">اختر النموذج لكل خدمة، رتّب الاحتياطي، وجرّب السرعة</small></summary>
+          <div style="margin-top:14px;display:grid;gap:12px;">
+            <div style="color:var(--muted);font-size:12.5px;line-height:1.8;">النموذج الأول في القائمة يُجرَّب أولاً، وإذا فشل أو تأخر عن المهلة ينتقل للتالي. ملاحظات السرعة والتكلفة تقريبية، والمقاس منها مكتوب فيه "مقاس". مفتاح Gemini يبقى على الخادم ولا يظهر هنا. تنبيه: تحديد حد صغير لطول الرد (مثل 600 أو 2000) فشل مع gemini-3.5-flash-lite في اختبارنا، فالأفضل تركه فارغاً أو 8000 فأكثر.</div>
+            ${(data.features || []).map(featureCard).join('')}
+            <div style="border:1px solid var(--border-soft);border-radius:8px;padding:12px;display:grid;gap:8px;">
+              <strong style="color:#fff;font-size:13.5px;">نماذج مخصصة</strong>
+              <small style="color:var(--muted);line-height:1.7;">أضف أي اسم نموذج (مثل gemini-3.9-pro-preview) بدون تعديل الكود، وبعدها يظهر في القوائم أعلاه.</small>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">${cfg.customModels.map((m) => `<span style="display:inline-flex;align-items:center;gap:6px;background:#0d0d0d;border:1px solid var(--border-soft);border-radius:999px;padding:3px 10px;"><code dir="ltr" style="font-size:12px;">${esc(m)}</code>${ro ? '' : `<button type="button" data-delcustom="${esc(m)}" style="background:none;border:0;color:#f2a8a8;cursor:pointer;" aria-label="حذف">✕</button>`}</span>`).join('') || '<span style="color:var(--muted);font-size:12.5px;">لا توجد نماذج مخصصة.</span>'}</div>
+              ${ro ? '' : `<div style="display:flex;gap:6px;"><input id="aimCustomIn" class="adm-input" dir="ltr" placeholder="model-id" maxlength="80"><button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="aimCustomAdd">إضافة</button></div>`}
+            </div>
+            ${ro ? '' : '<div><button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="aimSave">حفظ إعدادات النماذج</button></div>'}
+          </div>
+        </details>`;
+      window.AdmUI?.enhanceControls?.(host);
+    }
+
+    const keepOpen = () => document.getElementById('aimBox')?.open;
+    function redraw() { const o = keepOpen(); draw(); if (o) document.getElementById('aimBox').open = true; }
+    function readInputs() {
+      host.querySelectorAll('[data-fk]').forEach((card) => {
+        const c = cfg.features[card.dataset.fk];
+        card.querySelectorAll('[data-f]').forEach((inp) => {
+          const v = inp.value.trim();
+          c[inp.dataset.f] = inp.dataset.f === 'temperature' ? (v === '' ? null : Number(v)) : (Number(v) || 0);
+        });
+      });
+    }
+    const MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{1,79}$/;
+
+    host.addEventListener('click', async (e) => {
+      const del = e.target.closest('[data-delcustom]');
+      if (del) { readInputs(); cfg.customModels = cfg.customModels.filter((m) => m !== del.dataset.delcustom); redraw(); return; }
+      if (e.target.closest('#aimCustomAdd')) {
+        const inp = document.getElementById('aimCustomIn');
+        const id = inp.value.trim().replace(/^models\//, '');
+        if (!MODEL_RE.test(id)) { showToast('اسم النموذج غير صالح (حروف إنجليزية وأرقام ونقطة وشرطة)', 'error'); return; }
+        readInputs();
+        if (!cfg.customModels.includes(id)) cfg.customModels.push(id);
+        redraw();
+        return;
+      }
+      if (e.target.closest('#aimSave')) {
+        readInputs();
+        try {
+          const r = await api('/api/admin/ai-models', { method: 'PUT', body: JSON.stringify(cfg) });
+          Object.assign(cfg, r.config);
+          showToast('تم حفظ إعدادات النماذج');
+          redraw();
+        } catch (err) { showToast(err.message || 'تعذر الحفظ', 'error'); }
+        return;
+      }
+      const btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      const card = btn.closest('[data-fk]');
+      const c = cfg.features[card.dataset.fk];
+      const i = Number(btn.dataset.i);
+      readInputs();
+      const act = btn.dataset.act;
+      if (act === 'add') {
+        const id = card.querySelector('[data-pick]').value;
+        if (c.models.includes(id)) { showToast('النموذج موجود في القائمة', 'warning'); return; }
+        if (c.models.length >= 8) { showToast('الحد الأقصى 8 نماذج', 'warning'); return; }
+        c.models.push(id); redraw();
+      } else if (act === 'del') { c.models.splice(i, 1); redraw(); }
+      else if (act === 'up' && i > 0) { [c.models[i - 1], c.models[i]] = [c.models[i], c.models[i - 1]]; redraw(); }
+      else if (act === 'down' && i < c.models.length - 1) { [c.models[i + 1], c.models[i]] = [c.models[i], c.models[i + 1]]; redraw(); }
+      else if (act === 'test') {
+        const out = card.querySelector('[data-out]');
+        out.style.display = 'block';
+        out.textContent = `جاري تجربة ${c.models[i]} ...`;
+        btn.disabled = true;
+        try {
+          const r = await api('/api/admin/ai-models/test', { method: 'POST', body: JSON.stringify({ model: c.models[i], temperature: c.temperature ?? '', maxOutputTokens: c.maxOutputTokens || 0 }) });
+          out.textContent = r.ok
+            ? `${c.models[i]} · ${(r.ms / 1000).toFixed(1)} ثانية\n\n${String(r.reply || '').replace(/\*\*/g, '')}`
+            : `${c.models[i]} · فشل بعد ${(r.ms / 1000).toFixed(1)} ثانية\n${r.error}`;
+        } catch (err) { out.textContent = err.message || 'تعذرت التجربة'; }
+        finally { btn.disabled = false; }
+      }
+    });
+    draw();
   }
 
   async function renderAdvisorChats() {
@@ -5899,15 +6807,20 @@
     const totalUses = coupons.reduce((s, c) => s + (Number(c.used_count) || 0), 0);
     const totalWalletUsd = customers.reduce((s, c) => s + (Number(c.walletBalanceUsd) || 0), 0);
 
+    const isWallet = couponsView === 'wallet';
+    const walletHolders = customers.filter((cu) => Number(cu.walletBalanceUsd) > 0).length;
     contentEl.innerHTML = `
       <div class="kpi-grid">
+        ${isWallet ? `
+        <div class="kpi-card"><div class="kpi-label">إجمالي أرصدة المحافظ</div><div class="kpi-val" dir="ltr">$${esc(totalWalletUsd)}</div><div class="kpi-sub">موزعة على ${esc(walletHolders)} عميل</div></div>
+        <div class="kpi-card"><div class="kpi-label">حركات المحفظة</div><div class="kpi-val">${esc(txs.length)}</div><div class="kpi-sub">إيداع يدوي وخصم حجوزات</div></div>
+        ` : `
         <div class="kpi-card"><div class="kpi-label">أكواد الخصم</div><div class="kpi-val">${esc(coupons.length)}</div><div class="kpi-sub">${esc(activeCnt)} كوبون نشط</div></div>
         <div class="kpi-card"><div class="kpi-label">إجمالي الاستخدامات</div><div class="kpi-val">${esc(totalUses)}</div><div class="kpi-sub">خصومات مطبقة بالحجوزات</div></div>
-        <div class="kpi-card"><div class="kpi-label">إجمالي أرصدة المحافظ</div><div class="kpi-val" dir="ltr">$${esc(totalWalletUsd)}</div><div class="kpi-sub">موزعة على ${esc(customers.length)} عميل</div></div>
-        <div class="kpi-card"><div class="kpi-label">حركات المحفظة</div><div class="kpi-val">${esc(txs.length)}</div><div class="kpi-sub">إيداع يدوي وخصم حجوزات</div></div>
+        `}
       </div>
 
-      <div class="adm-panel">
+      ${isWallet ? '' : `<div class="adm-panel">
         <div class="adm-panel-head">
           <h2>إدارة الكوبونات وأكواد الخصم (${coupons.length})</h2>
           ${canManage ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="addCouponBtn">+ إنشاء كوبون خصم</button>' : ''}
@@ -5937,9 +6850,9 @@
             </tbody>
           </table>
         </div>
-      </div>
+      </div>`}
 
-      <div class="adm-panel">
+      ${!isWallet ? '' : `<div class="adm-panel">
         <div class="adm-panel-head"><h2>شحن وخصم المحفظة اليدوي للعملاء</h2></div>
         ${canManage ? `
           <form id="manualWalletForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
@@ -5974,7 +6887,7 @@
             </tbody>
           </table>
         </div>
-      </div>
+      </div>`}
     `;
 
     document.getElementById('addCouponBtn')?.addEventListener('click', () => {
@@ -6033,6 +6946,7 @@
 
     contentEl.querySelectorAll('[data-del-coupon]').forEach((btn) => {
       btn.addEventListener('click', async () => {
+        if (!(await window.AdmUI.confirm({ title: 'حذف الكوبون', message: 'سيتوقف الكوبون فوراً ولن يتمكن العملاء من استخدامه. هل تريد المتابعة؟', confirmText: 'حذف', cancelText: 'إلغاء', danger: true }))) return;
         await api(`/api/admin/coupons/${encodeURIComponent(btn.dataset.delCoupon)}`, { method: 'DELETE' });
         showToast('تم حذف الكوبون');
         renderCoupons();
@@ -6055,46 +6969,1575 @@
     });
   }
 
-  const TAB_HANDLERS = {
-    overview: { title: 'نظرة عامة', fn: renderOverview },
-    analytics: { title: 'إحصائيات الزوار والخريطة العالمية', fn: renderAnalytics },
-    bookings: { title: 'إدارة الحجوزات والتحكم الكامل', fn: renderBookings },
-    schedules: { title: 'الجداول ومهام السائقين', fn: renderSchedules },
-    support: { title: 'محادثات الدعم والسائقين', fn: renderSupportChats },
-    advisor_chats: { title: 'محادثات المستشار الذكي', fn: renderAdvisorChats },
-    refunds: { title: 'طلبات الاسترجاع', fn: renderRefunds },
-    coupons: { title: 'الكوبونات والمحفظة اليدوية', fn: renderCoupons },
-    inbox: { title: 'البريد والقوالب (@88eg.xyz)', fn: renderInbox },
-    fleet: { title: 'إدارة وتخصيص الأسطول', fn: renderFleet },
-    locations: { title: 'خريطة القاهرة', fn: renderLocations },
-    flights: { title: 'الطيران والكاش', fn: renderFlights },
-    settings: { title: 'الإعدادات والأسعار', fn: renderSettings },
-    users: { title: 'الفريق والرتب والسائقين', fn: renderUsers },
-    customers: { title: 'إدارة بيانات العملاء', fn: renderCustomers },
-    tools: { title: 'أدوات النظام والتقارير', fn: renderTools },
-    audit: { title: 'سجل التدقيق', fn: renderAudit }
+  // ===== Custom Booking Links (Landing Pages) Manager =====
+  const FRM_PAY = {
+    bank_transfer: { label: 'تحويل بنكي', icon: '🏦' },
+    cash_on_arrival: { label: 'نقداً عند الوصول', icon: '💵' },
+    card_on_arrival: { label: 'بطاقة عند الوصول', icon: '💳' }
+  };
+  const FRM_LOGIN = {
+    off: { label: 'بدون تسجيل دخول', desc: 'أي شخص معه الرابط يقدر يحجز مباشرة بدون حساب.' },
+    optional: { label: 'اختياري (موصى به)', desc: 'يقدر يحجز كزائر، ولو كان مسجل دخول يتعبأ اسمه وإيميله تلقائياً ويرتبط الحجز بحسابه.' },
+    required: { label: 'إجباري', desc: 'لازم يسجل دخول أو ينشئ حساب قبل ما يكمل الحجز — وكل الحجوزات ترتبط بحسابات العملاء.' }
   };
 
-  async function switchTab(tab) {
+  function frmInjectStyles() {
+    if (document.getElementById('frmStyles')) return;
+    const st = document.createElement('style');
+    st.id = 'frmStyles';
+    st.textContent = `
+      .frm-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+      .frm-toolbar .adm-input{max-width:280px}
+      .frm-list{display:grid;gap:12px}
+      .frm-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;padding:16px;border-radius:6px;background:#0a0a0c;border:1px solid var(--border-soft);transition:border-color .2s ease}
+      .frm-card:hover{border-color:rgba(238,188,69,.35)}
+      .frm-card.off{opacity:.72}
+      .frm-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+      .frm-head strong{font-size:15.5px;color:#fff}
+      .frm-url{display:inline-flex;align-items:center;gap:8px;margin-top:6px;padding:5px 10px;border-radius:4px;background:#050506;border:1px solid var(--border-soft);font-size:12.5px;color:#38bdf8;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .frm-stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px}
+      .frm-stat{display:grid;gap:0}
+      .frm-stat b{font-size:17px;color:#fff;font-variant-numeric:tabular-nums}
+      .frm-stat small{font-size:11px;color:var(--muted)}
+      .frm-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+      .frm-chip{font-size:11px;padding:2px 8px;border-radius:3px;background:#121318;border:1px solid var(--border-soft);color:#c2c7d0}
+      .frm-chip.gold{color:var(--gold);border-color:rgba(238,188,69,.35);background:rgba(238,188,69,.08)}
+      .frm-chip.red{color:#f87171;border-color:rgba(248,113,113,.35);background:rgba(248,113,113,.08)}
+      .frm-actions{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:150px}
+      .frm-actions-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+      .frm-modal-wide{width:min(900px,100%)!important}
+      .frm-tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--border-soft);margin:-4px 0 16px;scrollbar-width:none}
+      .frm-tabs::-webkit-scrollbar{display:none}
+      .frm-tab{flex:none;padding:9px 14px;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;font-weight:700;border-bottom:2px solid transparent;cursor:pointer}
+      .frm-tab.on{color:var(--gold);border-bottom-color:var(--gold)}
+      .frm-pane{display:none;gap:12px}
+      .frm-pane.on{display:grid}
+      .frm-sub{font-size:12px;font-weight:800;color:var(--gold);margin-top:6px}
+      .frm-toggles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+      .frm-toggles .adm-toggle-card{padding:11px 13px}
+      .frm-toggles .t{display:grid;gap:2px}
+      .frm-toggles .t strong{font-size:13px}
+      .frm-toggles .t small{font-size:11.5px;color:var(--muted)}
+      .frm-login-opts{display:grid;gap:8px}
+      .frm-login-opt{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:4px;background:#0a0a0a;border:1px solid var(--border-soft);cursor:pointer}
+      .frm-login-opt.on{border-color:var(--gold);background:rgba(238,188,69,.07)}
+      .frm-login-opt input{margin-top:4px;accent-color:#eebc45}
+      .frm-login-opt strong{display:block;font-size:13.5px}
+      .frm-login-opt small{font-size:12px;color:var(--muted)}
+      .frm-cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:340px;overflow-y:auto;padding:2px}
+      .frm-car{position:relative;display:grid;border-radius:4px;overflow:hidden;background:#0a0a0a;border:1px solid var(--border-soft);cursor:pointer}
+      .frm-car img{width:100%;height:78px;object-fit:cover;opacity:.75}
+      .frm-car span{padding:6px 8px;font-size:11.5px;font-weight:700}
+      .frm-car input{position:absolute;top:6px;right:6px;width:18px;height:18px;accent-color:#eebc45}
+      .frm-car:has(input:checked){border-color:var(--gold)}
+      .frm-car:has(input:checked) img{opacity:1}
+      .frm-warn{padding:10px 12px;border-radius:4px;background:rgba(251,146,60,.08);border:1px solid rgba(251,146,60,.35);color:#fdba74;font-size:12.5px}
+      .frm-foot{position:sticky;bottom:-22px;margin:8px -22px -22px;padding:12px 22px;background:var(--surface-2);border-top:1px solid var(--border-soft);display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+      .frm-sub-table td,.frm-sub-table th{white-space:nowrap}
+      @media (max-width:760px){.frm-card{grid-template-columns:1fr}.frm-actions{min-width:0}.frm-actions-row{justify-content:flex-start}.frm-toggles{grid-template-columns:1fr}}
+    `;
+    document.head.appendChild(st);
+  }
+
+  function frmAvailability(f) {
+    if (!f.active) return { cls: 'cancelled', label: 'معطّل' };
+    if (f.availability && !f.availability.ok) {
+      return { cls: 'cancelled', label: /انتهت/.test(f.availability.reason) ? 'منتهي الصلاحية' : 'اكتمل العدد' };
+    }
+    return { cls: 'confirmed', label: 'يعمل الآن' };
+  }
+
+  async function renderForms() {
+    frmInjectStyles();
+    const [fRes, fleetRes] = await Promise.all([
+      api('/api/admin/forms'),
+      api('/api/admin/fleet').catch(() => ({ cars: [] }))
+    ]);
+    const forms = fRes.forms || [];
+    const totals = fRes.totals || { views: 0, submissions: 0, live: 0 };
+    const defaults = fRes.defaults || {};
+    const fleet = (fleetRes.cars || []).filter((c) => !c.hidden);
+    const canManage = hasPerm('bookings.manage');
+    const origin = location.origin;
+    let query = '';
+    let filter = 'all';
+
+    const switchHtml = (id, checked, title, desc = '') => `
+      <label class="adm-toggle-card" for="${id}">
+        <span class="t"><strong>${title}</strong>${desc ? `<small>${desc}</small>` : ''}</span>
+        <span class="adm-switch"><input type="checkbox" id="${id}" ${checked ? 'checked' : ''}><span class="adm-switch-track"></span></span>
+      </label>`;
+
+    const openFormModal = (item = null) => {
+      const isEdit = Boolean(item);
+      const s = { ...defaults, ...(item?.settings || {}) };
+      const pms = item?.paymentMethods || Object.keys(FRM_PAY);
+      const allowed = item?.allowedCars || [];
+      const suggestSlug = () => `link-${Math.random().toString(36).slice(2, 7)}`;
+      openModal(isEdit ? `تعديل رابط الحجز: ${item.title}` : 'إنشاء رابط حجز مخصص', `
+        <form id="frmEditor" novalidate>
+          <div class="frm-tabs" role="tablist">
+            ${[['basic', 'الأساسيات'], ['steps', 'الخطوات والحقول'], ['cars', 'السيارات'], ['pay', 'الدفع'], ['access', 'الدخول والإشعارات'], ['limits', 'الصلاحية']]
+              .map(([k, l], i) => `<button type="button" class="frm-tab ${i === 0 ? 'on' : ''}" data-frm-tab="${k}">${l}</button>`).join('')}
+          </div>
+
+          <section class="frm-pane on" data-frm-pane="basic">
+            <div class="adm-form-grid">
+              <div class="adm-field"><label>عنوان الصفحة *</label><input id="fTitle" class="adm-input" maxlength="140" value="${esc(item?.title || '')}" placeholder="مثال: حجز خاص — عائلة أبو محمد"></div>
+              <div class="adm-field"><label>الرابط المخصص (بالإنجليزية) *</label>
+                <div style="display:flex;gap:6px;"><input id="fSlug" dir="ltr" class="adm-input" maxlength="60" value="${esc(item?.slug || '')}" placeholder="vip-family"><button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="fSlugGen" title="توليد رابط عشوائي">🎲</button></div>
+                <small style="color:var(--muted);font-size:11px;" dir="ltr">${esc(origin)}/f/<b id="fSlugPrev" style="color:var(--gold);">${esc(item?.slug || '…')}</b></small>
+              </div>
+              <div class="adm-field"><label>اسم العميل / الجهة (يظهر في الصفحة)</label><input id="fClient" class="adm-input" maxlength="120" value="${esc(s.clientLabel)}" placeholder="مثال: الأستاذ خالد"></div>
+              <div class="adm-field"><label>الشارة أعلى العنوان</label><input id="fBadge" class="adm-input" maxlength="60" value="${esc(item?.badge || 'VIP BOOKING')}"></div>
+            </div>
+            <div class="adm-field"><label>الوصف تحت العنوان</label><input id="fSub" class="adm-input" maxlength="300" value="${esc(item?.subtitle || '')}" placeholder="احجز سيارتك مع سائق خاص بخطوات سريعة"></div>
+            <div class="adm-field"><label>ميزة مميزة (شريط أخضر)</label><input id="fNote" class="adm-input" maxlength="300" value="${esc(item?.heroNote || '')}" placeholder="شامل المياه والواي فاي داخل السيارة"></div>
+            <div class="adm-form-grid">
+              <div class="adm-field"><label>لون الهوية</label><input id="fColor" type="color" class="adm-input" style="height:40px;padding:4px;" value="${esc(item?.accentColor || '#eebc45')}"></div>
+              <div class="adm-field"><label>ملاحظة داخلية (للفريق فقط)</label><input id="fInternal" class="adm-input" maxlength="600" value="${esc(s.internalNote)}" placeholder="مثال: عميل من حملة إنستقرام"></div>
+            </div>
+            ${switchHtml('fActive', item ? item.active : true, 'الرابط مفعّل', 'إيقافه يعرض للعميل رسالة أن الرابط غير متاح.')}
+          </section>
+
+          <section class="frm-pane" data-frm-pane="steps">
+            <div class="frm-sub">الخطوات</div>
+            <div class="frm-toggles">
+              ${switchHtml('fStepParty', s.stepParty, 'عدد الأشخاص والشنط', 'مع تنبيه تلقائي لو العدد أكبر من سعة السيارة')}
+              ${switchHtml('fStepAddress', s.stepAddress, 'عنوان السكن', 'المنطقة + الفندق/العنوان + رابط الخريطة')}
+              ${switchHtml('fStepFlight', s.stepFlight, 'تذكرة الطيران', 'رقم الرحلة مع التحقق التلقائي + رفع التذكرة')}
+              ${switchHtml('fShowPrices', s.showPrices, 'إظهار الأسعار', 'السعر اليومي والتقدير المبدئي للعميل')}
+            </div>
+            <div class="frm-sub">الحقول الإلزامية</div>
+            <div class="frm-toggles">
+              ${switchHtml('fAddrReq', s.addressRequired, 'العنوان إلزامي')}
+              ${switchHtml('fEmailReq', s.emailRequired, 'البريد الإلكتروني إلزامي')}
+              ${switchHtml('fFlightReq', s.flightRequired, 'رقم الرحلة إلزامي')}
+              ${switchHtml('fTicketUp', s.allowTicketUpload, 'السماح برفع صورة التذكرة', 'JPG / PNG / PDF حتى 6MB')}
+              ${switchHtml('fTicketReq', s.ticketUploadRequired, 'رفع التذكرة إلزامي')}
+              ${switchHtml('fAirport', item ? item.showAirportOption : true, 'عرض خيار استقبال VIP بالمطار')}
+              ${switchHtml('fTerms', s.requireTerms, 'الموافقة على سياسة الإلغاء إلزامية')}
+            </div>
+            <div class="frm-sub">الحدود</div>
+            <div class="adm-form-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+              <div class="adm-field"><label>أقصى عدد أشخاص</label><input id="fMaxPax" type="number" min="1" max="60" class="adm-input" value="${esc(s.maxPassengers)}"></div>
+              <div class="adm-field"><label>أقصى عدد شنط</label><input id="fMaxBag" type="number" min="0" max="80" class="adm-input" value="${esc(s.maxLuggage)}"></div>
+              <div class="adm-field"><label>أقل مدة قبل الوصول (أيام)</label><input id="fLead" type="number" min="0" max="60" class="adm-input" value="${esc(s.minLeadDays)}"></div>
+            </div>
+            <div class="frm-sub">تعبئة مسبقة لبيانات العميل (اختياري)</div>
+            <div class="adm-form-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+              <div class="adm-field"><label>الاسم</label><input id="fPreName" class="adm-input" maxlength="120" value="${esc(s.prefillName)}"></div>
+              <div class="adm-field"><label>الجوال</label><input id="fPrePhone" dir="ltr" class="adm-input" maxlength="24" value="${esc(s.prefillPhone)}" placeholder="+966…"></div>
+              <div class="adm-field"><label>البريد</label><input id="fPreEmail" dir="ltr" type="email" class="adm-input" maxlength="140" value="${esc(s.prefillEmail)}"></div>
+            </div>
+          </section>
+
+          <section class="frm-pane" data-frm-pane="cars">
+            <div class="adm-form-grid">
+              <div class="adm-field"><label>السيارة المختارة مسبقاً</label>
+                <select id="fDefCar" class="adm-select" data-native-select>
+                  <option value="">بدون — العميل يختار</option>
+                  ${fleet.map((c) => `<option value="${esc(c.id)}" ${item?.defaultCar === c.id || item?.defaultCar === c.name ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div style="align-self:end;">${switchHtml('fLockCar', s.lockCar, 'تثبيت هذه السيارة', 'تُخفى خطوة الاختيار ويحجز العميل السيارة مباشرة')}</div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div class="frm-sub" style="margin:0;">السيارات المعروضة <span style="color:var(--muted);font-weight:600;">(بدون تحديد = كل الأسطول)</span></div>
+              <div style="display:flex;gap:6px;"><button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-frm-cars="all">تحديد الكل</button><button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-frm-cars="none">إلغاء الكل</button></div>
+            </div>
+            <div class="frm-cars">
+              ${fleet.map((c) => `
+                <label class="frm-car"><input type="checkbox" data-frm-car="${esc(c.id)}" ${allowed.includes(c.id) || allowed.includes(c.name) ? 'checked' : ''}>
+                  <img src="${esc(c.image || '')}" alt="" loading="lazy"><span>${esc(c.name)}${Number(c.dailyRateUsd) > 0 ? ` · $${esc(c.dailyRateUsd)}` : ''}</span></label>`).join('')}
+            </div>
+          </section>
+
+          <section class="frm-pane" data-frm-pane="pay">
+            <div class="frm-sub">طرق الدفع المتاحة</div>
+            <div class="frm-toggles" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+              ${Object.entries(FRM_PAY).map(([k, m]) => switchHtml(`fPay_${k}`, pms.includes(k), `${m.icon} ${m.label}`)).join('')}
+            </div>
+            <div class="adm-field"><label>بيانات التحويل البنكي (تظهر للعميل عند اختيار التحويل وبعد الإرسال)</label>
+              <textarea id="fBank" class="adm-input" rows="5" maxlength="800" placeholder="اسم البنك: …&#10;اسم المستفيد: …&#10;IBAN: …">${esc(s.bankDetails)}</textarea></div>
+            <div class="adm-form-grid">
+              <div class="adm-field"><label>ملاحظة الدفع النقدي</label><input id="fCashNote" class="adm-input" maxlength="240" value="${esc(s.cashNote)}" placeholder="نقبل الجنيه المصري أو الدولار"></div>
+              <div class="adm-field"><label>ملاحظة الدفع بالبطاقة</label><input id="fCardNote" class="adm-input" maxlength="240" value="${esc(s.cardNote)}" placeholder="Visa / Mastercard"></div>
+            </div>
+          </section>
+
+          <section class="frm-pane" data-frm-pane="access">
+            <div class="frm-sub">تسجيل الدخول للعميل</div>
+            ${fRes.customerAuthEnabled === false ? '<div class="frm-warn">نظام حسابات العملاء متوقف من إعدادات الموقع، لذلك كل الروابط تعمل حالياً بدون تسجيل دخول.</div>' : ''}
+            <div class="frm-login-opts">
+              ${Object.entries(FRM_LOGIN).map(([k, m]) => `
+                <label class="frm-login-opt ${s.loginMode === k ? 'on' : ''}"><input type="radio" name="fLogin" value="${k}" ${s.loginMode === k ? 'checked' : ''}><span><strong>${m.label}</strong><small>${m.desc}</small></span></label>`).join('')}
+            </div>
+            <div class="frm-sub">إشعارات الطلبات الجديدة</div>
+            ${switchHtml('fNotifyAll', s.notifyAllAdmins, 'إشعار داخل اللوحة لكل المسؤولين', 'بالإضافة لإعدادات الإشعارات العامة لكل عضو')}
+            <div class="adm-field"><label>إيميلات إضافية للإشعار (حتى 5، مفصولة بفاصلة)</label><input id="fNotifyEmails" dir="ltr" class="adm-input" value="${esc(s.notifyEmails)}" placeholder="ops@88eg.xyz, manager@…"></div>
+            <div class="frm-sub">صفحة النجاح والتواصل</div>
+            <div class="adm-form-grid">
+              <div class="adm-field"><label>رقم واتساب للتواصل</label><input id="fWa" dir="ltr" class="adm-input" maxlength="20" value="${esc(s.whatsapp)}" placeholder="+201xxxxxxxxx"></div>
+              <div class="adm-field"><label>رسالة بعد إرسال الطلب</label><input id="fSuccess" class="adm-input" maxlength="400" value="${esc(s.successMessage)}" placeholder="شكراً لثقتك! بنتواصل معك خلال ساعة."></div>
+            </div>
+          </section>
+
+          <section class="frm-pane" data-frm-pane="limits">
+            <div class="adm-form-grid">
+              <div class="adm-field"><label>تاريخ انتهاء الرابط</label><input id="fExpires" type="date" dir="ltr" class="adm-input" value="${esc(s.expiresAt)}"><small style="color:var(--muted);font-size:11px;">اتركه فارغاً لرابط دائم.</small></div>
+              <div class="adm-field"><label>أقصى عدد طلبات</label><input id="fMaxSubs" type="number" min="0" class="adm-input" value="${esc(s.maxSubmissions)}"><small style="color:var(--muted);font-size:11px;">0 = بدون حد. مثال: 1 لرابط يُستخدم مرة واحدة لعميل محدد.</small></div>
+            </div>
+          </section>
+
+          <div class="frm-foot">
+            <span id="frmErr" style="color:#f87171;font-size:12.5px;"></span>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="adm-btn adm-btn-ghost" id="frmCancel">إلغاء</button>
+              <button type="submit" class="adm-btn adm-btn-primary" id="frmSave">${isEdit ? 'حفظ التعديلات' : 'إنشاء الرابط'}</button>
+            </div>
+          </div>
+        </form>
+      `);
+      document.querySelector('#admModalBody')?.closest('.adm-modal')?.classList.add('frm-modal-wide');
+      const modalRoot = document.getElementById('frmEditor');
+      const q = (id) => document.getElementById(id);
+
+      modalRoot.querySelectorAll('[data-frm-tab]').forEach((t) => t.addEventListener('click', () => {
+        modalRoot.querySelectorAll('[data-frm-tab]').forEach((x) => x.classList.toggle('on', x === t));
+        modalRoot.querySelectorAll('[data-frm-pane]').forEach((p) => p.classList.toggle('on', p.dataset.frmPane === t.dataset.frmTab));
+      }));
+      const slugEl = q('fSlug');
+      const syncSlug = () => {
+        slugEl.value = slugEl.value.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-_]/g, '');
+        q('fSlugPrev').textContent = slugEl.value || '…';
+      };
+      slugEl.addEventListener('input', syncSlug);
+      q('fSlugGen').addEventListener('click', () => { slugEl.value = suggestSlug(); syncSlug(); });
+      if (!isEdit && !slugEl.value) { slugEl.value = suggestSlug(); syncSlug(); }
+      modalRoot.querySelectorAll('[data-frm-cars]').forEach((b) => b.addEventListener('click', () => {
+        modalRoot.querySelectorAll('[data-frm-car]').forEach((c) => { c.checked = b.dataset.frmCars === 'all'; });
+      }));
+      modalRoot.querySelectorAll('input[name="fLogin"]').forEach((r) => r.addEventListener('change', () => {
+        modalRoot.querySelectorAll('.frm-login-opt').forEach((o) => o.classList.toggle('on', o.querySelector('input').checked));
+      }));
+      q('frmCancel').addEventListener('click', closeModal);
+
+      modalRoot.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = q('frmErr');
+        errEl.textContent = '';
+        const paymentMethods = Object.keys(FRM_PAY).filter((k) => q(`fPay_${k}`).checked);
+        if (!paymentMethods.length) { errEl.textContent = 'فعّل طريقة دفع واحدة على الأقل.'; return; }
+        if (!q('fTitle').value.trim()) { errEl.textContent = 'اكتب عنوان الصفحة (تبويب الأساسيات).'; return; }
+        const payload = {
+          title: q('fTitle').value,
+          slug: slugEl.value,
+          badge: q('fBadge').value,
+          subtitle: q('fSub').value,
+          heroNote: q('fNote').value,
+          accentColor: q('fColor').value,
+          active: q('fActive').checked,
+          defaultCar: q('fDefCar').value,
+          allowedCars: [...modalRoot.querySelectorAll('[data-frm-car]:checked')].map((x) => x.dataset.frmCar),
+          paymentMethods,
+          showAirportOption: q('fAirport').checked,
+          settings: {
+            clientLabel: q('fClient').value,
+            internalNote: q('fInternal').value,
+            stepParty: q('fStepParty').checked,
+            stepAddress: q('fStepAddress').checked,
+            stepFlight: q('fStepFlight').checked,
+            showPrices: q('fShowPrices').checked,
+            addressRequired: q('fAddrReq').checked,
+            emailRequired: q('fEmailReq').checked,
+            flightRequired: q('fFlightReq').checked,
+            allowTicketUpload: q('fTicketUp').checked,
+            ticketUploadRequired: q('fTicketReq').checked,
+            requireTerms: q('fTerms').checked,
+            maxPassengers: Number(q('fMaxPax').value),
+            maxLuggage: Number(q('fMaxBag').value),
+            minLeadDays: Number(q('fLead').value),
+            prefillName: q('fPreName').value,
+            prefillPhone: q('fPrePhone').value,
+            prefillEmail: q('fPreEmail').value,
+            lockCar: q('fLockCar').checked,
+            bankDetails: q('fBank').value,
+            cashNote: q('fCashNote').value,
+            cardNote: q('fCardNote').value,
+            loginMode: modalRoot.querySelector('input[name="fLogin"]:checked')?.value || 'optional',
+            notifyAllAdmins: q('fNotifyAll').checked,
+            notifyEmails: q('fNotifyEmails').value,
+            whatsapp: q('fWa').value,
+            successMessage: q('fSuccess').value,
+            expiresAt: q('fExpires').value,
+            maxSubmissions: Number(q('fMaxSubs').value) || 0
+          }
+        };
+        const saveBtn = q('frmSave');
+        saveBtn.disabled = true;
+        try {
+          const r = isEdit
+            ? await api(`/api/admin/forms/${encodeURIComponent(item.id)}`, { method: 'PUT', body: JSON.stringify(payload) })
+            : await api('/api/admin/forms', { method: 'POST', body: JSON.stringify(payload) });
+          closeModal();
+          showToast(isEdit ? 'تم حفظ رابط الحجز' : 'تم إنشاء رابط الحجز — انسخه وأرسله للعميل');
+          if (!isEdit && r.form?.slug) navigator.clipboard?.writeText(`${origin}/f/${r.form.slug}`).catch(() => {});
+          renderForms();
+        } catch (err) {
+          errEl.textContent = err.message;
+          saveBtn.disabled = false;
+        }
+      });
+    };
+
+    const openSubmissions = async (f) => {
+      openModal(`طلبات الرابط: ${f.title}`, '<div style="padding:20px;color:var(--muted);">جارٍ التحميل…</div>');
+      document.querySelector('#admModalBody')?.closest('.adm-modal')?.classList.add('frm-modal-wide');
+      let subs = [];
+      try { subs = (await api(`/api/admin/forms/${encodeURIComponent(f.id)}/submissions`)).submissions || []; } catch (err) {
+        modalBody.innerHTML = `<div style="color:var(--danger);">${esc(err.message)}</div>`;
+        return;
+      }
+      modalBody.innerHTML = subs.length ? `
+        <div class="adm-table-wrap">
+          <table class="adm-table frm-sub-table">
+            <thead><tr><th>الطلب</th><th>العميل</th><th>السيارة</th><th>التواريخ</th><th>الرحلة</th><th>الدفع</th><th>الحالة</th></tr></thead>
+            <tbody>
+              ${subs.map((s) => `
+                <tr>
+                  <td><b dir="ltr">#${esc(s.shortId)}</b><br><small style="color:var(--muted);">${esc(fmtDate(s.createdAt))}</small></td>
+                  <td>${esc(s.name)}${s.linkedAccount ? ' <span title="مرتبط بحساب عميل" style="color:var(--gold);">●</span>' : ''}<br><small dir="ltr" style="color:var(--muted);">${esc(s.phone)}</small></td>
+                  <td>${esc(s.carName)}<br><small style="color:var(--muted);">${esc(s.passengers)} أشخاص · ${esc(s.luggage)} شنط</small></td>
+                  <td dir="ltr" style="font-size:12px;">${esc(s.arrivalDate)} → ${esc(s.departureDate)}<br><small style="color:var(--muted);">${esc(s.durationDays)} يوم</small></td>
+                  <td dir="ltr">${esc(s.flightNumber || '—')}${s.ticketFile ? `<br><a href="/api/admin/forms/uploads/${esc(s.ticketFile)}" target="_blank" rel="noopener" style="font-size:12px;">📎 التذكرة</a>` : ''}</td>
+                  <td>${esc(s.paymentLabel)}${s.priceUsd > 0 ? `<br><small style="color:var(--gold);">$${esc(s.priceUsd)}</small>` : ''}</td>
+                  <td>${statusBadge(s.status)}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:12px;"><button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="frmGoBookings">إدارة الطلبات من قسم الحجوزات</button></div>
+      ` : '<div style="padding:28px;text-align:center;color:var(--muted);">لا توجد طلبات من هذا الرابط بعد.</div>';
+      document.getElementById('frmGoBookings')?.addEventListener('click', () => { closeModal(); switchTab('bookings'); });
+    };
+
+    const paint = () => {
+      const list = forms.filter((f) => {
+        const a = frmAvailability(f);
+        if (filter === 'live' && a.cls !== 'confirmed') return false;
+        if (filter === 'off' && a.cls === 'confirmed') return false;
+        if (!query) return true;
+        return `${f.title} ${f.slug} ${f.settings?.clientLabel || ''}`.toLowerCase().includes(query);
+      });
+      const conv = totals.views > 0 ? Math.round((totals.submissions / totals.views) * 1000) / 10 : 0;
+      contentEl.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">روابط تعمل الآن</div><div class="kpi-val">${esc(totals.live)}</div><div class="kpi-sub">من أصل ${esc(forms.length)} رابط</div></div>
+          <div class="kpi-card"><div class="kpi-label">زيارات الروابط</div><div class="kpi-val">${esc(totals.views)}</div><div class="kpi-sub">عدد مرات فتح صفحات الحجز</div></div>
+          <div class="kpi-card"><div class="kpi-label">طلبات الحجز</div><div class="kpi-val">${esc(totals.submissions)}</div><div class="kpi-sub">وصلت عبر الروابط المخصصة</div></div>
+          <div class="kpi-card"><div class="kpi-label">معدل التحويل</div><div class="kpi-val">${esc(conv)}%</div><div class="kpi-sub">طلبات ÷ زيارات</div></div>
+        </div>
+        <div class="adm-panel" style="margin-top:14px;">
+          <div class="adm-panel-head">
+            <div>
+              <h2>روابط الحجز المخصصة</h2>
+              <small style="color:var(--muted);">أنشئ رابطاً خاصاً لكل عميل أو حملة: صفحة حجز كاملة (السيارة ← التواريخ ← الأفراد ← السكن ← الطيران ← الدفع ← الملخص) مع إشعار فوري للفريق.</small>
+            </div>
+            ${canManage ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="addFormBtn">+ رابط حجز جديد</button>' : ''}
+          </div>
+          <div class="frm-toolbar">
+            <input type="search" id="frmSearch" class="adm-input" placeholder="بحث بالاسم أو الرابط أو العميل…" value="${esc(query)}">
+            <div style="display:flex;gap:6px;">
+              ${[['all', 'الكل'], ['live', 'تعمل'], ['off', 'متوقفة']].map(([k, l]) => `<button type="button" class="adm-btn adm-btn-sm ${filter === k ? 'adm-btn-primary' : 'adm-btn-ghost'}" data-frm-filter="${k}">${l}</button>`).join('')}
+            </div>
+          </div>
+          <div class="frm-list">
+            ${list.length ? list.map((f) => {
+              const url = `${origin}/f/${f.slug}`;
+              const a = frmAvailability(f);
+              const s = f.settings || {};
+              const steps = ['السيارة', 'التواريخ', s.stepParty && 'الأفراد', s.stepAddress && 'السكن', s.stepFlight && 'الطيران', 'الدفع'].filter(Boolean);
+              return `
+                <article class="frm-card ${a.cls === 'confirmed' ? '' : 'off'}">
+                  <div style="min-width:0;">
+                    <div class="frm-head">
+                      <strong>${esc(f.title)}</strong>
+                      <span class="badge badge-${a.cls}">${a.label}</span>
+                      ${s.clientLabel ? `<span class="frm-chip gold">👤 ${esc(s.clientLabel)}</span>` : ''}
+                    </div>
+                    <div class="frm-url" dir="ltr" title="${esc(url)}">${esc(url)}</div>
+                    <div class="frm-stats">
+                      <div class="frm-stat"><b>${esc(f.viewsCount)}</b><small>زيارة</small></div>
+                      <div class="frm-stat"><b>${esc(f.submissionsCount)}${s.maxSubmissions ? `<small style="font-size:12px;color:var(--muted);">/${esc(s.maxSubmissions)}</small>` : ''}</b><small>طلب</small></div>
+                      <div class="frm-stat"><b>${esc(f.conversionRate)}%</b><small>تحويل</small></div>
+                      <div class="frm-stat"><b style="font-size:13px;">${f.lastSubmissionAt ? esc(fmtDate(f.lastSubmissionAt)) : '—'}</b><small>آخر طلب</small></div>
+                    </div>
+                    <div class="frm-chips">
+                      <span class="frm-chip ${s.loginMode === 'required' ? 'gold' : ''}">🔐 ${esc(FRM_LOGIN[s.loginMode]?.label.replace(' (موصى به)', '') || '')}</span>
+                      <span class="frm-chip">${steps.length} خطوات: ${esc(steps.join(' · '))}</span>
+                      ${(f.paymentMethods || []).map((p) => `<span class="frm-chip">${FRM_PAY[p]?.icon || ''} ${esc(FRM_PAY[p]?.label || p)}</span>`).join('')}
+                      ${s.lockCar && f.defaultCar ? `<span class="frm-chip gold">🚘 سيارة مثبتة</span>` : f.allowedCars?.length ? `<span class="frm-chip">🚘 ${f.allowedCars.length} سيارات</span>` : ''}
+                      ${s.expiresAt ? `<span class="frm-chip ${a.label === 'منتهي الصلاحية' ? 'red' : ''}">⏳ حتى ${esc(s.expiresAt)}</span>` : ''}
+                      ${s.internalNote ? `<span class="frm-chip" title="${esc(s.internalNote)}">📝 ملاحظة</span>` : ''}
+                    </div>
+                  </div>
+                  <div class="frm-actions">
+                    <button type="button" class="adm-btn adm-btn-primary adm-btn-sm" data-frm-copy="${esc(url)}">نسخ الرابط</button>
+                    <div class="frm-actions-row">
+                      <a class="adm-btn adm-btn-ghost adm-btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${f.title}\n${url}`)}" title="مشاركة عبر واتساب">واتساب</a>
+                      <a class="adm-btn adm-btn-ghost adm-btn-sm" target="_blank" rel="noopener" href="/f/${esc(f.slug)}?preview=1">معاينة</a>
+                      <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-frm-subs="${esc(f.id)}">الطلبات (${esc(f.submissionsCount)})</button>
+                    </div>
+                    ${canManage ? `
+                      <div class="frm-actions-row">
+                        <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-frm-edit="${esc(f.id)}">تعديل</button>
+                        <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-frm-dup="${esc(f.id)}">نسخة</button>
+                        <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-frm-toggle="${esc(f.id)}">${f.active ? 'إيقاف' : 'تفعيل'}</button>
+                        <button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-frm-del="${esc(f.id)}">حذف</button>
+                      </div>` : ''}
+                  </div>
+                </article>`;
+            }).join('') : `<div style="padding:36px;text-align:center;color:var(--muted);">${forms.length ? 'لا توجد نتائج مطابقة.' : 'لا توجد روابط حجز بعد — اضغط «+ رابط حجز جديد» وأرسل الرابط لعميلك.'}</div>`}
+          </div>
+        </div>`;
+
+      const byId = (id) => forms.find((x) => x.id === id);
+      document.getElementById('addFormBtn')?.addEventListener('click', () => openFormModal());
+      const search = document.getElementById('frmSearch');
+      search?.addEventListener('input', () => {
+        query = search.value.trim().toLowerCase();
+        const pos = search.selectionStart;
+        paint();
+        const s2 = document.getElementById('frmSearch');
+        s2?.focus();
+        try { s2?.setSelectionRange(pos, pos); } catch {}
+      });
+      contentEl.querySelectorAll('[data-frm-filter]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.frmFilter; paint(); }));
+      contentEl.querySelectorAll('[data-frm-copy]').forEach((b) => b.addEventListener('click', () => {
+        navigator.clipboard?.writeText(b.dataset.frmCopy).then(() => showToast('تم نسخ الرابط')).catch(() => showToast('تعذر النسخ', 'error'));
+      }));
+      contentEl.querySelectorAll('[data-frm-edit]').forEach((b) => b.addEventListener('click', () => { const f = byId(b.dataset.frmEdit); if (f) openFormModal(f); }));
+      contentEl.querySelectorAll('[data-frm-subs]').forEach((b) => b.addEventListener('click', () => { const f = byId(b.dataset.frmSubs); if (f) openSubmissions(f); }));
+      contentEl.querySelectorAll('[data-frm-dup]').forEach((b) => b.addEventListener('click', async () => {
+        try {
+          await api(`/api/admin/forms/${encodeURIComponent(b.dataset.frmDup)}/duplicate`, { method: 'POST', body: '{}' });
+          showToast('تم إنشاء نسخة (متوقفة) — عدّلها ثم فعّلها');
+          renderForms();
+        } catch (err) { showToast(err.message, 'error'); }
+      }));
+      contentEl.querySelectorAll('[data-frm-toggle]').forEach((b) => b.addEventListener('click', async () => {
+        const f = byId(b.dataset.frmToggle);
+        if (!f) return;
+        try {
+          await api(`/api/admin/forms/${encodeURIComponent(f.id)}`, { method: 'PUT', body: JSON.stringify({ active: !f.active }) });
+          showToast(f.active ? 'تم إيقاف الرابط' : 'تم تفعيل الرابط');
+          renderForms();
+        } catch (err) { showToast(err.message, 'error'); }
+      }));
+      contentEl.querySelectorAll('[data-frm-del]').forEach((b) => b.addEventListener('click', async () => {
+        const f = byId(b.dataset.frmDel);
+        const ok = window.AdmUI?.confirm
+          ? await window.AdmUI.confirm({ title: 'حذف رابط الحجز', message: `سيتوقف الرابط «${f?.title || ''}» نهائياً. الحجوزات التي وصلت منه تبقى محفوظة في قسم الحجوزات.`, confirmText: 'حذف', danger: true })
+          : window.confirm('حذف رابط الحجز؟');
+        if (!ok) return;
+        try {
+          await api(`/api/admin/forms/${encodeURIComponent(b.dataset.frmDel)}`, { method: 'DELETE' });
+          showToast('تم حذف الرابط');
+          renderForms();
+        } catch (err) { showToast(err.message, 'error'); }
+      }));
+      window.AdmUI?.enhanceControls(contentEl);
+    };
+
+    paint();
+  }
+
+  // ===== Developer-Only Team Notifications Configuration =====
+  // ===== Team notifications (bell) — each item carries the customer it is about =====
+  const NOTIF_ICONS = {
+    new_booking: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+    booking_message: '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    booking_status: '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>',
+    refund_request: '<svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>',
+    driver_update: '<svg viewBox="0 0 24 24"><path d="M5 17h14l-1.5-6.5A2 2 0 0 0 15.6 9H8.4a2 2 0 0 0-1.9 1.5z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>',
+    inbound_email: '<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>',
+    new_customer: '<svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>'
+  };
+  const NOTIF_LABELS = {
+    new_booking: 'حجز جديد', booking_message: 'رسالة عميل', booking_status: 'حالة حجز', refund_request: 'طلب استرجاع',
+    driver_update: 'تحديث سائق', inbound_email: 'بريد وارد', new_customer: 'عميل جديد'
+  };
+
+  function relTime(iso) {
+    const t = new Date(iso).getTime();
+    if (!Number.isFinite(t)) return '';
+    const s = Math.max(0, (Date.now() - t) / 1000);
+    if (s < 60) return 'الآن';
+    if (s < 3600) return `قبل ${Math.floor(s / 60)} د`;
+    if (s < 86400) return `قبل ${Math.floor(s / 3600)} س`;
+    if (s < 7 * 86400) return `قبل ${Math.floor(s / 86400)} يوم`;
+    return fmtDate(iso);
+  }
+
+  function customerAvatar(c, eventType) {
+    const name = String(c?.name || '').trim();
+    let h = 0;
+    for (const ch of name || eventType) h = (h * 31 + ch.charCodeAt(0)) % 360;
+    // Arabic letters read better alone (two isolated letters look like a typo); Latin names get two.
+    const initials = !name ? '' : /[؀-ۿ]/.test(name.charAt(0))
+      ? name.charAt(0)
+      : name.split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('');
+    const inner = c?.avatarUrl
+      ? `<img src="${esc(c.avatarUrl)}" alt="" referrerpolicy="no-referrer" loading="lazy">`
+      : (initials ? `<span class="ini">${esc(initials)}</span>` : (NOTIF_ICONS[eventType] || NOTIF_ICONS.new_booking));
+    return `<div class="adm-notif-av" style="--h:${h}">${inner}<span class="ev ev-${esc(eventType)}">${NOTIF_ICONS[eventType] || NOTIF_ICONS.new_booking}</span></div>`;
+  }
+
+  function customerBadges(c, eventType) {
+    if (!c) return '';
+    const out = [];
+    if (c.vip) out.push('<span class="nb vip">VIP</span>');
+    if (c.returning) out.push(`<span class="nb ret">عميل عائد · ${Number(c.bookingsCount) || 0}</span>`);
+    else if (eventType === 'new_booking') out.push('<span class="nb first">أول حجز</span>');
+    out.push(c.registered ? '<span class="nb acc">حساب مسجل</span>' : '<span class="nb guest">بدون حساب</span>');
+    if (c.spendUsd > 0 && (c.returning || c.vip)) out.push(`<span class="nb spend" dir="ltr">$${Number(c.spendUsd).toLocaleString('en-US')}</span>`);
+    return out.join('');
+  }
+
+  // Opens what a notification points at: the booking, the customer profile, or the tab.
+  async function openNotificationTarget({ linkTab, refId, customerId }) {
+    if (linkTab === 'bookings' && refId && isTabAvailable('bookings')) {
+      if (state.bookingsUi) Object.assign(state.bookingsUi, { q: '', st: 'all', drv: 'all', pill: 'all' });
+      await switchTab('bookings');
+      const btn = contentEl.querySelector(`[data-view-booking="${CSS.escape(refId)}"]`);
+      if (btn) { btn.closest('tr')?.scrollIntoView({ block: 'center' }); btn.click(); }
+      else showToast('هذا الحجز لم يعد موجوداً في القائمة.', 'warning');
+      return;
+    }
+    if ((linkTab === 'customers' || customerId) && isTabAvailable('customers') && (customerId || refId)) {
+      await openCustomerProfile(customerId || refId);
+      return;
+    }
+    if (isTabAvailable(linkTab)) switchTab(linkTab);
+  }
+
+  async function openCustomerProfile(customerId) {
+    await switchTab('customers');
+    const btn = contentEl.querySelector(`[data-manage-cust="${CSS.escape(customerId)}"]`);
+    if (btn) { btn.closest('tr')?.scrollIntoView({ block: 'center' }); btn.click(); }
+    else showToast('لم يتم العثور على حساب العميل.', 'warning');
+  }
+
+  function initAdminNotificationsBell() {
+    const wrap = document.getElementById('admNotifWrap');
+    const bellBtn = document.getElementById('admNotifBellBtn');
+    const badge = document.getElementById('admNotifBadge');
+    const panel = document.getElementById('admNotifDropdown');
+    const listEl = document.getElementById('admNotifList');
+    const subEl = document.getElementById('admNotifSub');
+    const markAllBtn = document.getElementById('admNotifMarkAllBtn');
+    const filtersEl = document.getElementById('admNotifFilters');
+    if (!bellBtn || !panel || !listEl) return;
+
+    let items = [];
+    let unread = 0;
+    let lastUnread = -1;
+    let filter = 'all';
+    let seen = null; // ids already shown, so only truly new items raise a toast
+
+    const isOpen = () => !panel.hidden;
+    const setOpen = (open) => {
+      panel.hidden = !open;
+      bellBtn.setAttribute('aria-expanded', String(open));
+      wrap?.classList.toggle('open', open);
+      if (open) draw();
+    };
+
+    function setBadge() {
+      if (!badge) return;
+      badge.textContent = unread > 99 ? '99+' : String(unread);
+      badge.hidden = unread <= 0;
+      bellBtn.classList.toggle('has-unread', unread > 0);
+    }
+
+    function visibleItems() {
+      if (filter === 'unread') return items.filter((n) => !n.isRead);
+      if (filter === 'booking') return items.filter((n) => n.linkTab === 'bookings');
+      if (filter === 'customer') return items.filter((n) => n.customer || n.eventType === 'new_customer');
+      return items;
+    }
+
+    function draw() {
+      if (subEl) subEl.textContent = unread ? `${unread} غير مقروء` : 'كل شيء مقروء';
+      filtersEl?.querySelectorAll('[data-nf]').forEach((b) => b.classList.toggle('on', b.dataset.nf === filter));
+      const list = visibleItems();
+      listEl.innerHTML = list.length ? list.map((n) => {
+        const c = n.customer;
+        const phone = String(c?.phone || '').replace(/\D/g, '');
+        const openLabel = n.linkTab === 'bookings' ? 'فتح الحجز' : n.linkTab === 'customers' ? 'ملف العميل' : 'فتح';
+        return `
+          <article class="adm-notif-item ${n.isRead ? '' : 'unread'}" data-nid="${esc(n.id)}" tabindex="0">
+            ${customerAvatar(c, n.eventType)}
+            <div class="adm-notif-main">
+              <div class="adm-notif-top"><span class="kind">${esc(NOTIF_LABELS[n.eventType] || 'إشعار')}</span><time datetime="${esc(n.createdAt)}" title="${esc(fmtDate(n.createdAt))}">${esc(relTime(n.createdAt))}</time></div>
+              <strong class="ttl">${esc(n.title)}</strong>
+              ${c ? `<div class="adm-notif-cust"><b>${esc(c.name)}</b>${customerBadges(c, n.eventType)}</div>` : ''}
+              ${n.body ? `<p>${esc(n.body)}</p>` : ''}
+              ${n.actor?.name && !String(n.body || '').includes(n.actor.name) ? `<small class="by">بواسطة ${esc(n.actor.name)}</small>` : ''}
+              <div class="adm-notif-actions">
+                <button type="button" data-n-open>${openLabel}</button>
+                ${c?.customerId && hasPerm('users.view') && isTabAvailable('customers') && n.linkTab !== 'customers' ? '<button type="button" data-n-cust>ملف العميل</button>' : ''}
+                ${phone.length >= 7 ? `<a href="https://wa.me/${esc(phone)}" target="_blank" rel="noopener" data-n-wa>واتساب</a>` : ''}
+              </div>
+            </div>
+          </article>`;
+      }).join('') : `<div class="adm-notif-empty">${filter === 'unread' ? 'لا يوجد إشعارات غير مقروءة 🎉' : 'لا توجد إشعارات هنا بعد.'}</div>`;
+    }
+
+    async function markRead(body) {
+      try {
+        const r = await api('/api/admin/notifications/read', { method: 'POST', body: JSON.stringify(body) });
+        if (typeof r?.unreadCount === 'number') { unread = r.unreadCount; setBadge(); }
+      } catch {}
+    }
+
+    async function poll() {
+      try {
+        const raw = await fetch('/api/admin/notifications?limit=50', { cache: 'no-store' });
+        if (raw.status === 401) { redirectToLogin(); return; }
+        const res = raw.ok ? await raw.json() : null;
+        if (!res?.ok) return;
+        items = res.notifications || [];
+        unread = Number(res.unreadCount || 0);
+        setBadge();
+        if (seen) {
+          const fresh = items.filter((n) => !n.isRead && !seen.has(n.id));
+          if (fresh.length === 1) {
+            const n = fresh[0];
+            showToast(`${NOTIF_LABELS[n.eventType] || 'إشعار جديد'}: ${n.title}${n.customer?.name && !n.title.includes(n.customer.name) ? ` — ${n.customer.name}` : ''}`);
+          } else if (fresh.length > 1) {
+            showToast(`${fresh.length} إشعارات جديدة`);
+          }
+        }
+        seen = new Set(items.map((n) => n.id));
+        if (unread !== lastUnread) document.dispatchEvent(new CustomEvent('ee:notif', { detail: { unread, previous: lastUnread } }));
+        lastUnread = unread;
+        if (isOpen()) draw();
+      } catch {}
+    }
+    state.pollNotifications = poll;
+    // Opening a booking marks every notification about it as read.
+    state.markNotificationsRead = (refId) => {
+      if (!refId || !items.some((n) => n.refId === refId && !n.isRead)) return;
+      items.forEach((n) => { if (n.refId === refId) n.isRead = true; });
+      markRead({ refId });
+    };
+
+    listEl.addEventListener('click', async (e) => {
+      const art = e.target.closest('[data-nid]');
+      if (!art) return;
+      const n = items.find((x) => x.id === art.dataset.nid);
+      if (!n) return;
+      if (e.target.closest('[data-n-wa]')) { if (!n.isRead) { n.isRead = true; markRead({ id: n.id }); } return; }
+      setOpen(false);
+      if (!n.isRead) { n.isRead = true; markRead({ id: n.id }); }
+      if (e.target.closest('[data-n-cust]')) { await openCustomerProfile(n.customer.customerId); return; }
+      await openNotificationTarget({ linkTab: n.linkTab, refId: n.refId, customerId: n.linkTab === 'customers' ? n.refId : '' });
+    });
+    listEl.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || !e.target.matches('[data-nid]')) return;
+      e.preventDefault();
+      e.target.querySelector('[data-n-open]')?.click();
+    });
+    filtersEl?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-nf]');
+      if (!b) return;
+      filter = b.dataset.nf;
+      draw();
+    });
+
+    bellBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setOpen(!isOpen());
+      if (isOpen()) poll();
+    });
+    document.addEventListener('click', (e) => {
+      if (isOpen() && !wrap?.contains(e.target)) setOpen(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isOpen()) { setOpen(false); bellBtn.focus(); }
+    });
+    markAllBtn?.addEventListener('click', async () => {
+      items.forEach((n) => { n.isRead = true; });
+      unread = 0;
+      setBadge();
+      draw();
+      await markRead({});
+    });
+    // Relative times stay fresh while the panel is open.
+    setInterval(() => { if (isOpen()) listEl.querySelectorAll('time[datetime]').forEach((t) => { t.textContent = relTime(t.getAttribute('datetime')); }); }, 30000);
+
+    poll();
+    setInterval(() => { if (!document.hidden) poll(); }, 15000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  }
+
+  // ===== Public site profile: company platforms + the team roster on the home page =====
+  // Platform kinds: [type, label, value kind, placeholder]. "custom" takes any https link with its own name.
+  const SP_TYPES = [
+    ['whatsapp', 'واتساب', 'number', '2010xxxxxxxx'],
+    ['phone', 'اتصال هاتفي', 'number', '2010xxxxxxxx'],
+    ['email', 'بريد إلكتروني', 'email', 'info@example.com'],
+    ['instagram', 'إنستغرام', 'url', 'https://www.instagram.com/…'],
+    ['tiktok', 'تيك توك', 'url', 'https://www.tiktok.com/@…'],
+    ['snapchat', 'سناب شات', 'url', 'https://www.snapchat.com/add/…'],
+    ['x', 'X (تويتر)', 'url', 'https://x.com/…'],
+    ['facebook', 'فيسبوك', 'url', 'https://www.facebook.com/…'],
+    ['youtube', 'يوتيوب', 'url', 'https://www.youtube.com/@…'],
+    ['linkedin', 'لينكدإن', 'url', 'https://www.linkedin.com/…'],
+    ['telegram', 'تيليجرام', 'url', 'https://t.me/…'],
+    ['threads', 'ثريدز', 'url', 'https://www.threads.net/@…'],
+    ['pinterest', 'بنترست', 'url', 'https://www.pinterest.com/…'],
+    ['maps', 'خرائط / موقع', 'url', 'https://maps.google.com/…'],
+    ['website', 'موقع إلكتروني', 'url', 'https://…'],
+    ['custom', 'منصة أخرى (اسم مخصص)', 'url', 'https://…']
+  ];
+  const SP_TYPE = Object.fromEntries(SP_TYPES.map(([k, l, kind, ph]) => [k, { label: l, kind, ph }]));
+
+  function downscaleImage(file, max = 480) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * s);
+        c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.86));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('تعذّر قراءة الصورة.')); };
+      img.src = url;
+    });
+  }
+
+  async function renderSiteProfile() {
+    const data = await api('/api/admin/site-profile');
+    const canEdit = hasPerm('settings.edit');
+    const p = JSON.parse(JSON.stringify(data.profile));
+    p.roster = p.roster || [];
+    p.platforms = p.platforms || [];
+    p.roster.forEach((m) => { m.links = m.links || []; });
+    let dirty = false;
+    const dis = canEdit ? '' : 'disabled';
+    const digits = (v) => String(v || '').replace(/\D/g, '');
+    const fmtPhone = (v) => { const d = digits(v); return d ? `00 ${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5, 8)} ${d.slice(8)}`.trim() : ''; };
+    const newId = () => `x${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+    const typeLabel = (x) => (x.label || '').trim() || SP_TYPE[x.type]?.label || 'رابط';
+
+    // One editable row per platform/link. `ref` addresses its list: "platforms" or "roster.<i>".
+    const rowHtml = (x, idx, len, ref) => {
+      const t = SP_TYPE[x.type] || SP_TYPE.custom;
+      return `
+        <div class="sp-link${x.visible === false ? ' is-hidden' : ''}" data-ref="${ref}" data-k="${idx}">
+          <select class="adm-select" data-f="type" aria-label="نوع المنصة" ${dis}>${SP_TYPES.map(([k, l]) => `<option value="${k}" ${x.type === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+          <input class="adm-input" data-f="label" maxlength="40" value="${esc(x.label || '')}" placeholder="الاسم الظاهر (اختياري)" aria-label="الاسم الظاهر" ${dis}>
+          <input class="adm-input" data-f="value" dir="ltr" ${t.kind === 'number' ? 'inputmode="tel"' : t.kind === 'email' ? 'type="email"' : 'type="url"'} value="${esc(x.value || '')}" placeholder="${esc(t.ph)}" aria-label="القيمة" ${dis}>
+          <label class="cal-check" title="إظهار في الموقع"><input type="checkbox" data-f="visible" ${x.visible !== false ? 'checked' : ''} ${dis}> ظاهر</label>
+          ${canEdit ? `
+            <span class="sp-member-tools">
+              <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-act="up" ${idx === 0 ? 'disabled' : ''} aria-label="تقديم">↑</button>
+              <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-act="down" ${idx === len - 1 ? 'disabled' : ''} aria-label="تأخير">↓</button>
+              <button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-act="del" aria-label="حذف">✕</button>
+            </span>` : ''}
+        </div>`;
+    };
+    const listOf = (ref) => (ref === 'platforms' ? p.platforms : p.roster[Number(ref.split('.')[1])].links);
+
+    contentEl.innerHTML = `
+      <div class="sp-shell">
+        <div class="sp-main">
+          <div class="adm-panel">
+            <div class="adm-panel-head">
+              <div><h2>منصات وحسابات الشركة</h2><small style="color:var(--muted);">أضف أي منصة: النوع، اسم ظاهر اختياري، والقيمة. تظهر بالترتيب أسفل الموقع. الروابط لازم تبدأ بـ https:// والأرقام بكود الدولة.</small></div>
+              <span class="mem-tag ${p.customized ? 'is-custom' : ''}">${p.customized ? 'معدّلة' : 'القيم الأصلية'}</span>
+            </div>
+            <div class="sp-links" id="spPlatforms"></div>
+            ${canEdit ? '<div><button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="spAddPlatform">+ إضافة منصة</button></div>' : ''}
+            <div class="adm-form-grid">
+              <div class="adm-field"><label>رقم زر الواتساب العائم</label><input class="adm-input" dir="ltr" inputmode="tel" data-sp="fabWhatsapp" placeholder="2010xxxxxxxx" value="${esc(p.fabWhatsapp)}" ${dis}></div>
+              <div class="adm-field"><label>رابط خرائط Google والتقييمات</label><input class="adm-input" dir="ltr" type="url" data-sp="mapsUrl" placeholder="https://www.google.com/maps/…" value="${esc(p.mapsUrl)}" ${dis}></div>
+              <div class="adm-field"><label>تقييم Google</label><input class="adm-input" dir="ltr" data-sp="reviews.rating" placeholder="4.8" value="${esc(p.reviews?.rating)}" ${dis}></div>
+              <div class="adm-field"><label>عدد المراجعات</label><input class="adm-input" dir="ltr" inputmode="numeric" data-sp="reviews.count" placeholder="78" value="${esc(p.reviews?.count)}" ${dis}></div>
+            </div>
+            <label class="cal-check"><input type="checkbox" data-sp="showFooterSocial" ${p.showFooterSocial !== false ? 'checked' : ''} ${dis}> إظهار أيقونات المنصات أسفل الموقع</label>
+          </div>
+
+          <div class="adm-panel">
+            <div class="adm-panel-head">
+              <div><h2>فريق التواصل في الصفحة الرئيسية</h2><small style="color:var(--muted);">البطاقات اللي يشوفها العميل في قسم "تواصل معنا". لكل شخص قائمة أزرار مفتوحة: أضف أي منصة ورتّبها.</small></div>
+              ${canEdit ? '<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="spAddMember">+ إضافة شخص</button>' : ''}
+            </div>
+            <div class="adm-form-grid">
+              <div class="adm-field"><label>عنوان القسم</label><input class="adm-input" data-sp="rosterTitle" value="${esc(p.rosterTitle)}" ${dis}></div>
+              <div class="adm-field"><label>الوصف</label><input class="adm-input" data-sp="rosterLead" value="${esc(p.rosterLead)}" ${dis}></div>
+            </div>
+            <div class="sp-roster" id="spRoster"></div>
+          </div>
+        </div>
+        <aside class="sp-preview">
+          <div class="sp-preview-label">معاينة كما يراها العميل</div>
+          <div id="spPreview"></div>
+        </aside>
+      </div>
+      ${canEdit ? `
+        <div class="sp-savebar">
+          <span class="mem-sub" id="spState">لا توجد تغييرات</span>
+          ${p.customized ? '<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="spReset">استعادة القيم الأصلية</button>' : ''}
+          <button type="button" class="adm-btn adm-btn-primary" id="spSave">حفظ ونشر على الموقع</button>
+        </div>` : ''}
+    `;
+
+    const platEl = document.getElementById('spPlatforms');
+    const rosterEl = document.getElementById('spRoster');
+    const previewEl = document.getElementById('spPreview');
+    const stateEl = document.getElementById('spState');
+    const markDirty = () => { dirty = true; if (stateEl) { stateEl.textContent = 'تغييرات غير محفوظة'; stateEl.classList.add('is-dirty'); } drawPreview(); };
+
+    function drawPlatforms() {
+      platEl.innerHTML = p.platforms.length
+        ? p.platforms.map((x, i) => rowHtml(x, i, p.platforms.length, 'platforms')).join('')
+        : '<div class="mem-note">ما أضفت أي منصة بعد. اضغط "+ إضافة منصة".</div>';
+    }
+    function drawRoster() {
+      rosterEl.innerHTML = p.roster.length ? p.roster.map((m, i) => `
+        <article class="sp-member${m.visible === false ? ' is-hidden' : ''}" data-i="${i}">
+          <div class="sp-member-av">
+            ${m.avatar ? `<img src="${esc(m.avatar)}" alt="">` : `<span>${esc((m.name || '؟').replace(/^م\.\s*/, '').charAt(0))}</span>`}
+            ${canEdit ? `<label class="sp-av-btn" title="تغيير الصورة"><input type="file" accept="image/jpeg,image/png,image/webp" data-sp-avatar="${i}" hidden>تغيير</label>` : ''}
+            ${canEdit && m.avatar ? `<button type="button" class="sp-av-btn" data-sp-av-clear="${i}">إزالة</button>` : ''}
+          </div>
+          <div class="sp-member-fields">
+            <div class="adm-form-grid">
+              <div class="adm-field"><label>الاسم</label><input class="adm-input" data-m="name" value="${esc(m.name)}" ${dis} required></div>
+              <div class="adm-field"><label>المسمى (اختياري)</label><input class="adm-input" data-m="role" value="${esc(m.role)}" placeholder="مدير العمليات" ${dis}></div>
+              <div class="adm-field"><label>الرقم المعروض على البطاقة</label><input class="adm-input" dir="ltr" inputmode="tel" data-m="phone" value="${esc(m.phone)}" ${dis}></div>
+            </div>
+            <div class="sp-sub-head"><strong>الأزرار والمنصات (${m.links.length})</strong>${canEdit ? `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-sp-add-link="${i}">+ إضافة</button>` : ''}</div>
+            <div class="sp-links">${m.links.length ? m.links.map((x, k) => rowHtml(x, k, m.links.length, `roster.${i}`)).join('') : '<div class="mem-sub">بدون أزرار.</div>'}</div>
+            <div class="sp-member-foot">
+              <label class="cal-check"><input type="checkbox" data-m="visible" ${m.visible !== false ? 'checked' : ''} ${dis}> ظاهر في الموقع</label>
+              <label class="cal-check"><input type="checkbox" data-m="bookingContact" ${m.bookingContact !== false ? 'checked' : ''} ${dis}> جهة تواصل للحجز</label>
+              ${canEdit ? `
+                <span class="sp-member-tools">
+                  <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-sp-move="-1" ${i === 0 ? 'disabled' : ''} aria-label="تقديم">↑</button>
+                  <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-sp-move="1" ${i === p.roster.length - 1 ? 'disabled' : ''} aria-label="تأخير">↓</button>
+                  <button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-sp-remove>حذف</button>
+                </span>` : ''}
+            </div>
+          </div>
+        </article>`).join('') : '<div class="mem-note">لا يوجد أحد في قسم التواصل. أضف شخصاً واحداً على الأقل.</div>';
+    }
+
+    function drawPreview() {
+      const visible = p.roster.filter((m) => m.visible !== false && m.name);
+      const socials = p.platforms.filter((x) => x.visible !== false && x.value);
+      previewEl.innerHTML = `
+        <div class="sp-pv">
+          <div class="sp-pv-title">${esc(p.rosterTitle || '')}</div>
+          <div class="sp-pv-lead">${esc(p.rosterLead || '')}</div>
+          ${visible.map((m) => `
+            <div class="sp-pv-card">
+              <span class="sp-pv-av">${m.avatar ? `<img src="${esc(m.avatar)}" alt="">` : esc((m.name || '').replace(/^م\.\s*/, '').charAt(0))}</span>
+              <strong>${esc(m.name)}</strong>
+              ${m.role ? `<small>${esc(m.role)}</small>` : ''}
+              ${m.phone ? `<div class="sp-pv-num" dir="ltr">${esc(fmtPhone(m.phone))}</div>` : ''}
+              <div class="sp-pv-links">${m.links.filter((x) => x.visible !== false && x.value).map((x) => `<span>${esc(typeLabel(x))}</span>`).join('')}</div>
+            </div>`).join('') || '<div class="mem-note">لا أحد ظاهر</div>'}
+          ${p.reviews?.rating ? `<div class="sp-pv-rate" dir="ltr">★ ${esc(p.reviews.rating)} · ${esc(p.reviews.count || 0)} Google Reviews</div>` : ''}
+          ${p.showFooterSocial !== false && socials.length ? `<div class="sp-pv-foot">${socials.map((x) => `<span>${esc(typeLabel(x))}</span>`).join('')}</div>` : ''}
+          ${p.fabWhatsapp ? `<div class="sp-pv-fab" dir="ltr">WhatsApp +${esc(digits(p.fabWhatsapp))}</div>` : ''}
+        </div>`;
+    }
+
+    const setPath = (path, val) => { const [a, b] = path.split('.'); if (b) { p[a] = p[a] || {}; p[a][b] = val; } else p[a] = val; };
+    const main = contentEl.querySelector('.sp-main');
+
+    // Typing in any field: platform/link rows first, then plain profile fields, then roster fields.
+    main.addEventListener('input', (e) => {
+      const el = e.target;
+      const row = el.closest('.sp-link');
+      if (row && el.dataset.f) {
+        const x = listOf(row.dataset.ref)[Number(row.dataset.k)];
+        x[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value;
+        if (el.dataset.f === 'type') {
+          const t = SP_TYPE[x.type] || SP_TYPE.custom;
+          const val = row.querySelector('[data-f="value"]');
+          val.placeholder = t.ph;
+          val.type = t.kind === 'email' ? 'email' : t.kind === 'url' ? 'url' : 'text';
+        }
+        row.classList.toggle('is-hidden', x.visible === false);
+        markDirty();
+        return;
+      }
+      if (el.dataset.sp) { setPath(el.dataset.sp, el.type === 'checkbox' ? el.checked : el.value); markDirty(); return; }
+      const card = el.closest('[data-i]');
+      if (card && el.dataset.m) {
+        const m = p.roster[Number(card.dataset.i)];
+        m[el.dataset.m] = el.type === 'checkbox' ? el.checked : el.value;
+        card.classList.toggle('is-hidden', m.visible === false);
+        markDirty();
+      }
+    });
+
+    // Row buttons (move / delete) work for both the company list and every person's list.
+    main.addEventListener('click', async (e) => {
+      const act = e.target.closest('[data-act]');
+      if (act) {
+        const row = act.closest('.sp-link');
+        const list = listOf(row.dataset.ref);
+        const k = Number(row.dataset.k);
+        if (act.dataset.act === 'del') list.splice(k, 1);
+        else { const j = k + (act.dataset.act === 'up' ? -1 : 1); if (j < 0 || j >= list.length) return; [list[k], list[j]] = [list[j], list[k]]; }
+        drawPlatforms(); drawRoster(); markDirty();
+        return;
+      }
+      const addLink = e.target.closest('[data-sp-add-link]');
+      if (addLink) {
+        const m = p.roster[Number(addLink.dataset.spAddLink)];
+        m.links.push({ id: newId(), type: 'whatsapp', label: '', value: '', visible: true });
+        drawRoster(); markDirty();
+        rosterEl.querySelectorAll(`[data-ref="roster.${addLink.dataset.spAddLink}"]`).item(m.links.length - 1)?.querySelector('[data-f="value"]')?.focus();
+        return;
+      }
+      const clr = e.target.closest('[data-sp-av-clear]');
+      if (clr) { p.roster[Number(clr.dataset.spAvClear)].avatar = ''; drawRoster(); markDirty(); return; }
+      const card = e.target.closest('[data-i]');
+      if (!card) return;
+      const i = Number(card.dataset.i);
+      const mv = e.target.closest('[data-sp-move]');
+      if (mv) {
+        const j = i + Number(mv.dataset.spMove);
+        [p.roster[i], p.roster[j]] = [p.roster[j], p.roster[i]];
+        drawRoster(); markDirty();
+        return;
+      }
+      if (e.target.closest('[data-sp-remove]')) {
+        const ok = await window.AdmUI.confirm({ title: 'حذف من الواجهة', message: `حذف ${p.roster[i].name || 'هذا الشخص'} من قسم التواصل؟ (يتطبق بعد الحفظ)`, danger: true });
+        if (!ok) return;
+        p.roster.splice(i, 1);
+        drawRoster(); markDirty();
+      }
+    });
+    rosterEl.addEventListener('change', async (e) => {
+      const inp = e.target.closest('[data-sp-avatar]');
+      if (!inp || !inp.files?.[0]) return;
+      const i = Number(inp.dataset.spAvatar);
+      try {
+        const dataUrl = await downscaleImage(inp.files[0]);
+        const r = await api('/api/admin/site-profile/avatar', { method: 'POST', body: JSON.stringify({ dataUrl }) });
+        p.roster[i].avatar = r.url;
+        drawRoster(); markDirty();
+      } catch (err) { showToast(err.message || 'تعذّر رفع الصورة', 'error'); }
+    });
+    document.getElementById('spAddPlatform')?.addEventListener('click', () => {
+      p.platforms.push({ id: newId(), type: 'instagram', label: '', value: '', visible: true });
+      drawPlatforms(); markDirty();
+      platEl.lastElementChild?.querySelector('[data-f="value"]')?.focus();
+    });
+    document.getElementById('spAddMember')?.addEventListener('click', () => {
+      p.roster.push({ id: newId(), name: '', role: '', phone: '', avatar: '', visible: true, bookingContact: true, links: [] });
+      drawRoster(); markDirty();
+      rosterEl.lastElementChild?.querySelector('[data-m="name"]')?.focus();
+    });
+
+    // Checks one value against its kind before saving; returns an error text or ''.
+    function badValue(x) {
+      const v = String(x.value || '').trim();
+      if (!v) return '';
+      const kind = (SP_TYPE[x.type] || SP_TYPE.custom).kind;
+      if (kind === 'url' && !/^https:\/\/[^\s"'<>]+$/i.test(v)) return `رابط "${typeLabel(x)}" لازم يبدأ بـ https://`;
+      if (kind === 'email' && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(v)) return `بريد "${typeLabel(x)}" غير صالح`;
+      if (kind === 'number' && digits(v).length < 6) return `رقم "${typeLabel(x)}" قصير جداً`;
+      return '';
+    }
+    document.getElementById('spSave')?.addEventListener('click', async () => {
+      if (p.roster.some((m) => !String(m.name || '').trim())) { showToast('في شخص بدون اسم في قسم التواصل', 'error'); return; }
+      // Rows left empty are dropped instead of blocking the save.
+      p.platforms = p.platforms.filter((x) => String(x.value || '').trim());
+      p.roster.forEach((m) => { m.links = m.links.filter((x) => String(x.value || '').trim()); });
+      const err = [...p.platforms, ...p.roster.flatMap((m) => m.links)].map(badValue).find(Boolean)
+        || (p.mapsUrl && !/^https:\/\//i.test(p.mapsUrl.trim()) ? 'رابط الخرائط لازم يبدأ بـ https://' : '');
+      if (err) { drawPlatforms(); drawRoster(); showToast(err, 'error'); return; }
+      const r = await api('/api/admin/site-profile', { method: 'PUT', body: JSON.stringify(p) });
+      dirty = false;
+      showToast('تم الحفظ — التغييرات ظاهرة في الموقع الآن');
+      if (r.profile) renderSiteProfile();
+    });
+    document.getElementById('spReset')?.addEventListener('click', async () => {
+      const ok = await window.AdmUI.confirm({ title: 'استعادة القيم الأصلية', message: 'ترجع الحسابات وفريق التواصل لما كان مكتوب في الموقع أصلاً. الصور المرفوعة تبقى محفوظة لكن ما تُستخدم.', danger: true });
+      if (!ok) return;
+      await api('/api/admin/site-profile', { method: 'DELETE' });
+      showToast('رجعت القيم الأصلية', 'warning');
+      renderSiteProfile();
+    });
+
+    drawPlatforms();
+    drawRoster();
+    drawPreview();
+  }
+
+  // ===== Tasks calendar: bookings (by pickup date) + internal team tasks, one month at a time =====
+  // Local dates throughout: toISOString() would shift Cairo's "today" to yesterday before 2–3 am.
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const CAL_WEEKDAYS = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
+  const TEAM_TASK_KINDS = {
+    task: { label: 'مهمة', color: '#38bdf8' },
+    maintenance: { label: 'صيانة سيارة', color: '#f59e0b' },
+    meeting: { label: 'اجتماع', color: '#a78bfa' },
+    reminder: { label: 'تذكير', color: '#34d399' }
+  };
+  const DRIVER_STATUS_LABELS = { assigned: 'تم الإسناد', en_route: 'في الطريق', arrived: 'وصل للموقع', in_progress: 'جارية', completed: 'مكتملة' };
+  const calState = { month: null, selected: '', showBookings: true, showTeam: true, driver: 'all' };
+
+  async function renderCalendar() {
+    const today = ymd(new Date());
+    if (!calState.month) { const n = new Date(); calState.month = new Date(n.getFullYear(), n.getMonth(), 1); }
+    if (!calState.selected) calState.selected = today;
+    const [sData, tData, dData, uData] = await Promise.all([
+      api('/api/admin/schedules').catch(() => ({ tasks: [] })),
+      api('/api/admin/team-tasks').catch(() => ({ tasks: [], canManage: false })),
+      api('/api/admin/drivers').catch(() => ({ drivers: [] })),
+      hasPerm('users.view') ? api('/api/admin/users').catch(() => ({ users: [] })) : Promise.resolve({ users: [] })
+    ]);
+    const bookings = (sData.tasks || []).filter((t) => t.status !== 'cancelled');
+    let teamTasks = tData.tasks || [];
+    const canManage = Boolean(tData.canManage);
+    const drivers = dData.drivers || [];
+    const staff = (uData.users || []).filter((u) => u.active);
+    if (!staff.some((u) => u.id === state.user.id)) staff.unshift({ id: state.user.id, name: state.user.name });
+
+    contentEl.innerHTML = `
+      <div class="cal-shell">
+        <div class="adm-panel cal-head">
+          <div class="cal-nav">
+            <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm cal-arrow" data-cal-step="-1" aria-label="الشهر السابق"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+            <h2 id="calTitle"></h2>
+            <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm cal-arrow" data-cal-step="1" aria-label="الشهر التالي"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+            <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" id="calToday">اليوم</button>
+          </div>
+          <div class="adm-toolbar">
+            <label class="cal-check"><input type="checkbox" id="calShowBookings" ${calState.showBookings ? 'checked' : ''}><span class="cal-dot is-booking"></span>رحلات العملاء</label>
+            <label class="cal-check"><input type="checkbox" id="calShowTeam" ${calState.showTeam ? 'checked' : ''}><span class="cal-dot is-team"></span>مهام الفريق</label>
+            <select id="calDriver" class="adm-select" style="width:170px;">
+              <option value="all">كل السائقين</option>
+              <option value="unassigned" ${calState.driver === 'unassigned' ? 'selected' : ''}>رحلات بدون سائق</option>
+              ${drivers.map((d) => `<option value="${esc(d.id)}" ${calState.driver === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}
+            </select>
+            ${canManage ? '<button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="calNewTask">+ مهمة للفريق</button>' : ''}
+          </div>
+        </div>
+        <div class="cal-body">
+          <div class="adm-panel cal-month">
+            <div class="cal-weekdays">${CAL_WEEKDAYS.map((w) => `<div>${w}</div>`).join('')}</div>
+            <div class="cal-grid" id="calGrid" role="grid"></div>
+          </div>
+          <aside class="adm-panel cal-agenda" id="calAgenda" aria-live="polite"></aside>
+        </div>
+        <div class="adm-panel cal-tray" id="calTray"></div>
+      </div>
+    `;
+
+    const gridEl = document.getElementById('calGrid');
+    const agendaEl = document.getElementById('calAgenda');
+    const trayEl = document.getElementById('calTray');
+
+    const bookingDrivers = (b) => [b.driverId, ...(b.extraDrivers || []).map((x) => x.id)].filter(Boolean);
+    function visibleBookings() {
+      if (!calState.showBookings) return [];
+      return bookings.filter((b) => {
+        if (calState.driver === 'unassigned') return !bookingDrivers(b).length;
+        if (calState.driver !== 'all') return bookingDrivers(b).includes(calState.driver);
+        return true;
+      });
+    }
+    function visibleTeam() {
+      if (!calState.showTeam) return [];
+      if (calState.driver !== 'all' && calState.driver !== 'unassigned') return teamTasks.filter((t) => t.assigneeId === calState.driver);
+      return teamTasks;
+    }
+    function itemsOn(day) {
+      const b = visibleBookings().filter((x) => x.pickupDate === day).map((x) => ({ type: 'booking', time: x.pickupTime || '', data: x }));
+      const t = visibleTeam().filter((x) => x.dueDate === day).map((x) => ({ type: 'team', time: x.dueTime || '', data: x }));
+      return [...b, ...t].sort((a, c) => (a.time || '99').localeCompare(c.time || '99'));
+    }
+    function chip(it) {
+      if (it.type === 'booking') {
+        const b = it.data;
+        const done = b.driverStatus === 'completed' || b.status === 'completed';
+        const noDriver = !bookingDrivers(b).length;
+        return `<button type="button" class="cal-chip is-booking${done ? ' is-done' : ''}${noDriver ? ' is-warn' : ''}" data-cal-booking="${esc(b.id)}" title="${esc(`${b.customerName} — ${b.carName || ''}${noDriver ? ' (بدون سائق)' : ''}`)}">
+          ${it.time ? `<b dir="ltr">${esc(it.time)}</b>` : ''}<span>${esc(b.customerName)}</span></button>`;
+      }
+      const t = it.data;
+      const k = TEAM_TASK_KINDS[t.kind] || TEAM_TASK_KINDS.task;
+      return `<button type="button" class="cal-chip is-team${t.done ? ' is-done' : ''}" style="--k:${k.color}" data-cal-team="${esc(t.id)}" title="${esc(`${k.label}: ${t.title}`)}">
+        ${it.time ? `<b dir="ltr">${esc(it.time)}</b>` : ''}<span>${esc(t.title)}</span></button>`;
+    }
+
+    function drawGrid() {
+      const m = calState.month;
+      document.getElementById('calTitle').textContent = m.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
+      // Saturday-first: JS getDay() is 0 = Sunday … 6 = Saturday.
+      const lead = (m.getDay() + 1) % 7;
+      const start = new Date(m.getFullYear(), m.getMonth(), 1 - lead);
+      const cells = [];
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        if (i >= 35 && d.getMonth() !== m.getMonth()) break;
+        const key = ymd(d);
+        const items = itemsOn(key);
+        const out = d.getMonth() !== m.getMonth();
+        const unassigned = items.filter((x) => x.type === 'booking' && !bookingDrivers(x.data).length && x.data.driverStatus !== 'completed').length;
+        cells.push(`
+          <div class="cal-cell${out ? ' is-out' : ''}${key === today ? ' is-today' : ''}${key === calState.selected ? ' is-selected' : ''}" role="gridcell" tabindex="0" data-cal-day="${key}" aria-label="${esc(d.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }))} — ${items.length} عنصر">
+            <div class="cal-cell-top">
+              <span class="cal-num">${d.getDate()}</span>
+              ${unassigned ? `<span class="cal-flag" title="رحلات بدون سائق">${unassigned}</span>` : ''}
+            </div>
+            <div class="cal-chips">${items.slice(0, 3).map(chip).join('')}${items.length > 3 ? `<span class="cal-more">+${items.length - 3} أخرى</span>` : ''}</div>
+          </div>`);
+      }
+      gridEl.innerHTML = cells.join('');
+    }
+
+    function drawAgenda() {
+      const day = calState.selected;
+      const d = new Date(`${day}T12:00:00`);
+      const items = itemsOn(day);
+      agendaEl.innerHTML = `
+        <div class="cal-agenda-head">
+          <div>
+            <strong>${esc(d.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }))}</strong>
+            <small>${items.length ? `${items.length} عنصر` : 'لا يوجد شيء في هذا اليوم'}${day === today ? ' · اليوم' : ''}</small>
+          </div>
+          ${canManage ? `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-cal-add="${day}">+ مهمة</button>` : ''}
+        </div>
+        <div class="cal-agenda-list">
+          ${items.length ? items.map((it) => {
+            if (it.type === 'booking') {
+              const b = it.data;
+              const noDriver = !bookingDrivers(b).length;
+              return `
+                <article class="cal-item is-booking">
+                  <div class="cal-item-time" dir="ltr">${esc(it.time || '—')}</div>
+                  <div class="cal-item-main">
+                    <strong>${esc(b.customerName)}</strong>
+                    <div class="cal-item-meta">${esc(b.carName || 'سيارة غير محددة')}${b.pickupLocation ? ` · ${esc(b.pickupLocation)}` : ''}</div>
+                    <div class="cal-item-meta">${noDriver ? '<span class="cal-warn">بدون سائق</span>' : `السائق: ${esc(b.driverName || '—')}`} · ${esc(DRIVER_STATUS_LABELS[b.driverStatus] || '')}</div>
+                    <div class="cal-item-actions">
+                      <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-cal-booking="${esc(b.id)}">فتح الحجز</button>
+                      ${b.customerPhone ? `<a class="adm-btn adm-btn-ghost adm-btn-sm" href="https://wa.me/${esc(String(b.customerPhone).replace(/\D/g, ''))}" target="_blank" rel="noopener">واتساب</a>` : ''}
+                    </div>
+                  </div>
+                </article>`;
+            }
+            const t = it.data;
+            const k = TEAM_TASK_KINDS[t.kind] || TEAM_TASK_KINDS.task;
+            const mine = t.assigneeId === state.user.id;
+            return `
+              <article class="cal-item is-team${t.done ? ' is-done' : ''}" style="--k:${k.color}">
+                <div class="cal-item-time" dir="ltr">${esc(it.time || '—')}</div>
+                <div class="cal-item-main">
+                  <strong>${esc(t.title)}</strong>
+                  <div class="cal-item-meta"><span class="cal-kind">${esc(k.label)}</span>${t.assigneeName ? ` · ${esc(t.assigneeName)}` : ' · بدون مسؤول'}</div>
+                  ${t.notes ? `<div class="cal-item-notes">${esc(t.notes)}</div>` : ''}
+                  <div class="cal-item-actions">
+                    ${canManage || mine ? `<button type="button" class="adm-btn ${t.done ? 'adm-btn-ghost' : 'adm-btn-primary'} adm-btn-sm" data-cal-done="${esc(t.id)}">${t.done ? 'إعادة فتح' : 'تم الإنجاز'}</button>` : ''}
+                    ${canManage ? `<button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-cal-team="${esc(t.id)}">تعديل</button>` : ''}
+                  </div>
+                </div>
+              </article>`;
+          }).join('') : `<div class="cal-empty">${canManage ? 'اليوم فاضي. أضف مهمة للفريق أو اختر يوماً آخر.' : 'اختر يوماً آخر من التقويم.'}</div>`}
+        </div>`;
+    }
+
+    function drawTray() {
+      const loose = [
+        ...visibleBookings().filter((b) => !b.pickupDate && b.driverStatus !== 'completed' && b.status !== 'completed').map((x) => ({ type: 'booking', time: '', data: x })),
+        ...visibleTeam().filter((t) => !t.dueDate && !t.done).map((x) => ({ type: 'team', time: '', data: x }))
+      ];
+      trayEl.hidden = !loose.length;
+      trayEl.innerHTML = loose.length ? `
+        <div class="adm-panel-head"><h2>بدون تاريخ (${loose.length})</h2><small style="color:var(--muted);">رحلات ومهام لم يُحدد لها يوم بعد</small></div>
+        <div class="cal-chips is-tray">${loose.map(chip).join('')}</div>` : '';
+    }
+
+    function drawAll() { drawGrid(); drawAgenda(); drawTray(); }
+
+    function openTeamTaskModal(task = null, presetDate = '') {
+      const isEdit = Boolean(task);
+      const t = task || { title: '', kind: 'task', dueDate: presetDate || calState.selected, dueTime: '', assigneeId: '', notes: '', done: false };
+      openModal(isEdit ? 'تعديل مهمة الفريق' : 'مهمة جديدة للفريق', `
+        <form id="teamTaskForm">
+          <div class="adm-field"><label>عنوان المهمة</label><input id="ttTitle" class="adm-input" maxlength="140" required value="${esc(t.title)}" placeholder="مثال: صيانة دورية للمرسيدس S500"></div>
+          <div class="adm-form-grid">
+            <div class="adm-field"><label>النوع</label><select id="ttKind" class="adm-select">${Object.entries(TEAM_TASK_KINDS).map(([k, v]) => `<option value="${k}" ${t.kind === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></div>
+            <div class="adm-field"><label>المسؤول</label><select id="ttAssignee" class="adm-select"><option value="">بدون مسؤول</option>${staff.map((u) => `<option value="${esc(u.id)}" ${t.assigneeId === u.id ? 'selected' : ''}>${esc(u.name)}${u.role === 'driver' ? ' (سائق)' : ''}</option>`).join('')}</select></div>
+            <div class="adm-field"><label>التاريخ</label><input id="ttDate" type="date" class="adm-input" value="${esc(t.dueDate)}"></div>
+            <div class="adm-field"><label>الوقت (اختياري)</label><input id="ttTime" type="time" class="adm-input" value="${esc(t.dueTime)}"></div>
+          </div>
+          <div class="adm-field"><label>ملاحظات</label><textarea id="ttNotes" class="adm-textarea" rows="3" maxlength="1000">${esc(t.notes)}</textarea></div>
+          ${isEdit ? `<label class="cal-check" style="margin-bottom:14px;"><input type="checkbox" id="ttDone" ${t.done ? 'checked' : ''}> تم إنجاز المهمة</label>` : ''}
+          <div style="display:flex;gap:8px;">
+            <button type="submit" class="adm-btn adm-btn-primary" style="flex:1;">${isEdit ? 'حفظ المهمة' : 'إضافة إلى التقويم'}</button>
+            ${isEdit ? '<button type="button" class="adm-btn adm-btn-danger" id="ttDelete">حذف</button>' : ''}
+          </div>
+        </form>
+      `);
+      document.getElementById('teamTaskForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+          title: document.getElementById('ttTitle').value,
+          kind: document.getElementById('ttKind').value,
+          assigneeId: document.getElementById('ttAssignee').value,
+          dueDate: document.getElementById('ttDate').value,
+          dueTime: document.getElementById('ttTime').value,
+          notes: document.getElementById('ttNotes').value
+        };
+        if (isEdit) payload.done = document.getElementById('ttDone').checked;
+        const r = await api(isEdit ? `/api/admin/team-tasks/${encodeURIComponent(t.id)}` : '/api/admin/team-tasks', { method: isEdit ? 'PATCH' : 'POST', body: JSON.stringify(payload) });
+        teamTasks = isEdit ? teamTasks.map((x) => (x.id === t.id ? r.task : x)) : [...teamTasks, r.task];
+        if (r.task.dueDate) {
+          calState.selected = r.task.dueDate;
+          const due = new Date(`${r.task.dueDate}T12:00:00`);
+          calState.month = new Date(due.getFullYear(), due.getMonth(), 1);
+        }
+        closeModal();
+        showToast(isEdit ? 'تم حفظ المهمة' : 'أُضيفت المهمة إلى التقويم');
+        drawAll();
+      });
+      document.getElementById('ttDelete')?.addEventListener('click', async () => {
+        const ok = await window.AdmUI.confirm({ title: 'حذف المهمة', message: `حذف "${t.title}" من التقويم؟`, danger: true });
+        if (!ok) return;
+        await api(`/api/admin/team-tasks/${encodeURIComponent(t.id)}`, { method: 'DELETE' });
+        teamTasks = teamTasks.filter((x) => x.id !== t.id);
+        closeModal();
+        showToast('تم حذف المهمة', 'warning');
+        drawAll();
+      });
+    }
+
+    contentEl.querySelector('.cal-shell').addEventListener('click', async (e) => {
+      const step = e.target.closest('[data-cal-step]');
+      if (step) {
+        const m = calState.month;
+        calState.month = new Date(m.getFullYear(), m.getMonth() + Number(step.dataset.calStep), 1);
+        drawGrid();
+        return;
+      }
+      const bk = e.target.closest('[data-cal-booking]');
+      if (bk) { e.stopPropagation(); openNotificationTarget({ linkTab: 'bookings', refId: bk.dataset.calBooking }); return; }
+      const tm = e.target.closest('[data-cal-team]');
+      if (tm) {
+        e.stopPropagation();
+        const t = teamTasks.find((x) => x.id === tm.dataset.calTeam);
+        if (!t) return;
+        if (canManage) openTeamTaskModal(t);
+        else { calState.selected = t.dueDate || calState.selected; drawAll(); }
+        return;
+      }
+      const dn = e.target.closest('[data-cal-done]');
+      if (dn) {
+        const t = teamTasks.find((x) => x.id === dn.dataset.calDone);
+        if (!t) return;
+        const r = await api(`/api/admin/team-tasks/${encodeURIComponent(t.id)}`, { method: 'PATCH', body: JSON.stringify({ done: !t.done }) });
+        teamTasks = teamTasks.map((x) => (x.id === t.id ? r.task : x));
+        drawAll();
+        return;
+      }
+      const add = e.target.closest('[data-cal-add]');
+      if (add) { openTeamTaskModal(null, add.dataset.calAdd); return; }
+      const cell = e.target.closest('[data-cal-day]');
+      if (cell) {
+        calState.selected = cell.dataset.calDay;
+        if (cell.classList.contains('is-out')) {
+          const d = new Date(`${calState.selected}T12:00:00`);
+          calState.month = new Date(d.getFullYear(), d.getMonth(), 1);
+        }
+        drawGrid();
+        drawAgenda();
+        if (window.matchMedia('(max-width: 1100px)').matches) agendaEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+    gridEl.addEventListener('keydown', (e) => {
+      const cell = e.target.closest('[data-cal-day]');
+      if (!cell) return;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cell.click(); return; }
+      const delta = { ArrowLeft: 1, ArrowRight: -1, ArrowDown: 7, ArrowUp: -7 }[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      const d = new Date(`${cell.dataset.calDay}T12:00:00`);
+      d.setDate(d.getDate() + delta);
+      calState.selected = ymd(d);
+      if (d.getMonth() !== calState.month.getMonth() || d.getFullYear() !== calState.month.getFullYear()) calState.month = new Date(d.getFullYear(), d.getMonth(), 1);
+      drawGrid();
+      drawAgenda();
+      gridEl.querySelector(`[data-cal-day="${calState.selected}"]`)?.focus();
+    });
+    document.getElementById('calToday').addEventListener('click', () => {
+      const n = new Date();
+      calState.month = new Date(n.getFullYear(), n.getMonth(), 1);
+      calState.selected = today;
+      drawAll();
+    });
+    document.getElementById('calShowBookings').addEventListener('change', (e) => { calState.showBookings = e.target.checked; drawAll(); });
+    document.getElementById('calShowTeam').addEventListener('change', (e) => { calState.showTeam = e.target.checked; drawAll(); });
+    document.getElementById('calDriver').addEventListener('change', (e) => { calState.driver = e.target.value; drawAll(); });
+    document.getElementById('calNewTask')?.addEventListener('click', () => openTeamTaskModal(null));
+    drawAll();
+  }
+
+  // ===== Navigation: sidebar sections → in-page sub-tabs =====
+  // Every sub-tab key is a hash route (#bookings, #refunds …) so old links keep working.
+  const TAB_HANDLERS = {
+    overview: { title: 'نظرة اليوم', fn: renderOverview, perm: 'analytics.view' },
+    bookings: { title: 'الحجوزات', fn: renderBookings, perm: 'bookings.view' },
+    refunds: { title: 'طلبات الاسترجاع', fn: renderRefunds, perm: 'bookings.view' },
+    calendar: { title: 'تقويم المهام', fn: renderCalendar, perm: 'schedules.view' },
+    schedules: { title: 'جدول التشغيل', fn: renderSchedules, perm: 'schedules.view' },
+    flights: { title: 'رحلات الوصول', fn: renderFlights, perm: 'flights.view' },
+    customers: { title: 'العملاء', fn: renderCustomers, perm: 'users.view' },
+    wallet: { title: 'محافظ العملاء', fn: () => { couponsView = 'wallet'; return renderCoupons(); }, perm: 'bookings.view' },
+    support: { title: 'محادثات الدعم', fn: renderSupportChats, perm: 'support.view' },
+    inbox: { title: 'البريد', fn: () => { inboxView = 'mail'; return renderInbox(); }, perm: 'bookings.view' },
+    advisor_chats: { title: 'محادثات المستشار الذكي', fn: renderAdvisorChats, perm: 'analytics.view' },
+    forms: { title: 'روابط الحجز', fn: renderForms, perm: 'bookings.view' },
+    coupons: { title: 'الكوبونات', fn: () => { couponsView = 'coupons'; return renderCoupons(); }, perm: 'bookings.view' },
+    analytics: { title: 'إحصائيات الزوار', fn: renderAnalytics, perm: 'analytics.view' },
+    campaigns: { title: 'حملات البريد', fn: () => { inboxView = 'campaigns'; return renderInbox(); }, perm: 'bookings.manage' },
+    fleet: { title: 'السيارات', fn: renderFleet, perm: 'fleet.view' },
+    fleet_prices: { title: 'أسعار التأجير', fn: () => { settingsView = 'fleet_prices'; return renderSettings(); }, perm: 'settings.view' },
+    pricing: { title: 'تسعير المطار والرسوم', fn: () => { settingsView = 'pricing'; return renderSettings(); }, perm: 'settings.view' },
+    locations: { title: 'المواقع والخريطة', fn: renderLocations, perm: 'map.view' },
+    users: { title: 'أعضاء الإدارة', fn: () => { usersView = 'admins'; return renderUsers(); }, perm: 'users.view' },
+    drivers: { title: 'السائقون وسياراتهم', fn: () => { usersView = 'drivers'; return renderUsers(); }, perm: 'users.view' },
+    roles: { title: 'الرتب والصلاحيات', fn: () => { usersView = 'roles'; return renderUsers(); }, perm: 'users.view' },
+    settings: { title: 'إعدادات عامة', fn: () => { settingsView = 'general'; return renderSettings(); }, perm: 'settings.view' },
+    site_profile: { title: 'التواصل وفريق الواجهة', fn: renderSiteProfile, perm: 'settings.view' },
+    settings_pages: { title: 'الصفحات والقائمة', fn: () => { settingsView = 'pages'; return renderSettings(); }, perm: 'settings.view' },
+    mail_templates: { title: 'البريد والقوالب', fn: () => { inboxView = 'templates'; return renderInbox(); }, perm: 'settings.view' },
+    settings_security: { title: 'بوابة دخول الإدارة', fn: () => { settingsView = 'security'; return renderSettings(); }, perm: 'settings.view' },
+    audit: { title: 'سجل التدقيق', fn: renderAudit, perm: 'audit.view' },
+    tools: { title: 'التصدير والتقارير', fn: renderTools, perm: 'analytics.view' }
+  };
+
+  const NAV_ICON = {
+    home: '<rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect>',
+    bookings: '<path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>',
+    ops: '<rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
+    customers: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>',
+    comms: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>',
+    forms: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>',
+    offers: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line>',
+    marketing: '<line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line>',
+    fleet: '<path d="M5 17h14v-5l-2-5H7L5 12v5z"></path><circle cx="7.5" cy="17.5" r="1.5"></circle><circle cx="16.5" cy="17.5" r="1.5"></circle>',
+    pricing: '<line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>',
+    team: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>',
+    system: '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>'
+  };
+
+  // Ordered by how often the team reaches for them: daily work first, configuration last.
+  const NAV_SECTIONS = [
+    { id: 'home', group: 'اليوم', label: 'الرئيسية', subs: [['overview', 'نظرة اليوم']] },
+    { id: 'bookings', group: 'التشغيل', label: 'الحجوزات', subs: [['bookings', 'كل الحجوزات'], ['refunds', 'طلبات الاسترجاع']] },
+    { id: 'ops', group: 'التشغيل', label: 'جدول التشغيل', subs: [['calendar', 'التقويم'], ['schedules', 'المهام والسائقين'], ['flights', 'رحلات الوصول']] },
+    { id: 'customers', group: 'العملاء', label: 'العملاء', subs: [['customers', 'قائمة العملاء'], ['wallet', 'المحافظ والرصيد']] },
+    { id: 'comms', group: 'العملاء', label: 'صندوق التواصل', subs: [['support', 'محادثات الدعم'], ['inbox', 'البريد'], ['advisor_chats', 'المستشار الذكي']] },
+    { id: 'forms', group: 'المبيعات', label: 'روابط الحجز', subs: [['forms', 'روابط الحجز']] },
+    { id: 'offers', group: 'المبيعات', label: 'العروض', subs: [['coupons', 'الكوبونات']] },
+    { id: 'marketing', group: 'المبيعات', label: 'التسويق', subs: [['analytics', 'إحصائيات الزوار'], ['campaigns', 'حملات البريد']] },
+    { id: 'fleet', group: 'الأسطول والأسعار', label: 'السيارات', subs: [['fleet', 'السيارات'], ['fleet_prices', 'أسعار التأجير']] },
+    { id: 'pricing', group: 'الأسطول والأسعار', label: 'الأسعار والمواقع', subs: [['pricing', 'تسعير المطار والرسوم'], ['locations', 'المواقع والخريطة']] },
+    { id: 'team', group: 'الفريق والنظام', label: 'الفريق', subs: [['users', 'الأعضاء'], ['drivers', 'السائقون وسياراتهم'], ['roles', 'الرتب والصلاحيات']] },
+    { id: 'system', group: 'الفريق والنظام', label: 'إعدادات الموقع', subs: [['settings', 'عام'], ['site_profile', 'التواصل وفريق الواجهة'], ['settings_pages', 'الصفحات والقائمة'], ['mail_templates', 'البريد والقوالب'], ['settings_security', 'بوابة الدخول'], ['audit', 'سجل التدقيق'], ['tools', 'التصدير']] }
+  ];
+  // Retired routes that still arrive from bookmarks or old notifications.
+  const TAB_ALIASES = { notifications_cfg: 'users', team: 'users' };
+  const FOLDABLE_GROUP = 'الفريق والنظام';
+  const TAB_SECTION = {};
+  NAV_SECTIONS.forEach((sec) => sec.subs.forEach(([t]) => { TAB_SECTION[t] = sec; }));
+
+  const navEl = document.getElementById('admNav');
+  const subtabsEl = document.getElementById('admSubtabs');
+  const SUB_MEM_KEY = 'ee-admin-last-sub';
+  const FOLD_KEY = 'ee-admin-nav-folded';
+
+  function tabAllowed(tab) {
+    const h = TAB_HANDLERS[tab];
+    if (!h || !state.user) return false;
+    if (h.devOnly) return state.user.role === 'developer';
+    return !h.perm || hasPerm(h.perm);
+  }
+  function sectionSubs(sec) { return sec.subs.filter(([t]) => tabAllowed(t)); }
+  function readSubMemory() { try { return JSON.parse(sessionStorage.getItem(SUB_MEM_KEY) || '{}') || {}; } catch { return {}; } }
+  function sectionTarget(sec) {
+    const subs = sectionSubs(sec);
+    const mem = readSubMemory()[sec.id];
+    return subs.some(([t]) => t === mem) ? mem : subs[0]?.[0];
+  }
+
+  const foldKey = () => `${FOLD_KEY}:${state.user?.id || 'anon'}`;
+  function readFolds() {
+    try {
+      const raw = localStorage.getItem(foldKey());
+      if (raw) return JSON.parse(raw) || {};
+    } catch {}
+    // First visit of this member: everything open, except the long "team & system" group as before.
+    return { [FOLDABLE_GROUP]: true };
+  }
+
+  function buildNav() {
+    if (!navEl) return;
+    navEl.innerHTML = '';
+    let groupEl = null;
+    let groupName = null;
+    NAV_SECTIONS.forEach((sec) => {
+      const subs = sectionSubs(sec);
+      if (!subs.length) return;
+      if (sec.group !== groupName) {
+        groupName = sec.group;
+        groupEl = document.createElement('div');
+        groupEl.className = 'adm-nav-group';
+        groupEl.dataset.group = groupName;
+        // Every group folds; the choice is remembered per member (the current page's group is always re-opened by syncNav).
+        const head = document.createElement('button');
+        head.type = 'button';
+        head.className = 'adm-nav-group-label adm-nav-group-toggle';
+        head.innerHTML = `<span>${esc(groupName)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+        const gName = groupName;
+        const gEl = groupEl;
+        const folded = Boolean(readFolds()[gName]);
+        gEl.classList.toggle('is-folded', folded);
+        head.setAttribute('aria-expanded', String(!folded));
+        head.addEventListener('click', () => {
+          const now = !gEl.classList.contains('is-folded');
+          gEl.classList.toggle('is-folded', now);
+          head.setAttribute('aria-expanded', String(!now));
+          const m = readFolds();
+          m[gName] = now;
+          try { localStorage.setItem(foldKey(), JSON.stringify(m)); } catch {}
+        });
+        groupEl.appendChild(head);
+        navEl.appendChild(groupEl);
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'adm-nav-btn';
+      btn.dataset.section = sec.id;
+      btn.dataset.tab = subs[0][0];
+      btn.title = sec.label;
+      btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${NAV_ICON[sec.id] || ''}</svg><span class="adm-nav-lbl">${esc(sec.label)}</span>`;
+      btn.addEventListener('click', () => switchTab(sectionTarget(sec)));
+      groupEl.appendChild(btn);
+    });
+  }
+
+  function syncNav(tab) {
+    const sec = TAB_SECTION[tab];
+    navEl?.querySelectorAll('.adm-nav-btn').forEach((b) => {
+      const on = Boolean(sec) && b.dataset.section === sec.id;
+      b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      if (on) {
+        const g = b.closest('.adm-nav-group.is-folded');
+        if (g) { g.classList.remove('is-folded'); g.querySelector('.adm-nav-group-toggle')?.setAttribute('aria-expanded', 'true'); }
+      }
+    });
+    if (!subtabsEl) return;
+    const subs = sec ? sectionSubs(sec) : [];
+    if (subs.length < 2) { subtabsEl.hidden = true; subtabsEl.innerHTML = ''; return; }
+    const mem = readSubMemory();
+    mem[sec.id] = tab;
+    try { sessionStorage.setItem(SUB_MEM_KEY, JSON.stringify(mem)); } catch {}
+    subtabsEl.hidden = false;
+    subtabsEl.setAttribute('aria-label', sec.label);
+    subtabsEl.innerHTML = subs.map(([t, label]) => `
+      <button type="button" class="adm-subtab${t === tab ? ' active' : ''}" role="tab" aria-selected="${t === tab}" data-subtab="${esc(t)}">${esc(label)}</button>
+    `).join('');
+    subtabsEl.querySelector('.adm-subtab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  subtabsEl?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-subtab]');
+    if (b && b.dataset.subtab !== state.activeTab) switchTab(b.dataset.subtab);
+  });
+  subtabsEl?.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const btns = [...subtabsEl.querySelectorAll('[data-subtab]')];
+    const i = btns.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    // RTL: ArrowLeft moves forward.
+    const next = btns[(i + (e.key === 'ArrowLeft' ? 1 : -1) + btns.length) % btns.length];
+    next.focus();
+    next.click();
+  });
+
+  function isTabAvailable(tab) {
+    return Boolean(tab && TAB_HANDLERS[tab] && tabAllowed(tab));
+  }
+
+  const SKELETON_HTML = `
+    <div class="adm-skeleton" aria-busy="true" aria-label="جارٍ التحميل">
+      <div class="adm-skel-row">${'<div class="adm-skel adm-skel-kpi"></div>'.repeat(4)}</div>
+      <div class="adm-skel adm-skel-panel"></div>
+      <div class="adm-skel adm-skel-panel adm-skel-short"></div>
+    </div>`;
+
+  let tabSeq = 0;
+  async function switchTab(tab, opts = {}) {
     if (admLeafletMap) {
       admLeafletMap.remove();
       admLeafletMap = null;
     }
+    tab = TAB_ALIASES[tab] || tab;
+    if (!isTabAvailable(tab)) tab = isTabAvailable('overview') ? 'overview' : (Object.keys(TAB_HANDLERS).find(isTabAvailable) || 'overview');
+    const seq = ++tabSeq;
     state.activeTab = tab;
     sidebarEl.classList.remove('open');
-    document.querySelectorAll('.adm-nav-btn').forEach((b) => {
-      b.classList.toggle('active', b.dataset.tab === tab);
-    });
-    const handler = TAB_HANDLERS[tab] || TAB_HANDLERS.overview;
+    document.body.classList.remove('adm-menu-open');
+    syncNav(tab);
+    if (!opts.fromHistory && location.hash.slice(1) !== tab) {
+      try { history[opts.replace ? 'replaceState' : 'pushState'](null, '', `#${tab}`); } catch {}
+    }
+    const handler = TAB_HANDLERS[tab];
     titleEl.textContent = handler.title;
-    contentEl.innerHTML = '<div class="adm-panel">جارٍ التحميل...</div>';
+    document.title = `${handler.title} · Eighty Eight`;
+    contentEl.innerHTML = SKELETON_HTML;
+    if (!opts.keepScroll) window.scrollTo({ top: 0 });
     try {
       await handler.fn();
+      if (seq !== tabSeq) return;
       window.AdmUI?.enhanceControls(contentEl);
     } catch (err) {
-      contentEl.innerHTML = `<div class="adm-panel" style="color:var(--danger);">${esc(err.message)}</div>`;
+      if (seq !== tabSeq) return;
+      contentEl.innerHTML = `
+        <div class="adm-panel adm-error-panel">
+          <strong>تعذّر تحميل هذا القسم</strong>
+          <span>${esc(err.message)}</span>
+          <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-retry-tab>إعادة المحاولة</button>
+        </div>`;
+      contentEl.querySelector('[data-retry-tab]')?.addEventListener('click', () => switchTab(tab, { replace: true }));
     }
+    document.dispatchEvent(new CustomEvent('ee:tab', { detail: { tab } }));
   }
+
+  window.addEventListener('popstate', () => {
+    const tab = location.hash.slice(1);
+    if (isTabAvailable(tab) && tab !== state.activeTab) switchTab(tab, { fromHistory: true });
+  });
 
   document.getElementById('admQuickRefresh')?.addEventListener('click', () => {
     switchTab(state.activeTab || 'overview');
@@ -6104,6 +8547,121 @@
     try { await api('/api/auth/logout', { method: 'POST' }); } catch {}
     window.location.replace('/account?next=/admin');
   });
+
+  // ===== Web Push (this device): enable / status / test, with the iPhone home-screen guide =====
+  function initPush() {
+    const strip = document.getElementById('admPushStrip');
+    if (!strip) return;
+    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+    const supported = window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    let devices = [];
+    let current = null; // this browser's PushSubscription, if any
+    let busy = false;
+
+    const b64ToBytes = (s) => {
+      const pad = '='.repeat((4 - (s.length % 4)) % 4);
+      const raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
+      return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+    };
+    const tailOf = (sub) => String(sub?.endpoint || '').slice(-24);
+    const mine = () => (current ? devices.find((d) => d.tail === tailOf(current)) : null);
+
+    async function refresh() {
+      try { devices = (await api('/api/admin/push/config')).devices || []; } catch { devices = []; }
+      try {
+        const reg = await navigator.serviceWorker.getRegistration('/sw.js');
+        current = reg ? await reg.pushManager.getSubscription() : null;
+      } catch { current = null; }
+      // Subscribed in the browser but the server lost it (e.g. removed as dead): register it again silently.
+      if (current && Notification.permission === 'granted' && !mine()) {
+        try { await api('/api/admin/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: current.toJSON() }) }); devices = (await api('/api/admin/push/config')).devices || []; } catch {}
+      }
+      draw();
+    }
+
+    function draw() {
+      strip.hidden = false;
+      let html;
+      if (isIos && !standalone) {
+        html = `
+          <div class="adm-push-row"><strong>إشعارات على الآيفون</strong></div>
+          <ol class="adm-push-guide">
+            <li>افتح هذي الصفحة في <b>Safari</b> (مو من داخل تطبيق ثاني).</li>
+            <li>اضغط زر المشاركة <span aria-hidden="true">⬆︎</span> ثم <b>«إضافة إلى الشاشة الرئيسية»</b>.</li>
+            <li>افتح لوحة الإدارة من <b>أيقونة 88 على الشاشة الرئيسية</b> (مو من Safari)، وبيطلع لك زر التفعيل هنا.</li>
+          </ol>
+          <small>يحتاج iOS 16.4 أو أحدث.</small>`;
+      } else if (!window.isSecureContext) {
+        html = '<div class="adm-push-row"><strong>الإشعارات تحتاج اتصال آمن (HTTPS).</strong></div><small>افتح اللوحة من الرابط الرسمي للموقع.</small>';
+      } else if (!supported) {
+        html = '<div class="adm-push-row"><strong>هذا المتصفح لا يدعم الإشعارات.</strong></div><small>جرّب Chrome أو Edge أو Firefox، أو Safari على iOS 16.4+ من الشاشة الرئيسية.</small>';
+      } else if (Notification.permission === 'denied') {
+        html = '<div class="adm-push-row"><strong>الإشعارات محظورة لهذا الموقع.</strong></div><small>فعّلها من إعدادات المتصفح (أو إعدادات الجهاز ← الإشعارات ← هذا التطبيق) ثم حدّث الصفحة.</small>';
+      } else if (current && mine()) {
+        const others = devices.filter((d) => d.id !== mine().id).length;
+        html = `
+          <div class="adm-push-row"><strong class="adm-push-ok">الإشعارات مفعّلة على هذا الجهاز ✓</strong>${others ? `<small>و${others} جهاز آخر</small>` : ''}</div>
+          <div class="adm-push-actions">
+            <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-push="test" ${busy ? 'disabled' : ''}>إرسال إشعار تجريبي</button>
+            <button type="button" class="adm-btn adm-btn-ghost adm-btn-sm" data-push="off" ${busy ? 'disabled' : ''}>إيقاف على هذا الجهاز</button>
+          </div>`;
+      } else {
+        html = `
+          <div class="adm-push-row"><strong>وصّل التنبيهات لجوالك</strong><small>تجيك الحجوزات والدعم حتى لو اللوحة مقفلة.</small></div>
+          <div class="adm-push-actions"><button type="button" class="adm-btn adm-btn-primary adm-btn-sm" data-push="on" ${busy ? 'disabled' : ''}>تفعيل الإشعارات</button></div>`;
+      }
+      strip.innerHTML = html;
+    }
+
+    async function enable() {
+      // requestPermission has to be the first thing in the tap handler; iOS ignores it otherwise.
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { showToast(perm === 'denied' ? 'ما انسمح بالإشعارات' : 'ما تم اختيار شي', 'warning'); draw(); return; }
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+      const cfg = await api('/api/admin/push/config');
+      if (!cfg.publicKey) throw new Error('الإشعارات غير جاهزة على السيرفر.');
+      const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(cfg.publicKey) });
+      await api('/api/admin/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON() }) });
+      showToast('تم تفعيل الإشعارات على هذا الجهاز');
+    }
+
+    strip.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-push]');
+      if (!b || busy) return;
+      busy = true;
+      try {
+        if (b.dataset.push === 'on') await enable();
+        else if (b.dataset.push === 'off') {
+          const sub = current;
+          if (sub) { await api('/api/admin/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint: sub.endpoint }) }); await sub.unsubscribe().catch(() => {}); }
+          showToast('تم إيقاف الإشعارات على هذا الجهاز', 'warning');
+        } else if (b.dataset.push === 'test') {
+          const r = await api('/api/admin/push/test', { method: 'POST', body: '{}' });
+          if (r.sent) showToast('أُرسل إشعار تجريبي — لازم يوصلك الحين');
+          else if (r.removed) { showToast('انتهى اشتراك هذا الجهاز، فعّل الإشعارات من جديد', 'error'); }
+          else showToast('ما قدرنا نوصل للجهاز. جرّب بعد شوي.', 'error');
+        }
+      } catch (err) {
+        showToast(err.message || 'تعذّر تنفيذ الطلب', 'error');
+      } finally {
+        busy = false;
+        await refresh();
+      }
+    });
+
+    // A tap on a notification while the panel is open: jump to what it points at.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        if (e.data?.type === 'ee-push-open' && e.data.tab) openNotificationTarget({ linkTab: e.data.tab, refId: e.data.ref || '' });
+      });
+    }
+
+    if (supported && !(isIos && !standalone)) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {}).finally(refresh);
+    } else draw();
+  }
 
   async function init() {
     try {
@@ -6116,21 +8674,27 @@
       if (avaEl) avaEl.textContent = String(state.user.name || 'E').trim().charAt(0).toUpperCase();
       document.getElementById('userRoleBadge').textContent = state.user.driverRankLabel || state.user.roleLabel;
 
-      document.querySelectorAll('.adm-nav-btn').forEach((btn) => {
-        const perm = btn.dataset.perm;
-        if (perm && !hasPerm(perm)) {
-          btn.hidden = true;
-        } else {
-          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-        }
-      });
-      await switchTab(state.user.role === 'driver' ? 'schedules' : 'overview');
+      buildNav();
+      initAdminNotificationsBell();
+      initPush();
+      const hashTab = location.hash.slice(1);
+      const fallbackTab = state.user.role === 'driver' ? 'schedules' : 'overview';
+      document.dispatchEvent(new CustomEvent('ee:ready', { detail: { user: state.user } }));
+      await switchTab(isTabAvailable(hashTab) ? hashTab : fallbackTab, { replace: true });
+      // Opened from a push notification: go straight to what it is about.
+      const pq = new URLSearchParams(location.search);
+      if (pq.get('push')) {
+        history.replaceState(null, '', location.pathname + location.hash);
+        if (pq.get('tab')) openNotificationTarget({ linkTab: pq.get('tab'), refId: pq.get('ref') || '' });
+      }
     } catch (err) {
       if (err.message !== 'Unauthorized') {
         contentEl.innerHTML = `<div class="adm-panel" style="color:var(--danger);">${esc(err.message)}</div>`;
       }
     }
   }
+
+  window.EEAdmin = { initPush, switchTab, isTabAvailable, state, api, hasPerm, esc, fmtDate, statusBadge, openModal, closeModal, showToast, TAB_HANDLERS, NAV_SECTIONS, sectionSubs, sectionTarget };
 
   init();
 })();

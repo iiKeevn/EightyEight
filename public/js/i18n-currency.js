@@ -43,9 +43,6 @@
   document.documentElement.lang = (LANGS[currentLang] || LANGS.ar).code;
   document.documentElement.dir = (LANGS[currentLang] || LANGS.ar).dir;
 
-  const textNodeOriginals = new WeakMap();
-  const attrOriginals = new WeakMap();
-  const htmlBlockOriginals = new WeakMap();
 
   const DICT = {
     en: {
@@ -635,17 +632,472 @@
     "جارٍ تحميل الطلبات…": "Loading booking requests…"
   });
 
-  const ENGLISH = { ...window.EERouteEnglish, ...window.EEPageTranslations?.en, ...DICT.en };
+  // ---- Site-wide English, second pass: Arabic copy that changed or was never translated ----
+  const DICT_SITE = {
+    // shared chrome
+    'التنقل الرئيسي': 'Main navigation',
+    'قائمة الجوال': 'Mobile menu',
+    'خدمة المطار': 'Airport Service',
+    'استقبال وتوديع المطار': 'Airport Meet & Assist',
+    'خدمة مطار القاهرة': 'Cairo Airport Service',
+    'استقبال وتوديع خدمة المطار في جميع صالات المطار، تجهيز الفيزا، وتجربة لوحة الترحيب باسمك مع الحاسبة الفورية.': 'Airport meet & assist across all terminals, visa processing, a preview of your name on the welcome board, and an instant fee calculator.',
+    'احسب واحجز خدمة المطار': 'Calculate & Book Airport Service',
+    'تذكرة الحجز الذكية باختيار السيارة أو خدمة المطار والتواريخ العربية المباشرة والإرسال الفوري عبر واتساب.': 'A smart booking ticket: choose your car or airport service and your dates, then send your request instantly on WhatsApp.',
+    'فريق الإدارة واستقبال المطار في خدمتك على مدار الساعة.': 'Our management and airport reception team are at your service around the clock.',
+    'ما هو شرط حجز خدمة الاستقبال والتوديع المطار؟': 'What is required to book airport meet & assist?',
 
-  function norm(s) {
-    return String(s || '').replace(/\s+/g, ' ').trim();
-  }
+    // booking
+    'الباقة والخدمة': 'Package & service',
+    'السيارة والموعد': 'Car & schedule',
+    'التفاصيل والتأكيد': 'Details & confirmation',
+    'خطوات الحجز': 'Booking steps',
+    'تسجيل الدخول مطلوب لتثبيت الحجز عبر الموقع': 'Sign-in is required to confirm your booking online',
+    'سجّل دخولك لحسابك لتتمكن من حجز رحلتك، تعديلها، ومتابعة الردود مباشرة (حجز نشط واحد لكل حساب).': 'Sign in to book your trip, edit it and follow replies directly (one active booking per account).',
+    'تسجيل الدخول / حساب جديد': 'Sign in / Create account',
+    'باقات الرحلة المخصصة · VIP القاهرة': 'Custom trip packages · VIP Cairo',
+    'الأكثر طلباً': 'Most popular',
+    'استقبال مطار VIP + سيارة فاخرة': 'VIP airport reception + luxury car',
+    'استقبال من باب الطائرة مع تخليص الإجراءات (كمفورت / VIP) وسيارة بسائق خاص إلى فندقك مباشرة.': 'Met at the aircraft door with formalities handled (Comfort / VIP), then a car with a private driver straight to your hotel.',
+    'استقبال من باب الطائرة': 'Met at the aircraft door',
+    'تسهيل الجوازات والحقائب': 'Passport and baggage assistance',
+    'سيارة حديثة بسائق خاص': 'Modern car with a private driver',
+    'اختر الباقة': 'Choose package',
+    'مرونة كاملة': 'Full flexibility',
+    'سيارة بسائق خاص ليوم كامل': 'Car with a private driver for a full day',
+    'تنقّل بين محطاتك في القاهرة والزمالك والتجمع بسيارة فاخرة 2025–2027 وسائق خاص محترف.': 'Move between your stops in Cairo, Zamalek and New Cairo in a luxury 2025–2027 car with a professional private driver.',
+    'سائق خاص محترف': 'Professional private driver',
+    'تنقلات مفتوحة داخل القاهرة': 'Unlimited rides within Cairo',
+    'أحدث موديلات 2025–2027': 'Latest 2025–2027 models',
+    'VIP عائلي': 'Family VIP',
+    'باقة العائلات وكبار الشخصيات': 'Families & VIPs package',
+    'استقبال مطار سريع وسيارة SUV أو فان فاخرة بسائق حسب عدد الركاب والحقائب بأقصى راحة.': 'Fast airport reception and a luxury SUV or van with a driver, matched to your group size and luggage for maximum comfort.',
+    'استقبال كمفورت أو صالة VIP': 'Comfort reception or VIP lounge',
+    'سيارة SUV / فان عائلية واسعة': 'Spacious SUV / family van',
+    'أولوية وتنسيق فوري 24/7': 'Priority and instant coordination 24/7',
+    'سيارة بسائق': 'Car with driver',
+    'استقبال المطار': 'Airport arrival',
+    'توديع المطار': 'Airport departure',
+    'فئة خدمة المطار': 'Airport service tier',
+    'كمفورت (الاستقبال القياسي)': 'Comfort (standard reception)',
+    'مميزة VIP (صالة كبار الشخصيات)': 'Premium VIP (VIP lounge)',
+    'خدمات المطار المطلوبة (يمكنك دمج الاستقبال والتوديع معاً)': 'Airport services needed (you can combine arrival and departure)',
+    'إضافة استخراج وتجهيز الفيزا بالمطار': 'Add airport visa processing',
+    'تُجهز قبل وصول الطائرة ($30 للفرد)': 'Prepared before your plane lands ($30 per person)',
+    'رقم الجوال': 'Phone number',
+    '(مربوط بحسابك)': '(linked to your account)',
+    'رقم الجوال المسجل بالحساب': 'Phone number registered on the account',
+    'اختر وأضف السيارات لحجزك (بسائق خاص VIP)': 'Choose and add cars to your booking (with a private VIP driver)',
+    '+ إضافة السيارة للحجز': '+ Add car to booking',
+    'مدة خدمة السيارة والسائق (بالأيام)': 'Car & driver duration (days)',
+    'تشمل السيارة + السائق الخاص طوال المدة': 'Includes the car and a private driver for the whole period',
+    'كود الخصم ورصيد المحفظة': 'Promo code & wallet balance',
+    'مزايا VIP': 'VIP perks',
+    'تطبيق الكوبون': 'Apply coupon',
+    'استخدام رصيد المحفظة': 'Use wallet balance',
+    'الرصيد المتاح:': 'Available balance:',
+    'سيارة بسائق خاص VIP': 'VIP car with private driver',
+    'الخصم': 'Discount',
+    'خصم المحفظة': 'Wallet discount',
+    'التكلفة التقديرية': 'Estimated cost',
+    'ابحث عن الدولة أو الرمز (+966)...': 'Search country or code (+966)…',
+    'ابحث عن سيارة من الأسطول...': 'Search the fleet for a car…',
+    'تقليل الأيام': 'Fewer days',
+    'زيادة الأيام': 'More days',
+    'تقليل عدد الأشخاص': 'Fewer passengers',
+    'زيادة عدد الأشخاص': 'More passengers',
+    'تقليل عدد الشنط': 'Fewer bags',
+    'زيادة عدد الشنط': 'More bags',
+    'مثال: فندق فورسيزونز، الزمالك، القاهرة': 'Example: Four Seasons Hotel, Zamalek, Cairo',
+    'مثال: SV 305 أو رقم التذكرة / PNR': 'Example: SV 305 or ticket number / PNR',
+    'أدخل كود الخصم (اختياري)': 'Enter promo code (optional)',
 
-  function t(keyOrArText, lang = currentLang) {
-    const clean = norm(keyOrArText);
-    if (!clean || lang === 'ar') return keyOrArText;
-    return ENGLISH[clean] || keyOrArText;
-  }
+    // fleet
+    'تفاصيل السيارة': 'Car details',
+    'مشاركة': 'Share',
+    'إغلاق العرض المكبر': 'Close enlarged view',
+    'عرض السيارة الكامل': 'Full car view',
+    'نسخ رابط السيارة': 'Copy car link',
+    'تكبير الصورة': 'Enlarge image',
+
+    // airport service page
+    'خدمة استقبال المطار': 'Airport Arrival Service',
+    'خدمة توديع المطار': 'Airport Departure Service',
+    'يقوم المندوب بانتظارك عند بوابة المغادرة بعد التنسيق المسبق هاتفياً بالموعد المناسب، ويصطحبك بخدمة المطار لتسجيل الأمتعة وإصدار البوردينق وختم الجواز وصولاً لبوابة صعود الطائرة.': 'Our representative waits for you at the departure gate after the time is agreed by phone, and accompanies you through check-in, boarding pass, passport stamp and all the way to your boarding gate.',
+    'حاسبة خدمة المطار الفورية': 'Instant Airport Service Calculator',
+    'فئة الخدمة بالمطار': 'Airport service tier',
+    'الاستقبال القياسي (الإنهاء الفوري)': 'Standard reception (fast clearance)',
+    'احجز خدمة المطار الآن': 'Book Airport Service Now',
+    'تكلفة خدمة المطار': 'Airport service fee',
+
+    // advisor
+    'محادثاتك': 'Your chats',
+    '+ جديدة': '+ New',
+    'لا توجد محادثات سابقة بعد.': 'No previous chats yet.',
+    'متصل الآن': 'Online now',
+    'اقتراحات سريعة للبدء': 'Quick starters',
+    'تُجمع تفاصيل رحلتك هنا تلقائياً أثناء المحادثة (الركاب، الوجهة، السيارة المقترحة، وتقدير خدمة المطار) لتنفيذ الحجز بضغطة واحدة.': 'Your trip details are collected here automatically as we chat (travelers, destination, suggested car and airport service estimate) so you can book in one tap.',
+    'حساب وتنسيق خدمة المطار واستخراج الفيزا بالمطار': 'Airport service pricing, coordination and airport visa processing',
+    'حاسبة خدمة المطار': 'Airport service calculator',
+    'سجل محادثاتك': 'Your chat history',
+
+    // support
+    'مركز الدعم': 'Support Center',
+    'اسأل المساعد الذكي عن حجزك والأسعار وخدمة المطار، ويرد عليك فوراً. وتقدر تتحول لموظف من الفريق بأي وقت.': 'Ask the AI assistant about your booking, prices and airport service and get an instant reply. You can switch to a team member at any time.',
+    'سجّل دخولك وابدأ المحادثة': 'Sign in to start chatting',
+    'الدعم مرتبط بحسابك عشان المساعد يقدر يطّلع على حالة حجوزاتك، وعشان تنحفظ محادثاتك مع الفريق.': 'Support is tied to your account so the assistant can see your booking status and your chats with the team are saved.',
+    'تسجيل الدخول': 'Sign in',
+    'الدعم المباشر متوقف مؤقتاً': 'Live support is temporarily unavailable',
+    'نعتذر، نظام الدعم متوقف حالياً من الإدارة. تقدر تتواصل معنا عبر واتساب من صفحة خدمة المطار.': 'Sorry, the support system is currently paused by management. You can reach us on WhatsApp from the Airport Service page.',
+    'أرقام التواصل': 'Contact numbers',
+    'المساعد الذكي': 'AI Assistant',
+    'متصل · يرد فوراً': 'Online · replies instantly',
+    'موظف': 'Agent',
+    'المساعد الذكي يعتمد على بيانات الموقع، وللقرارات مثل الإلغاء والاسترجاع يحوّلك لموظف.': 'The AI assistant relies on site data; for decisions such as cancellations and refunds it will hand you to a team member.',
+    'محادثاتي': 'My chats',
+    'محادثة الدعم': 'Support chat',
+    'التحويل لموظف': 'Transfer to an agent',
+    'محادثاتي السابقة': 'My previous chats',
+    'محادثة جديدة': 'New chat',
+    'اكتب سؤالك هنا...': 'Type your question here…',
+    'اكتب رسالتك': 'Type your message',
+
+    // route planner
+    'ترتيب ذكي': 'Smart order',
+    '2. الملخص والحجز': '2. Summary & booking',
+    'التقدير': 'Estimate',
+    'مشاركة رابط المسار': 'Share route link',
+    'مولات وتسوق': 'Malls & Shopping',
+    'مطاعم ومقاهي': 'Restaurants & Cafés',
+    'حدود الأحياء': 'District boundaries',
+    'جارٍ تخطيط المسار على شوارع القاهرة...': 'Planning the route along Cairo streets…',
+    'ترتيب ذكي حسب طبيعة اليوم (صباح/مساء)': 'Smart order by time of day (morning / evening)',
+    'ترتيب لأقصر مسافة جغرافية': 'Order by shortest distance',
+    'اسحب لإعادة الترتيب': 'Drag to reorder',
+    'تحريك لأسفل': 'Move down',
+    'تحريك لأعلى': 'Move up',
+    'ابحث عن معلم أو منطقة...': 'Search for a landmark or area…',
+    'اختر سيارة...': 'Choose a car…',
+    'قصر البارون إمبان': 'Baron Empain Palace',
+    'مصر الجديدة': 'Heliopolis',
+    'حديقة الأزهر': 'Al-Azhar Park',
+    'الدراسة': 'Darrasa',
+    'عشاء كروز على النيل': 'Nile dinner cruise',
+    'مول مصر': 'Mall of Egypt',
+    '6 أكتوبر': '6th of October',
+    'سيتي ستارز': 'City Stars',
+    'مدينة نصر': 'Nasr City',
+    'مول العرب': 'Mall of Arabia',
+    'أوبن إير مول مدينتي': 'Open Air Mall, Madinaty',
+    'التجمع الخامس': 'Fifth Settlement',
+    'جاردن 8': 'Garden 8',
+    'بوينت 90': 'Point 90',
+    'شارع التسعين': '90th Street',
+    'داون تاون القطامية': 'Downtown Katameya',
+    'التجمع': 'New Cairo',
+    'أركان بلازا': 'Arkan Plaza',
+    'الشيخ زايد': 'Sheikh Zayed',
+    'ووك أوف كايرو': 'Walk of Cairo',
+    'مطعم خوفو': 'Khufu’s Restaurant',
+    'هضبة الأهرامات': 'Giza Plateau',
+    'مطعم عثمانلي': 'Osmanly Restaurant',
+    'جاردن سيتي': 'Garden City',
+    'مقهى الفيشاوي': 'El Fishawy Café',
+    'خان الخليلي': 'Khan el-Khalili',
+    'مطعم زيارة': 'Zayara Restaurant',
+    'فطور ريفي': 'country-style breakfast',
+    'كوفا كوفي': 'COVA Coffee',
+    'الزمالك': 'Zamalek',
+    'مطعم زوبا': 'Zooba',
+    'كشري أبو طارق': 'Koshary Abou Tarek',
+    'وسط البلد': 'Downtown',
+    'حلواني العبد وجروبي': 'El Abd Pastry & Groppi',
+    'أسماك ابن حميدو وبحري': 'Ibn Hamido & Bahary Seafood',
+    'سكاي ريم وتلال المقطم': 'Sky Rim & Mokattam Hills',
+    'كورنيش المقطم': 'Mokattam Corniche',
+    'قصر الكبابجي': 'Qasr El Kababgy',
+    'أندريا وقرية العزبة': 'Andrea & El Ezba Village',
+    'المريوطية سقارة': 'Marioutia, Saqqara',
+
+    // flights page
+    'إير كايرو': 'Air Cairo',
+    'رقم الحجز (PNR — اختياري)': 'Booking reference (PNR — optional)',
+    'أرفق رقم الحجز PNR لتسريع تجهيز استقبال المطار، واختر رحلتك من الجدول مباشرة.': 'Attach your PNR to speed up airport reception setup, and pick your flight directly from the table.',
+    'تاريخ المغادرة': 'Departure date',
+    'تصفية بالناقل أو رقم الرحلة': 'Filter by airline or flight number',
+    'ابحث عن الرحلات': 'Search flights',
+    'ابحث بأي دولة أو مطار عالمي...': 'Search any country or airport worldwide…',
+    'ابحث باسم المدينة...': 'Search by city name…',
+    'مثال: X8K92P': 'Example: X8K92P',
+    'مثال: الخطوط السعودية أو SV 305': 'Example: Saudia or SV 305',
+    'اختر تاريخ المغادرة': 'Select departure date',
+    'اختر التاريخ': 'Select a date',
+
+    // refund policy
+    'تفاصيل سياسة الاسترجاع': 'Refund policy details',
+
+    // ---- booking page: messages, booking panel, chat ----
+    'باقة سيارة + خدمة المطار': 'Car + airport service package',
+    'جارٍ التحميل...': 'Loading…',
+    'حسب المسار': 'Depends on route',
+    'إزالة': 'Remove',
+    'هذه السيارة مضافة بالفعل': 'This car has already been added',
+    'تمت إضافة السيارة إلى الحجز': 'Car added to your booking',
+    'جارٍ التحقق...': 'Checking…',
+    'كود الخصم غير صالح أو منتهي الصلاحية.': 'The promo code is invalid or has expired.',
+    'الاستقبال القياسي': 'Standard reception',
+    'باقة': 'Package',
+    'سيارة': 'Car',
+    'توديع': 'Departure',
+    'استقبال': 'Arrival',
+    'الاستقبال القياسي وسيارة عائلية': 'Standard reception and a family car',
+    'عميل جديد': 'New customer',
+    'غير محدد': 'Not specified',
+    'مكتمل': 'Completed',
+    'مكتملة': 'Completed',
+    'تم التواصل معك': 'We have contacted you',
+    'ملغي': 'Cancelled',
+    'بانتظار تأكيد الفريق': 'Awaiting team confirmation',
+    'تم التكليف': 'Driver assigned',
+    'في الطريق': 'On the way',
+    'وصل السائق': 'Driver has arrived',
+    'الرحلة جارية': 'Trip in progress',
+    'يُحدد بالتنسيق': 'To be agreed',
+    'أيام': 'days',
+    'يوم': 'day',
+    'منتهي ✓': 'Finished ✓',
+    'مجدول / نشط': 'Scheduled / active',
+    'إغلاق التعديل': 'Close editing',
+    'تعديل الحجز': 'Edit booking',
+    'إلغاء الحجز': 'Cancel booking',
+    'حجز رحلة جديدة': 'Book a new trip',
+    'السائق': 'Driver',
+    'اكتب رسالتك أو استفسارك للفريق حول هذا الحجز...': 'Write your message or question to the team about this booking…',
+    'ملاحظة سريعة (اختياري)...': 'Quick note (optional)…',
+    'لا توجد رسائل بعد. يمكنك بدء المحادثة مع الفريق هنا مباشرة.': 'No messages yet. You can start chatting with the team right here.',
+    'يمكنك الآن إنشاء حجز جديد': 'You can now create a new booking',
+    'جارٍ الإلغاء...': 'Cancelling…',
+    'تم إلغاء الحجز بنجاح، يمكنك حجز رحلة جديدة': 'Booking cancelled successfully. You can book a new trip.',
+    'تعذر إلغاء الحجز': 'Could not cancel the booking',
+    'جارٍ الحفظ...': 'Saving…',
+    'تم حفظ تعديلات الحجز بنجاح': 'Booking changes saved successfully',
+    'تعذر حفظ التعديلات': 'Could not save the changes',
+    'جارٍ الإرسال...': 'Sending…',
+    'رقم الجوال مربوط برقم حسابك': 'Your phone number is linked to your account',
+    'نظام الحجز متوقف مؤقتاً من الإدارة، يرجى المحاولة لاحقاً.': 'Booking is temporarily paused by management. Please try again later.',
+    'يرجى تسجيل الدخول أولاً لإتمام الحجز': 'Please sign in first to complete your booking',
+    'جارٍ إرسال الطلب...': 'Sending your request…',
+    'يرجى تسجيل الدخول أولاً': 'Please sign in first',
+    'لديك حجز نشط بالفعل': 'You already have an active booking',
+
+    // ---- fleet: showcase modal and comparison ----
+    'المظهر الخارجي': 'Exterior',
+    'عرض فاخر ↗': 'Premium view ↗',
+    'ركاب': 'Seats',
+    'حقائب': 'Bags',
+    'التفاصيل': 'Details',
+    'بالمقارنة': 'Comparing',
+    'بالمقارنة ✓': 'Comparing ✓',
+    'استقبال المطار VIP': 'VIP airport reception',
+    'استقبال خاص داخل الصالة بلوحة الاسم الفاخرة، متابعة حية لموعد وصول الطائرة في مطار القاهرة، ومساعدة كاملة بالحقائب.': 'Private reception inside the terminal with a premium name board, live tracking of your flight arrival at Cairo Airport, and full help with your luggage.',
+    'إيجار يومي بالسائق': 'Daily hire with driver',
+    'سيارة وسائق خاص متفرغ طوال اليوم داخل القاهرة الكبرى للتنقلات الرسمية، اجتماعات العمل، والجولات الخاصة.': 'A car and a dedicated private driver all day across Greater Cairo for official trips, business meetings and private tours.',
+    'رحلات المحافظات': 'Intercity trips',
+    'تجهيز كامل للسفر خارج القاهرة إلى الإسكندرية، الساحل الشمالي، العين السخنة، شرم الشيخ، والمدن السياحية.': 'Fully prepared for trips outside Cairo to Alexandria, the North Coast, Ain Sokhna, Sharm El Sheikh and the tourist cities.',
+    'الفئة': 'Category',
+    'الموديل': 'Model',
+    'الركاب': 'Passengers',
+    'الحقائب': 'Luggage',
+    'القيادة': 'Driving',
+    'سائق خاص VIP': 'VIP private driver',
+    'التشغيل': 'Operation',
+    'فوري 24/7': 'Instant, 24/7',
+    'آلية الاستئجار': 'Rental type',
+    'تأجير بآلية خاصة': 'Special rental terms',
+    'متاح بدون سائق': 'Available without a driver',
+    'سعر بدون سائق': 'Self-drive price',
+    'مبلغ التأمين': 'Security deposit',
+    'الحد اليومي': 'Daily limit',
+    'أدنى': 'Minimum',
+    'سائق محترف بزي رسمي وخبرة 24/7 في جميع مناطق القاهرة': 'A professional driver in uniform with 24/7 experience across all areas of Cairo',
+    'تكييف مركزي بارد ومقاعد جلدية مجهزة للرحلات الطويلة': 'Cold central air-conditioning and leather seats built for long trips',
+    'إنترنت Wi-Fi ومياه باردة وشواحن سريعة داخل المقصورة': 'Wi-Fi, cold water and fast chargers in the cabin',
+    'تتبع مباشر لموعد الطائرة وتعديل فوري حسب توقيت الوصول': 'Live flight tracking and instant adjustment to your arrival time',
+    'الصورة السابقة': 'Previous image',
+    'الصورة التالية': 'Next image',
+    'تكبير': 'Enlarge',
+    'متاحة الآن للحجز الفوري في القاهرة': 'Available now for instant booking in Cairo',
+    'تسعير مخصص VIP': 'Custom VIP pricing',
+    'اختر طبيعة رحلتك لمعاينة التجهيز المناسب:': 'Choose your trip type to preview the right setup:',
+    'التجهيزات المشمولة مع السيارة:': 'Included with the car:',
+    'احجز هذه السيارة الآن': 'Book this car now',
+    'تم نسخ رابط السيارة للحافظة': 'Car link copied to clipboard',
+    'المواصفة': 'Specification',
+    'سعة الحقائب': 'Luggage capacity',
+    'شامل السائق': 'Driver included',
+    'الاختيار': 'Choice',
+    'احجز': 'Book',
+    'الترشيح الأفضل لك:': 'Best match for you:',
+    'مسح الفلاتر': 'Clear filters',
+    'لا توجد سيارات مطابقة للبحث الحالي.': 'No cars match your current search.',
+
+    // ---- airport service page ----
+    'استقبال + توديع المطار': 'Airport arrival + departure',
+    'مميزة VIP': 'Premium VIP',
+
+    // ---- advisor ----
+    'مستشار EIGHTY EIGHT الذكي': 'EIGHTY EIGHT Smart Advisor',
+    'نقطة القدوم': 'Coming from',
+    'مدة البرنامج': 'Trip length',
+    'السيارة المقترحة': 'Suggested car',
+    'خدمة كمفورت': 'Comfort service',
+    'المعالم المختارة': 'Selected landmarks',
+    'الحالة:': 'Status:',
+    'بانتظار تفاصيل رحلتك': 'Waiting for your trip details',
+    'مطار القاهرة': 'Cairo Airport',
+    'ركاب · اختر للحجز': 'passengers · pick to book',
+    'جاري كتابة الرد': 'Writing a reply',
+    'يرجى الانتظار قليلاً قبل إرسال استفسار جديد حفاظاً على جودة الخدمة.': 'Please wait a moment before sending another question so we can keep the service quality high.',
+    'تسجيل الدخول (+10 رسائل إضافية)': 'Sign in (+10 extra messages)',
+    'تعذر الحصول على رد حالياً، يرجى المحاولة مجدداً.': 'Could not get a reply right now. Please try again.',
+    'تعذر الاتصال بالخادم حالياً — يرجى إعادة المحاولة بعد لحظات.': 'Could not reach the server right now — please try again in a moment.',
+    'حذف المحادثة': 'Delete chat',
+
+    // ---- support page ----
+    'حالة حجزي': 'My booking status',
+    'وش حالة حجزي؟': 'What is the status of my booking?',
+    'أسعار السيارات': 'Car prices',
+    'كم أسعار السيارات مع السائق؟': 'How much do the cars cost with a driver?',
+    'كيف خدمة الاستقبال في مطار القاهرة وكم سعرها؟': 'How does the Cairo airport reception service work and what does it cost?',
+    'وش سياسة الإلغاء والاسترجاع؟': 'What is the cancellation and refund policy?',
+    'تعذر تنفيذ الطلب، حاول مرة ثانية.': 'Could not complete the request. Please try again.',
+    'فريق الدعم': 'Support team',
+    'تم حل المحادثة · اكتب لو تحتاج شي': 'Chat resolved · write to us if you need anything',
+    'المحادثة مغلقة': 'This chat is closed',
+    'تم التحويل للفريق · بيرد عليك موظف هنا': 'Handed over to the team · an agent will reply here',
+    'اكتب رسالتك وبيرد عليك موظف': 'Type your message and an agent will reply',
+    'كلّم موظف': 'Talk to an agent',
+    'أهلاً بك في دعم EIGHTY EIGHT. اكتب رسالتك وبيرد عليك موظف من الفريق هنا بأقرب وقت.': 'Welcome to EIGHTY EIGHT support. Type your message and a team member will reply here as soon as possible.',
+    'تبي أحد من الفريق يكمل معك؟': 'Want a team member to continue with you?',
+    'حوّلني لموظف': 'Transfer me to an agent',
+    'أبي أكلم موظف من فريق الدعم': 'I would like to talk to a support agent',
+    'تم تحويلك لفريق الدعم': 'You have been transferred to the support team',
+    'ما عندك محادثات سابقة.': 'You have no previous chats.',
+    'يكتب الآن': 'Typing now',
+    'مفتوحة': 'Open',
+    'تم الحل': 'Resolved',
+    'مغلقة': 'Closed',
+
+    // ---- shared widgets (country picker, support popup, banners) ----
+    'ابحث بالاسم...': 'Search by name…',
+    'لا توجد نتائج': 'No results found',
+    'الشهر السابق': 'Previous month',
+    'الشهر التالي': 'Next month',
+    'تنويه إداري': 'Announcement',
+    'إغلاق التنويه': 'Dismiss announcement',
+    'منصة السائقين': 'Driver Platform',
+    'الإدارة': 'Admin',
+    'محادثات الدعم والسائقين': 'Support & driver chats',
+    'الدعم المباشر والسائقين': 'Live support & drivers',
+    'دعم عام': 'General support',
+    'تنسيق مع السائق': 'Driver coordination',
+    'متابعة حجز': 'Booking follow-up',
+    'خدمة VIP': 'VIP service',
+    'أنت': 'You',
+    'المستشار الذكي @AI': 'AI Advisor @AI',
+    'إشراك المساعد الذكي': 'Bring in the AI assistant',
+    'اكتب رسالتك أو @AI...': 'Type your message or @AI…',
+    'موضوع المحادثة (مثال: تعديل موعد الاستقبال)': 'Chat subject (e.g. change the pickup time)',
+    'اكتب رسالتك أو استفسارك...': 'Type your message or question…',
+    'تعذر فتح المحادثة، تأكد من تسجيل الدخول': 'Could not open the chat. Make sure you are signed in.',
+    'مصر': 'Egypt',
+    'السعودية': 'Saudi Arabia',
+    'الإمارات': 'United Arab Emirates',
+    'الكويت': 'Kuwait',
+    'قطر': 'Qatar',
+    'البحرين': 'Bahrain',
+    'عُمان': 'Oman',
+    'الأردن': 'Jordan',
+    'لبنان': 'Lebanon',
+    'العراق': 'Iraq',
+    'فلسطين': 'Palestine',
+    'سوريا': 'Syria',
+    'اليمن': 'Yemen',
+    'السودان': 'Sudan',
+    'ليبيا': 'Libya',
+    'تونس': 'Tunisia',
+    'الجزائر': 'Algeria',
+    'المغرب': 'Morocco',
+    'بريطانيا': 'United Kingdom',
+    'أمريكا / كندا': 'USA / Canada',
+    'فرنسا': 'France',
+    'ألمانيا': 'Germany',
+    'إيطاليا': 'Italy',
+    'إسبانيا': 'Spain',
+    'سويسرا': 'Switzerland',
+    'تركيا': 'Türkiye',
+    'هولندا': 'Netherlands',
+    'النمسا': 'Austria',
+    'بلجيكا': 'Belgium',
+    'السويد': 'Sweden',
+    'أستراليا': 'Australia',
+    'ماليزيا': 'Malaysia',
+    'إندونيسيا': 'Indonesia',
+    'الهند': 'India',
+    'باكستان': 'Pakistan',
+    'الصين': 'China',
+    'اليابان': 'Japan',
+    'كوريا الجنوبية': 'South Korea',
+    'البريد': 'Email',
+    'إنستغرام': 'Instagram',
+    'فيسبوك': 'Facebook',
+    'يوتيوب': 'YouTube',
+    'لينكدإن': 'LinkedIn',
+    'تيليجرام': 'Telegram',
+    'ثريدز': 'Threads',
+    'بنترست': 'Pinterest',
+    'الموقع': 'Website',
+    'الموقع الإلكتروني': 'Website',
+    'رابط': 'Link',
+
+    // ---- logged-in booking panel ----
+    'عميل': 'Customer',
+    'حجزك المثبت': 'Your pinned booking',
+    'رابط المتابعة': 'Tracking link',
+    'السيارة المطلوبة': 'Requested car',
+    'التاريخ': 'Date',
+    'الوجهة / الإقامة': 'Destination / stay',
+    'جدول الأيام التفصيلي': 'Detailed daily schedule',
+    'محادثة الحجز المباشرة والردود': 'Live booking chat & replies',
+    'الدعم': 'Support',
+    'مركز الدعم والسائقين': 'Support & drivers center',
+    'متاح 24/7': 'Available 24/7',
+    'صفحة الدعم': 'Support page',
+    'تعديل بيانات الحجز': 'Edit booking details',
+    'Arrival Date / الاستلام': 'Arrival date',
+    'عنوان الإقامة / الوجهة': 'Stay address / destination',
+    'رقم الرحلة / الطيران': 'Flight number / airline',
+    'ملاحظات': 'Notes',
+    'حفظ التعديلات': 'Save changes',
+    'تمت إضافة الوجهة القريبة إلى مسارك': 'Nearby destination added to your route',
+    'تمت إضافة المحطة إلى المسار': 'Stop added to your route',
+    'هذه المحطة مضافة بالفعل في نهاية المسار': 'This stop is already at the end of your route',
+    'أضف 3 محطات على الأقل لاستخدام الترتيب الذكي': 'Add at least 3 stops to use smart ordering',
+    'تم ترتيب المحطات لأقصر مسافة': 'Stops ordered by shortest distance',
+    'تم الترتيب الذكي حسب تدفق اليوم (صباح ← تسوق ← مساء)': 'Smart-ordered by the flow of your day (morning → shopping → evening)',
+    'تم نسخ رابط المسار بنجاح': 'Route link copied successfully',
+    'انسخ رابط المسار:': 'Copy the route link:',
+    'يوم كامل: غرب القاهرة والتاريخ': 'Full day: West Cairo & history',
+    'يوم كامل: القاهرة الإسلامية والنيل': 'Full day: Islamic Cairo & the Nile',
+    'يوم كامل: شرق القاهرة والتجمع': 'Full day: East Cairo & New Cairo',
+    'تنبيه ذروة العصر (3–7 م): زمن إضافي متوقع على المحاور والكباري.': 'Late-afternoon rush hour (3–7 PM): expect extra travel time on the main axes and bridges.',
+    'المساء: حركة انسيابية مع نشاط في مناطق الكورنيش والمولات.': 'Evening: smooth traffic, with activity around the Corniche and the malls.',
+    'الصباح: أسرع توقيت للتنقل والوصول المباشر دون زحام.': 'Morning: the fastest time to travel and arrive directly without congestion.',
+    'زاوية 3/4 جانبية': '3/4 side angle',
+    'الإطلالة الخلفية': 'Rear view',
+    'المقصورة الداخلية VIP': 'VIP interior',
+    'زاوية إضافية': 'Extra angle',  };
+
+  const ENGLISH = { ...DICT_SITE, ...window.EERouteEnglish, ...window.EEPageTranslations?.en, ...DICT.en };
 
   function getLang() {
     return currentLang;
@@ -668,98 +1120,235 @@
     return `${meta.symbol}${formatted}`;
   }
 
-  function translateDOM(root = document.body, lang = currentLang) {
-    if (!root) return;
-    const map = ENGLISH;
+  // ---------------------------------------------------------------------------
+  // Translation engine
+  // Exact Arabic text -> English (ENGLISH), anchored regex PATTERNS for text with numbers or
+  // names in it, and a segment/phrase fallback for mixed strings. Every text node and attribute
+  // remembers its Arabic original, so switching back and forth never leaves stale text, and a
+  // MutationObserver translates whatever the page builds later (modals, lists, toasts, chat).
+  // ---------------------------------------------------------------------------
+  const HAS_AR = /[؀-ۿ]/;
+  const AR_DIGITS = /[٠-٩۰-۹]/g;
+  const SEG_RE = /(\s[—–|·•/]\s|\s-\s|[()\[\]،؛:؟?!\n])/;
+  const I18N_ATTRS = ['placeholder', 'title', 'aria-label', 'alt', 'value'];
+  const ATTR_SELECTOR = '[placeholder],[title],[aria-label],[alt],input[type="button"],input[type="submit"],input[type="reset"]';
+  const SKIP_SELECTOR = '[data-no-i18n], #advisorMessages, .ee-date-cal';
+  const PATTERNS = [];
+  const PHRASES = [];
 
-    // Title
-    if (!attrOriginals.has(document.documentElement)) {
-      attrOriginals.set(document.documentElement, { title: document.title });
+  const arWord = (word) => new RegExp(`(?<![\\u0600-\\u06FF])${word}(?![\\u0600-\\u06FF])`, 'g');
+
+  function latinDigits(s) {
+    return s.replace(AR_DIGITS, (d) => String(d.charCodeAt(0) & 15));
+  }
+
+  function translateString(s, depth = 0) {
+    if (!s) return s;
+    const exact = ENGLISH[s];
+    if (exact) return exact;
+    if (!HAS_AR.test(s)) return s;
+    for (const [re, rep] of PATTERNS) {
+      const m = re.exec(s);
+      if (m) return typeof rep === 'function' ? rep(...m.slice(1)) : s.replace(re, rep);
     }
-    const origDocTitle = attrOriginals.get(document.documentElement).title;
-    document.title = lang === 'ar' ? origDocTitle : (map[norm(origDocTitle)] || origDocTitle);
+    let out = s;
+    // Units glued to numbers ("/اليوم") must go before the segment pass, which would read "اليوم" as "Today".
+    for (const [needle, rep] of PHRASES) out = out.replace(needle, rep);
+    if (!HAS_AR.test(out)) return latinDigits(out);
+    if (depth < 2) {
+      const bits = out.split(SEG_RE);
+      if (bits.length > 1) {
+        out = bits.map((bit, i) => {
+          if (i % 2 === 1 || !HAS_AR.test(bit)) return bit;
+          const core = norm(bit);
+          const done = translateString(core, depth + 1);
+          return done === core ? bit : bit.replace(core, done);
+        }).join('');
+      }
+    }
+    if (HAS_AR.test(out)) {
+      for (const [needle, rep] of PHRASES) out = out.replace(needle, rep);
+    }
+    // "City Stars (City Stars)" appears when an Arabic name carries its Latin spelling in brackets.
+    out = out.replace(/([A-Za-z][A-Za-z0-9' .&-]*?) \(\1\)/g, '$1');
+    return latinDigits(out);
+  }
 
-    // Mixed HTML blocks with brand <span>
-    root.querySelectorAll('.luxury-quote-banner, .sec-title, .page-hero-band p, .advisor-messages .msg-bubble').forEach((el) => {
+  function norm(s) {
+    return String(s || '').replace(/\s+/g, ' ').trim();
+  }
+
+  // Translate one string, keeping its leading/trailing spaces.
+  function translateKeepSpace(raw) {
+    const core = norm(raw);
+    if (!core) return raw;
+    const done = translateString(core);
+    if (done === core) return raw;
+    return `${/^\s/.test(raw) ? ' ' : ''}${done}${/\s$/.test(raw) ? ' ' : ''}`;
+  }
+
+  function t(keyOrArText, lang = currentLang) {
+    const clean = norm(keyOrArText);
+    if (!clean || lang === 'ar') return keyOrArText;
+    return translateString(clean);
+  }
+
+  function extend(map) {
+    if (map && typeof map === 'object') Object.assign(ENGLISH, map);
+  }
+
+  function addPatterns(list) {
+    (list || []).forEach((p) => { if (Array.isArray(p) && p[0] instanceof RegExp) PATTERNS.push(p); });
+  }
+
+  function addPhrases(list) {
+    (list || []).forEach((p) => { if (Array.isArray(p)) PHRASES.push(p); });
+  }
+
+  const textRecords = new WeakMap();
+  const attrRecords = new WeakMap();
+  const htmlBlockOriginals = new WeakMap();
+  const docTitleRecord = { orig: null, shown: null };
+
+  function translateTextNode(node, lang) {
+    const cur = node.nodeValue;
+    let rec = textRecords.get(node);
+    if (!rec || rec.shown !== cur) rec = { orig: cur, shown: cur };
+    const out = lang === 'ar' ? rec.orig : translateKeepSpace(rec.orig);
+    if (out !== cur) node.nodeValue = out;
+    rec.shown = out;
+    textRecords.set(node, rec);
+  }
+
+  function translateAttr(el, name, lang) {
+    if (name === 'value' && !/^(button|submit|reset)$/i.test(el.getAttribute('type') || '')) return;
+    const cur = el.getAttribute(name);
+    if (cur == null) return;
+    let recs = attrRecords.get(el);
+    if (!recs) attrRecords.set(el, recs = {});
+    let rec = recs[name];
+    if (!rec || rec.shown !== cur) rec = recs[name] = { orig: cur, shown: cur };
+    const out = lang === 'ar' ? rec.orig : translateKeepSpace(rec.orig);
+    if (out !== cur) el.setAttribute(name, out);
+    rec.shown = out;
+  }
+
+  function translateElementAttrs(el, lang) {
+    if (el.closest?.(SKIP_SELECTOR)) return;
+    for (const name of I18N_ATTRS) if (el.hasAttribute(name)) translateAttr(el, name, lang);
+  }
+
+  function translateDocTitle(lang) {
+    if (docTitleRecord.orig === null || docTitleRecord.shown !== document.title) {
+      docTitleRecord.orig = document.title;
+      docTitleRecord.shown = document.title;
+    }
+    const out = lang === 'ar' ? docTitleRecord.orig : (translateString(norm(docTitleRecord.orig)) || docTitleRecord.orig);
+    if (out !== document.title) document.title = out;
+    docTitleRecord.shown = out;
+  }
+
+  function translateTree(root, lang) {
+    if (!root) return;
+    if (root.nodeType === 3) {
+      const p = root.parentElement;
+      if (p && !['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA'].includes(p.tagName) && !p.closest(SKIP_SELECTOR)) translateTextNode(root, lang);
+      return;
+    }
+    if (root.nodeType !== 1 && root.nodeType !== 9) return;
+    const scope = root.nodeType === 9 ? root.body : root;
+    if (!scope || scope.closest?.(SKIP_SELECTOR)) return;
+
+    // Mixed HTML blocks with a brand <span>
+    const mixedSel = '.luxury-quote-banner, .sec-title, .page-hero-band p, .advisor-messages .msg-bubble';
+    const mixed = [...scope.querySelectorAll(mixedSel)];
+    if (scope.matches?.(mixedSel)) mixed.push(scope);
+    mixed.forEach((el) => {
       if (!htmlBlockOriginals.has(el)) {
         const keyCheck = norm(el.textContent);
-        if (MIXED_HTML[keyCheck]) {
-          htmlBlockOriginals.set(el, { key: keyCheck, html: el.innerHTML });
-        }
+        if (MIXED_HTML[keyCheck]) htmlBlockOriginals.set(el, { key: keyCheck, html: el.innerHTML });
       }
       const saved = htmlBlockOriginals.get(el);
-      if (saved) {
-        el.innerHTML = lang === 'ar' ? saved.html : (MIXED_HTML[saved.key]?.[lang] || saved.html);
-      }
+      if (saved) el.innerHTML = lang === 'ar' ? saved.html : (MIXED_HTML[saved.key]?.[lang] || saved.html);
     });
 
-    root.querySelectorAll('[aria-label], [alt]').forEach(element => {
-      if (element.closest('[data-no-i18n], #advisorMessages')) return;
-      for (const attribute of ['aria-label', 'alt']) {
-        if (!element.hasAttribute(attribute)) continue;
-        let record = attrOriginals.get(element);
-        if (!record) attrOriginals.set(element, record = {});
-        record[attribute] ??= element.getAttribute(attribute);
-        const original = record[attribute];
-        element.setAttribute(attribute, lang === 'ar' ? original : (map[norm(original)] || original));
-      }
-    });
+    if (scope.matches?.(ATTR_SELECTOR)) translateElementAttrs(scope, lang);
+    scope.querySelectorAll(ATTR_SELECTOR).forEach((el) => translateElementAttrs(el, lang));
 
-    // Placeholders
-    root.querySelectorAll('input[placeholder], textarea[placeholder]').forEach((el) => {
-      let rec = attrOriginals.get(el);
-      if (!rec) {
-        rec = { placeholder: el.getAttribute('placeholder') || '' };
-        attrOriginals.set(el, rec);
-      }
-      rec.placeholder ??= el.getAttribute('placeholder') || '';
-      const orig = rec.placeholder;
-      if (orig) {
-        el.setAttribute('placeholder', lang === 'ar' ? orig : (map[norm(orig)] || orig));
-      }
-    });
-
-    // Walk Text nodes cleanly
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         const p = node.parentElement;
         if (!p) return NodeFilter.FILTER_REJECT;
         const tag = p.tagName;
-        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA') {
-          return NodeFilter.FILTER_REJECT;
-        }
-        if (p.closest('[data-no-i18n], #advisorMessages, .ee-date-cal')) {
-          return NodeFilter.FILTER_REJECT;
-        }
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+        if (p.closest(SKIP_SELECTOR)) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
       }
     });
-
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
-
-    for (const node of nodes) {
-      if (!textNodeOriginals.has(node)) {
-        textNodeOriginals.set(node, node.nodeValue);
-      }
-      const origRaw = textNodeOriginals.get(node);
-      const trimmed = norm(origRaw);
-      if (!trimmed) continue;
-
-      if (lang === 'ar') {
-        node.nodeValue = origRaw;
-      } else {
-        const translated = map[trimmed];
-        if (translated) {
-          const leadSpace = /^\s/.test(origRaw) ? ' ' : '';
-          const trailSpace = /\s$/.test(origRaw) ? ' ' : '';
-          node.nodeValue = `${leadSpace}${translated}${trailSpace}`;
-        } else {
-          node.nodeValue = origRaw;
-        }
-      }
-    }
+    nodes.forEach((node) => translateTextNode(node, lang));
   }
+
+  function translateDOM(root = document.body, lang = currentLang) {
+    if (!root) return;
+    translateDocTitle(lang);
+    translateTree(root, lang);
+  }
+
+  // Anything the page adds or rewrites later (modals, lists, toasts, chat) is translated as it appears.
+  let i18nObserver = null;
+  let i18nPending = new Set();
+
+  function flushPending() {
+    const batch = [...i18nPending];
+    i18nPending = new Set();
+    if (currentLang === 'ar' || !i18nObserver) return;
+    batch.forEach((node) => { if (node.isConnected) translateTree(node, currentLang); });
+    if (document.title && HAS_AR.test(document.title)) translateDocTitle(currentLang);
+    i18nObserver.takeRecords(); // drop the mutations we just made ourselves
+  }
+
+  function startObserver() {
+    if (i18nObserver || !('MutationObserver' in window) || !document.body) return;
+    i18nObserver = new MutationObserver((records) => {
+      if (currentLang === 'ar') return;
+      for (const r of records) {
+        if (r.type === 'childList') r.addedNodes.forEach((n) => { if (n.nodeType === 1 || n.nodeType === 3) i18nPending.add(n); });
+        else i18nPending.add(r.target);
+      }
+      // Observer callbacks run before the next paint, so translating here never shows Arabic first.
+      if (i18nPending.size) flushPending();
+    });
+    i18nObserver.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: I18N_ATTRS });
+  }
+
+  // Text with numbers or names inside it. Patterns are anchored; PHRASES are loose last-resort swaps.
+  addPatterns([
+    [/^المستشار الذكي · المتبقي (\d+) من (\d+) رسالة$/, (a, b) => `AI Advisor · ${a} of ${b} messages left`],
+    [/^الكل \((\d+)\)$/, (n) => `All (${n})`],
+    [/^تم اختيار باقة: (.+)$/, (name) => `Package selected: ${translateString(norm(name), 1)}`],
+    [/^تم تطبيق الكوبون (.+?) — خصم (.+)$/, (code, off) => `Coupon ${code} applied — ${off} off`],
+    [/^(\d+) (?:يوم|أيام|يوماً)$/, (n) => `${n} ${Number(n) === 1 ? 'day' : 'days'}`],
+    [/^(\d+) (?:فرد|فردان|أفراد)$/, (n) => `${n} ${Number(n) === 1 ? 'passenger' : 'passengers'}`],
+    [/^(\d+) قطع$/, (n) => `${n} bags`],
+    [/^(\d+) رسالة$/, (n) => `${n} ${Number(n) === 1 ? 'message' : 'messages'}`],
+    [/^(\d+) جديد$/, (n) => `${n} new`],
+    [/^السائق: (.+)$/, (name) => `Driver: ${name}`],
+    [/^(\d+) ركاب · (\d+) حقائب$/, (a, b) => `${a} ${Number(a) === 1 ? 'passenger' : 'passengers'} · ${b} ${Number(b) === 1 ? 'bag' : 'bags'}`],
+    [/^اليوم (\d+)$/, (n) => `Day ${n}`],
+    [/^تحديث تلقائي كل (\d+) ثوان.?$/, (n) => `Auto-refreshes every ${n} seconds`],
+    [/^السائق · (.+)$/, (name) => `Driver · ${name}`],
+    [/^الدعم · (.+)$/, (name) => `Support · ${name}`],
+    [/^مع (\S+(?: \S+){0,2})$/, (name) => `With ${translateString(norm(name), 1)}`],
+    [/^الفئة القياسية \(فرد (.+?) · فردين (.+?) · مجموعات (.+?)\/فرد\)$/, (a, b, c) => `Standard tier (1 person ${a} · 2 people ${b} · groups ${c}/person)`]
+  ]);
+  addPhrases([
+    [/\/اليوم/g, '/day'],
+    [/\/الليلة/g, '/night'],
+    [/\/فرد/g, '/person'],
+    [/(\d+)س (\d+)د/g, '$1h $2m']
+  ]);
 
   function applyPageLanguage(lang = currentLang) {
     const meta = LANGS[lang] || LANGS.ar;
@@ -803,6 +1392,12 @@
     getCurrencyMeta,
     formatMoney,
     t,
+    // Reuse API for other pages: add exact strings, anchored regex patterns (with $1 or a function),
+    // or loose phrase replacements; translateTree() translates a freshly built element on demand.
+    extend,
+    addPatterns,
+    addPhrases,
+    translateTree: (root) => translateTree(root, currentLang),
     ensureCurrency,
     applyPageLanguage,
     applyPageCurrency,
@@ -810,6 +1405,7 @@
   };
 
   function boot() {
+    startObserver();
     applyPageLanguage(currentLang);
     applyPageCurrency(currentCurrency);
   }
